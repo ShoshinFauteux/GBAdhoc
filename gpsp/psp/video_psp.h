@@ -330,6 +330,15 @@ void vid_image_nearest(int x, int y, int w, int h, const uint16_t *pix,
 uint16_t *vid_shot_tex(void);
 void vid_shot_rows(int y0, const void *src, int rows);
 void vid_shot_draw(int x, int y, int w, int h);
+/* THE SETTINGS CUBE (L / R between categories): inside an overlay pass,
+ * vid_page_begin(0 or 1, y0, y1) copies the screen's rows [y0, y1) into page
+ * target 0 or 1 and draws into it until vid_page_end(); vid_page_cube then
+ * draws page 0 (the old) and page 1 (the new) as two faces of a cube,
+ * `turn` 0..1024, dir +1 = R, -1 = L.  Both targets are VRAM nothing else needs at
+ * that point (video_psp.c); 0 from vid_page_begin = no room: draw a cut. */
+int  vid_page_begin(int which, int y0, int y1);
+void vid_page_end(void);
+void vid_page_cube(int turn, int dir, int y0, int y1);
 void vid_overlay_end(void);
 #ifdef REWIND
 /* The rewind ring (docs/REWIND.md): the three shapes it is made of, inside

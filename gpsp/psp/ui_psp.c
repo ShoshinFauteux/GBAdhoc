@@ -267,6 +267,10 @@ static int g_screen;
 static int g_cursor;
 static int g_settings_dirty;
 static int g_set_cat;         /* SETTINGS: -1 the top page (screen_to), else a category */
+static int g_set_turn;        /* the L/R cube: frame 1..SET_TURN_FRAMES, 0 none */
+static int g_set_dir;         /* +1 R, -1 L                                     */
+static int g_set_from;        /* the page it turns away from, and its cursor    */
+static int g_set_from_cur;
 /* The game list's Wireless screen: Share game data was chosen. */
 static int g_share_req;
 static char g_state_base[PSP_FILE_PATH_CAP];
@@ -1212,6 +1216,7 @@ static void screen_to(int scr)
    }
    g_screen = scr;
    g_cursor = 0;
+   g_set_turn = 0;               /* a turn never outlives its screen */
    ctl_page_reset();             /* no capture survives a screen change */
    g_slot_ask = 0;               /* nor a delete/overwrite/load question */
    g_slot_ask_back = 0;
@@ -2933,10 +2938,68 @@ static void set_summary(int c, char *o, size_t n)
 
 static void ctl_turbo_open(void);   /* Settings > Controls > Turbo buttons */
 
+/* THE CUBE (L / R between categories): the old page turns away and the new
+ * one turns in, two faces of a cube about the vertical axis, over
+ * SET_TURN_FRAMES frames, easing out.  Only the page body turns (its title,
+ * pips, rows and info line, rows SET_BODY_Y0 .. SET_BODY_Y1); the header and
+ * footer stand still.  Another L / R starts the next turn from the page the
+ * last one was going to; every other key acts on the new page.  Both pages
+ * are drawn every frame of the turn into VRAM targets nothing else needs
+ * then (vid_page_begin), so there is nothing to keep between frames and no
+ * memory of its own; no room means a cut. */
+#define SET_TURN_FRAMES 20
+#define SET_BODY_Y0     44
+#define SET_BODY_Y1     (VID_SCR_H - FTR_H - 1)
+
+/* Category c's page body with the cursor on row `cur`. */
+static void set_page(int c, int cur)
+{
+   int i, n = set_cat_first[c + 1] - set_cat_first[c];
+   char v[64], f[96];
+   /* The category's title where the build line was: its name in capitals,
+    * DISPLAY with the profile it edits in that console's accent, and one pip
+    * per category, this one lit. */
+   {
+      char t[24];
+      int x, k;
+      for (k = 0; set_cat_name[c][k] && k < 23; k++)
+      {
+         char ch = set_cat_name[c][k];
+         t[k] = (char)(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
+      }
+      t[k] = '\0';
+      vid_text(22, 48, t, C_ACCENT);
+      x = 22 + vid_text_w(t) + 6;
+      if (c == SC_DISPLAY)
+      {
+         snprintf(t, sizeof(t), "(%s)", pcfg_console_tag(pcfg_display_console()));
+         vid_text(x, 48, t, skin_of(pcfg_display_console())->accent);
+         x += vid_text_w(t) + 6;
+      }
+      /* the pips end at the values' right edge (440), the rule 12 px
+       * before them */
+      vid_rect(x, 48 + FE_FONT_H / 2, SET_PIP_X0 - 12 - x, 1, C_ACCENT_DK,
+               120);
+      for (k = 0; k < SC_COUNT; k++)
+         vid_rect(SET_PIP_X0 + k * 10, 48 + FE_FONT_H / 2 - 2, 6, 6, C_ACCENT,
+                  k == c ? 255 : 70);
+   }
+   for (i = 0; i < n; i++)
+   {
+      int rid = set_cat_first[c] + i, ren = set_row_enabled(rid);
+      set_item(SET_ROW_Y0 + i * SET_PITCH, cur == i, ren,
+               rid == SET_GBPAL && pcfg_display_console() != FE_CONSOLE_GBA
+                  ? "GB palette" : set_label[rid],
+               set_value(rid, v, sizeof(v)),
+               SET_IS_LINK(rid) ? 2 : (cur == i && ren));
+   }
+   info_line(set_info(set_cat_first[c] + cur, f, sizeof(f)), NULL);
+}
+
 static ui_action screen_settings(unsigned edges)
 {
    int i, n, id = 0, en = 1;
-   char v[64], f[96];
+   char v[64];
 
    n = g_set_cat < 0 ? SC_COUNT
                      : set_cat_first[g_set_cat + 1] - set_cat_first[g_set_cat];
@@ -2964,8 +3027,11 @@ static ui_action screen_settings(unsigned edges)
       en = set_row_enabled(id);
       if (edges & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER))
       {
-         g_set_cat = (g_set_cat + SC_COUNT +
-                      ((edges & PSP_CTRL_LTRIGGER) ? -1 : 1)) % SC_COUNT;
+         g_set_dir = (edges & PSP_CTRL_LTRIGGER) ? -1 : 1;
+         g_set_from = g_set_cat;
+         g_set_from_cur = g_cursor;
+         g_set_turn = 1;
+         g_set_cat = (g_set_cat + SC_COUNT + g_set_dir) % SC_COUNT;
          g_cursor = 0;
          fe_evt("ui_settings_page cat=%d", g_set_cat);
          return screen_settings(0);
@@ -2974,6 +3040,7 @@ static ui_action screen_settings(unsigned edges)
       {
          g_cursor = g_set_cat;        /* back to the top, on this category */
          g_set_cat = -1;
+         g_set_turn = 0;
          return screen_settings(0);
       }
       if (en && SET_IS_LINK(id) && (edges & PSP_CTRL_CROSS))
@@ -3009,45 +3076,31 @@ static ui_action screen_settings(unsigned edges)
       return UI_ACT_NONE;
    }
 
-   /* The category's title where the build line was: its name in capitals,
-    * DISPLAY with the profile it edits in that console's accent, and one pip
-    * per category, this one lit. */
    ov_head(NULL, "SETTINGS");
+   if (g_set_turn && vid_page_begin(0, SET_BODY_Y0, SET_BODY_Y1))
    {
-      char t[24];
-      int x, k;
-      for (k = 0; set_cat_name[g_set_cat][k] && k < 23; k++)
+      /* ease out, in 1/1024ths: 1 - (1 - t)^3 (no float constants: they
+       * would land in .rodata in front of layout.lock's netpacket_iface) */
+      int r = (SET_TURN_FRAMES - g_set_turn) * 1024 / SET_TURN_FRAMES;
+      set_page(g_set_from, g_set_from_cur);
+      vid_page_end();
+      if (vid_page_begin(1, SET_BODY_Y0, SET_BODY_Y1))
       {
-         char c = set_cat_name[g_set_cat][k];
-         t[k] = (char)(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+         set_page(g_set_cat, g_cursor);
+         vid_page_end();
+         vid_page_cube(1024 - r * r / 1024 * r / 1024, g_set_dir, SET_BODY_Y0,
+                       SET_BODY_Y1);
       }
-      t[k] = '\0';
-      vid_text(22, 48, t, C_ACCENT);
-      x = 22 + vid_text_w(t) + 6;
-      if (g_set_cat == SC_DISPLAY)
-      {
-         snprintf(t, sizeof(t), "(%s)", pcfg_console_tag(pcfg_display_console()));
-         vid_text(x, 48, t, skin_of(pcfg_display_console())->accent);
-         x += vid_text_w(t) + 6;
-      }
-      /* the pips end at the values' right edge (440), the rule 12 px
-       * before them */
-      vid_rect(x, 48 + FE_FONT_H / 2, SET_PIP_X0 - 12 - x, 1, C_ACCENT_DK,
-               120);
-      for (k = 0; k < SC_COUNT; k++)
-         vid_rect(SET_PIP_X0 + k * 10, 48 + FE_FONT_H / 2 - 2, 6, 6, C_ACCENT,
-                  k == g_set_cat ? 255 : 70);
+      else
+         set_page(g_set_cat, g_cursor);
+      if (++g_set_turn > SET_TURN_FRAMES)
+         g_set_turn = 0;
    }
-   for (i = 0; i < n; i++)
+   else
    {
-      int rid = set_cat_first[g_set_cat] + i, ren = set_row_enabled(rid);
-      set_item(SET_ROW_Y0 + i * SET_PITCH, g_cursor == i, ren,
-               rid == SET_GBPAL && pcfg_display_console() != FE_CONSOLE_GBA
-                  ? "GB palette" : set_label[rid],
-               set_value(rid, v, sizeof(v)),
-               SET_IS_LINK(rid) ? 2 : (g_cursor == i && ren));
+      g_set_turn = 0;
+      set_page(g_set_cat, g_cursor);
    }
-   info_line(set_info(id, f, sizeof(f)), NULL);
    if (!en)
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   L/R category   "
              VID_GLYPH_O " back");
