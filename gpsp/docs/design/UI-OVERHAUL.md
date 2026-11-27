@@ -7,27 +7,29 @@ structure; `psp/ui_psp.c` is the code.
 
 ## Settings
 
-- A top page of seven categories, each row a summary of its values:
-  Display, Audio & speed, Saves & rewind, Controls, Screenshots, Wireless,
-  Interface. X (or RIGHT) opens one; O goes back.
-- Each category is one page of at most five rows. Nothing scrolls. L / R step
-  to the previous / next category without going back; the pips on line 2 say
-  which one is open.
+- A top page of six categories, each row a summary of its values:
+  Display, System, Features, Captures, Controls, Wireless. X (or RIGHT)
+  opens one; O goes back.
+- Each category is one page of at most six rows (Wireless has six; the rest
+  five or fewer). Nothing scrolls. L / R step to the previous / next
+  category without going back; the pips on line 2 say which one is open.
 - Display edits the console in context, as before; its title names it.
 - Rows: Display (Video scale, Smoothing, Screen effect, Colour or GB palette,
-  Ambient bars); Audio & speed (Volume, Fast-forward speed, Fast-forward
-  button, CPU clock, FPS counter); Saves & rewind (Confirm quick load, Confirm
-  quick save, Rewind, Rewind length); Controls (Thumbstick, Button mapping,
-  Turbo buttons); Screenshots (Capture source, File format, Save folder);
-  Wireless (Default host link, Session overlay, Online play); Interface
-  (Theme, Menu style).
-- Room and Fast link are the Wireless screen's. Share game data and the room
-  list are the game list's Wireless screen.
+  Ambient bars); System (Volume, FPS counter, CPU clock, Theme, Menu style);
+  Features (Rewind, Rewind length, Fast-forward speed, Fast-forward button);
+  Captures (Capture source, File format, Save folder); Controls (Button
+  mapping, Thumbstick, Turbo buttons, Confirm quick load, Confirm quick save);
+  Wireless (Online play, Default host link, Ad hoc channel, Room, Session
+  overlay, Fast link).
+- Room, Ad hoc channel and Fast link are on the Wireless screen too, through
+  the same code and greyed the same way (Fast link for a GB game or a
+  Wireless Adapter game; all three while a session is up). Share game data
+  and the room list are the game list's Wireless screen.
 - No config.ini key changed.
 
 ## Wireless
 
-- In game: Room (LEFT / RIGHT changes it; the only place it is edited), Host,
+- In game: Room (LEFT / RIGHT changes it; Settings > Wireless too), Host,
   Join: scan for rooms, Join room, Ad hoc channel, Fast link, Mystery Gift,
   Online. No Back row: O goes back everywhere.
 - In the game list, R opens it: Room, Share game data, Join: scan for rooms,

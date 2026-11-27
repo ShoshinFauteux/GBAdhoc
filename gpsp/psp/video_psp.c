@@ -2683,7 +2683,7 @@ void vid_shot_draw(int x, int y, int w, int h)
 }
 
 /* ===========================================================================
- * "AS DISPLAYED" SCREENSHOTS (Settings > Screenshot picture)
+ * "AS DISPLAYED" SCREENSHOTS (Settings > Captures > Capture source)
  *
  * The picture the player sees -- scale, smoothing, screen effect, colour,
  * ambient bars, GB/GBC palette -- is the GE's own 480x272 output in a

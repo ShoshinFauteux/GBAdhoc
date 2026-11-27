@@ -254,7 +254,7 @@ typedef struct
     * refuses 0). */
    int  online_play;
    int  online_wifi;
-   /* Screenshots (GitHub issue #13; Settings > SCREENSHOTS).
+   /* Screenshots (GitHub issue #13; Settings > Captures).
     * shot_format: PCFG_SHOT_PNG (default) or PCFG_SHOT_BMP.
     * shot_folder: PCFG_SHOT_PICTURE (default) = <device>:/PICTURE/GBAdhoc/,
     * where the XMB's Photo column lists them; PCFG_SHOT_APP = Screenshots/
