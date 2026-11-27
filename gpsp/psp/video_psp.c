@@ -1161,10 +1161,16 @@ void vid_overlay_begin(int clear)
    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
 }
 
+/* The Settings slide (ui_psp.c): rects, gradients, images and text draw
+ * g_shift_x px to the right.  0 except while a page body is drawn. */
+static int g_shift_x;
+void vid_shift_x(int dx) { g_shift_x = dx; }
+
 void vid_rect(int x, int y, int w, int h, uint16_t rgb565, int alpha)
 {
    cvtx_t *v = (cvtx_t *)sceGuGetMemory(2 * sizeof(cvtx_t));
    unsigned int col = rgb565_to_abgr(rgb565, alpha);
+   x += g_shift_x;
    sceGuDisable(GU_TEXTURE_2D);
    v[0].color = col; v[0].x = (short)x;       v[0].y = (short)y;       v[0].z = 0;
    v[1].color = col; v[1].x = (short)(x + w); v[1].y = (short)(y + h); v[1].z = 0;
@@ -1185,6 +1191,7 @@ void vid_gradient_a(int x, int y, int w, int h,
    cvtx_t *v = (cvtx_t *)sceGuGetMemory(4 * sizeof(cvtx_t));
    unsigned int ct = rgb565_to_abgr(rgb565, a_top);
    unsigned int cb = rgb565_to_abgr(rgb565, a_bot);
+   x += g_shift_x;
    sceGuDisable(GU_TEXTURE_2D);
    v[0].color = ct; v[0].x = (short)x;       v[0].y = (short)y;       v[0].z = 0;
    v[1].color = ct; v[1].x = (short)(x + w); v[1].y = (short)y;       v[1].z = 0;
@@ -1204,6 +1211,7 @@ void vid_gradient(int x, int y, int w, int h,
    cvtx_t *v = (cvtx_t *)sceGuGetMemory(4 * sizeof(cvtx_t));
    unsigned int ct = rgb565_to_abgr(top565, alpha);
    unsigned int cb = rgb565_to_abgr(bot565, alpha);
+   x += g_shift_x;
    sceGuDisable(GU_TEXTURE_2D);
    v[0].color = ct; v[0].x = (short)x;       v[0].y = (short)y;       v[0].z = 0;
    v[1].color = ct; v[1].x = (short)(x + w); v[1].y = (short)y;       v[1].z = 0;
@@ -1233,6 +1241,7 @@ static void image_rows(int x, int y, int w, int h, const uint16_t *pix,
 {
    tcvtx_t *v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
    unsigned int col = 0x00FFFFFFu | ((unsigned int)(alpha & 0xFF) << 24);
+   x += g_shift_x;
    sceGuEnable(GU_TEXTURE_2D);
    sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
    sceGuTexImage(0, texw, texh, texw, pix);
@@ -1540,7 +1549,7 @@ void vid_seen_report(void)
 static void fu_draw(const fu_face *f, int x, int y, const char *str,
                     unsigned int col)
 {
-   int n = 0, i, cx = x;
+   int n = 0, i, cx = x + g_shift_x;
    const char *s;
    tcvtx_t *v;
 
@@ -2787,163 +2796,4 @@ AMB_SMALL const uint16_t *vid_cap_frame(unsigned *w, unsigned *h,
       *h = CAP_H;
    }
    return pix;
-}
-
-/* ===========================================================================
- * THE SETTINGS CUBE (L / R between Settings categories; ui_psp.c)
- *
- * The old and the new page are drawn, every frame of the turn, into two
- * screen-sized targets and then onto the screen as two faces of a cube
- * turning about the vertical axis.  No heap and no VRAM of its own: both
- * targets are VRAM that nothing else needs at that point of the menu's list.
- *
- *   page 0: the depth buffer (512 x 272, at FB_BYTES * VID_NBUF).  The depth
- *           test is never enabled, so the GE never reads or writes it.
- *   page 1: the sharp target's reserved extent (512 x 336).  The game picture
- *           behind an in-game menu is drawn through it (sharp_draw) EARLIER
- *           in the same list, prescale then resample, and nothing reads it
- *           after that until the next frame's prescale rewrites it.
- *
- * Each target first gets the screen's own backdrop rows (drawn 1:1 from the
- * display buffer), so a face is the page as it would have stood, and the strip
- * beside a turned face shows the backdrop it turned away from.
- * ======================================================================== */
-#include <math.h>
-
-#define CUBE_SMALL __attribute__((optimize("Os"), noinline))
-#define CUBE_SLICES 8                /* strips per face: affine per strip */
-
-typedef struct
-{
-   float u, v;
-   unsigned int color;
-   float x, y, z;
-} cubevtx_t;
-
-static uintptr_t cube_off(int which)
-{
-   if (!which)
-      return (uintptr_t)FB_BYTES * VID_NBUF;
-   return (vram_free_base() + (uintptr_t)AMB_TEX_BYTES + 0x1FFFu) &
-          ~(uintptr_t)0x1FFFu;              /* sharp_target()'s offset */
-}
-
-CUBE_SMALL int vid_page_begin(int which, int y0, int y1)
-{
-   uintptr_t off = cube_off(which), ed = (uintptr_t)sceGeEdramGetAddr();
-   if (!vram_at(off, FB_BYTES) || y0 < 0 || y1 >= VID_SCR_H || y1 <= y0)
-      return 0;
-   /* The backdrop: the screen's rows drawn 1:1 into the target (a sprite,
-    * not a block transfer: sceGuCopyImage would link new library code after
-    * the pins).  One row more than the face shows, for a linear tap on its
-    * bottom edge. */
-   sceGuTexSync();                          /* what the screen holds so far */
-   sceGuTexFlush();
-   sceGuDrawBufferList(GU_PSM_5650, (void *)off, FB_STRIDE);
-   sceGuDepthMask(GU_TRUE);
-   vid_image_px(0, y0, VID_SCR_W, y1 - y0 + 1,
-                (const uint16_t *)(ed + g_fb_off[g_fb_cur]) + y0 * FB_STRIDE,
-                512, 512);
-   return 1;
-}
-
-CUBE_SMALL void vid_page_end(void)
-{
-   sceGuDrawBufferList(GU_PSM_5650, (void *)(uintptr_t)g_fb_off[g_fb_cur],
-                       FB_STRIDE);
-   sceGuDepthMask(GU_FALSE);
-   vid_clip_off();
-}
-
-/* The cube's numbers.  In text, read through a laundered pointer: a float
- * constant the compiler folds lands in .rodata after pin ro, in front of
- * layout.lock's netpacket_iface. */
-enum { CK_D, CK_HW, CK_RAD, CK_LIT, CK_SHADE, CK_255, CK_U, CK_ONE, CK_HALF,
-       CK_SLICE };
-static const float cube_k[] __attribute__((section(".text.ui_tables"))) = {
-   900.0f,                          /* the eye, in front of the face at rest */
-   VID_SCR_W * 0.5f,                /* half a face                           */
-   1.5707963f / 1024.0f,            /* a turn unit, in radians               */
-   0.55f, 0.45f,                    /* a face's light: 0.55 + 0.45 cos       */
-   255.0f,
-   (VID_SCR_W - 1.0f) / VID_SCR_W,  /* u: stay off the unfilled column 480   */
-   1.0f, 0.5f,
-   (float)VID_SCR_W / CUBE_SLICES
-};
-
-/* Face `which` (0 the old page, 1 the new) at `turn` (0..1024) of a turn
- * `sd` (+1 R, -1 L): its points across the face, relative to the cube's
- * centre, are (s, -hw) for the old page and (sd * hw, sd * s) for the new,
- * turned by sd * 90 deg * turn about the vertical axis, pushed back by `dz`
- * so the near edge is never taller than the page, and seen from CK_D in
- * front of the face at rest.  The face darkens as it turns away. */
-static CUBE_SMALL void cube_face(int which, int turn, float sd, int y0,
-                                 int y1)
-{
-   const float *k = cube_k;
-   float hw, th, c, sn, dz, cy, hh, r, rc, rs, ax, bx, az, bz;
-   int i, lit;
-   unsigned int col;
-   cubevtx_t *v = (cubevtx_t *)sceGuGetMemory(
-      2 * (CUBE_SLICES + 1) * sizeof(cubevtx_t));
-   __asm__("" : "+r"(k));
-   hw = k[CK_HW];
-   th = (float)turn * k[CK_RAD];
-   c = cosf(th);
-   sn = sinf(th);
-   dz = hw * (c + sn - k[CK_ONE]);
-   cy = (float)(y0 + y1) * k[CK_HALF];
-   hh = (float)(y1 - y0) * k[CK_HALF];
-   r = sd * th;
-   rc = cosf(r);
-   rs = sinf(r);
-   ax = which ? sd * hw : 0.0f;
-   bx = which ? 0.0f : k[CK_ONE];
-   az = which ? 0.0f : -hw;
-   bz = which ? sd : 0.0f;
-   lit = (int)((k[CK_LIT] + k[CK_SHADE] * (which ? sn : c)) * k[CK_255]);
-   col = 0xFF000000u | ((unsigned)lit << 16) | ((unsigned)lit << 8) |
-         (unsigned)lit;
-   for (i = 0; i <= CUBE_SLICES; i++)
-   {
-      float s = (float)i * k[CK_SLICE] - hw,
-            x = ax + bx * s, z = az + bz * s,
-            xr = x * rc + z * rs, zr = z * rc - x * rs,
-            p = k[CK_D] / (k[CK_D] + hw + zr + dz);
-      cubevtx_t *t = &v[2 * i], *b = &v[2 * i + 1];
-      t->u = b->u = (s + hw) * k[CK_U];
-      t->v = (float)y0;
-      b->v = (float)y1;
-      t->color = b->color = col;
-      t->x = b->x = hw + xr * p;
-      t->y = cy - hh * p;
-      b->y = cy + hh * p;
-      t->z = b->z = 0.0f;
-   }
-   sceGuTexImage(0, 512, 512, FB_STRIDE,
-                 (void *)((uintptr_t)sceGeEdramGetAddr() + cube_off(which)));
-   sceGuTexFlush();
-   sceGuDrawArray(GU_TRIANGLE_STRIP,
-                  GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF |
-                  GU_TRANSFORM_2D, 2 * (CUBE_SLICES + 1), 0, v);
-}
-
-/* Both faces at `turn` (0 = the old page square on, 1024 = the new one),
- * dir +1 = R (the new page comes in from the right), -1 = L: the far face
- * first, the old one once the turn is past halfway. */
-CUBE_SMALL void vid_page_cube(int turn, int dir, int y0, int y1)
-{
-   float sd = (float)(dir < 0 ? -1 : 1);
-   int far = turn < 512;
-   sceGuTexSync();                          /* both pages are in VRAM */
-   sceGuDisable(GU_BLEND);
-   sceGuEnable(GU_TEXTURE_2D);
-   sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
-   sceGuTexFilter(GU_LINEAR, GU_LINEAR);
-   sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
-   sceGuScissor(0, y0, VID_SCR_W, y1 - y0);
-   cube_face(far, turn, sd, y0, y1);
-   cube_face(!far, turn, sd, y0, y1);
-   vid_clip_off();
-   sceGuEnable(GU_BLEND);
 }

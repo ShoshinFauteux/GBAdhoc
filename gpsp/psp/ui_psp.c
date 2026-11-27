@@ -267,9 +267,9 @@ static int g_screen;
 static int g_cursor;
 static int g_settings_dirty;
 static int g_set_cat;         /* SETTINGS: -1 the top page (screen_to), else a category */
-static int g_set_turn;        /* the L/R cube: frame 1..SET_TURN_FRAMES, 0 none */
+static int g_set_turn;        /* the L/R slide: frame 1..SET_TURN_FRAMES, 0 none */
 static int g_set_dir;         /* +1 R, -1 L                                     */
-static int g_set_from;        /* the page it turns away from, and its cursor    */
+static int g_set_from;        /* the page it slides away from, and its cursor   */
 static int g_set_from_cur;
 /* The game list's Wireless screen: Share game data was chosen. */
 static int g_share_req;
@@ -1216,7 +1216,7 @@ static void screen_to(int scr)
    }
    g_screen = scr;
    g_cursor = 0;
-   g_set_turn = 0;               /* a turn never outlives its screen */
+   g_set_turn = 0;               /* a slide never outlives its screen */
    ctl_page_reset();             /* no capture survives a screen change */
    g_slot_ask = 0;               /* nor a delete/overwrite/load question */
    g_slot_ask_back = 0;
@@ -2938,18 +2938,14 @@ static void set_summary(int c, char *o, size_t n)
 
 static void ctl_turbo_open(void);   /* Settings > Controls > Turbo buttons */
 
-/* THE CUBE (L / R between categories): the old page turns away and the new
- * one turns in, two faces of a cube about the vertical axis, over
- * SET_TURN_FRAMES frames, easing out.  Only the page body turns (its title,
- * pips, rows and info line, rows SET_BODY_Y0 .. SET_BODY_Y1); the header and
- * footer stand still.  Another L / R starts the next turn from the page the
- * last one was going to; every other key acts on the new page.  Both pages
- * are drawn every frame of the turn into VRAM targets nothing else needs
- * then (vid_page_begin), so there is nothing to keep between frames and no
- * memory of its own; no room means a cut. */
-#define SET_TURN_FRAMES 20
-#define SET_BODY_Y0     44
-#define SET_BODY_Y1     (VID_SCR_H - FTR_H - 1)
+/* THE SLIDE (L / R between categories): the old page slides out and the
+ * new one in from the side pressed toward (R from the right), a screen width
+ * over SET_TURN_FRAMES frames, easing out.  Only the page body moves (its
+ * title, pips, rows and info line); the header and footer stand still.
+ * Another L / R starts the next slide from the page the last one was going
+ * to; every other key acts on the new page.  Each frame draws both bodies,
+ * shifted (vid_shift_x); the screen's edge cuts what is off it. */
+#define SET_TURN_FRAMES 12
 
 /* Category c's page body with the cursor on row `cur`. */
 static void set_page(int c, int cur)
@@ -3077,30 +3073,22 @@ static ui_action screen_settings(unsigned edges)
    }
 
    ov_head(NULL, "SETTINGS");
-   if (g_set_turn && vid_page_begin(0, SET_BODY_Y0, SET_BODY_Y1))
+   if (g_set_turn)
    {
       /* ease out, in 1/1024ths: 1 - (1 - t)^3 (no float constants: they
        * would land in .rodata in front of layout.lock's netpacket_iface) */
-      int r = (SET_TURN_FRAMES - g_set_turn) * 1024 / SET_TURN_FRAMES;
+      int r = (SET_TURN_FRAMES - g_set_turn) * 1024 / SET_TURN_FRAMES,
+          dx = -g_set_dir * (1024 - r * r / 1024 * r / 1024) * VID_SCR_W / 1024;
+      vid_shift_x(dx);
       set_page(g_set_from, g_set_from_cur);
-      vid_page_end();
-      if (vid_page_begin(1, SET_BODY_Y0, SET_BODY_Y1))
-      {
-         set_page(g_set_cat, g_cursor);
-         vid_page_end();
-         vid_page_cube(1024 - r * r / 1024 * r / 1024, g_set_dir, SET_BODY_Y0,
-                       SET_BODY_Y1);
-      }
-      else
-         set_page(g_set_cat, g_cursor);
+      vid_shift_x(dx + g_set_dir * VID_SCR_W);
+      set_page(g_set_cat, g_cursor);
+      vid_shift_x(0);
       if (++g_set_turn > SET_TURN_FRAMES)
          g_set_turn = 0;
    }
    else
-   {
-      g_set_turn = 0;
       set_page(g_set_cat, g_cursor);
-   }
    if (!en)
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   L/R category   "
              VID_GLYPH_O " back");

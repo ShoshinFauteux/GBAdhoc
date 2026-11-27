@@ -13,12 +13,13 @@ structure; `psp/ui_psp.c` is the code.
 - Each category is one page of at most six rows (Wireless has six; the rest
   five or fewer). Nothing scrolls. L / R step to the previous / next
   category without going back; the pips on line 2 say which one is open.
-  L / R turn the page like a cube (20 frames, easing out; only the page
-  body turns, the header and footer stand still). Another L / R mid-turn
-  starts the next turn at once; other keys act on the new page. Opening
-  and closing a category are cuts. Both pages are drawn into VRAM that
-  nothing else uses at that point (the depth buffer and the sharp target's
-  extent): no heap, no VRAM of its own.
+  L / R slide the page sideways (12 frames, about 200 ms, easing out; R
+  brings the new page in from the right, L from the left, the wrap too;
+  only the page body moves, the header and footer stand still). Another
+  L / R mid-slide starts the next slide at once; other keys act on the new
+  page. Opening and closing a category are cuts. Each frame draws both
+  page bodies with an x offset (vid_shift_x): no heap, no VRAM, nothing
+  kept between frames.
 - Display edits the console in context, as before; its title names it.
 - Rows: Display (Video scale, Smoothing, Screen effect, Colour or GB palette,
   Ambient bars); System (Volume, FPS counter, CPU clock, Theme, Menu style);
