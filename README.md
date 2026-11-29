@@ -9,7 +9,7 @@
 <h3 align="center">Game Boy Advance, Game Boy and Game Boy Color on your PSP,<br>and two PSPs that play together like two consoles and a link cable.</h3>
 
 <p align="center">
-  <sub><b>Version 5.0.0 beta 7</b> (pre-release; stable is 4.5.0) &nbsp;·&nbsp; PSP-1000, 2000/3000 and Go &nbsp;·&nbsp; no BIOS needed &nbsp;·&nbsp; GPL-2.0</sub>
+  <sub><b>Version 5.0.0 beta 8</b> (pre-release; stable is 4.5.0) &nbsp;·&nbsp; PSP-1000, 2000/3000 and Go &nbsp;·&nbsp; no BIOS needed &nbsp;·&nbsp; GPL-2.0</sub>
 </p>
 
 <p align="center">
@@ -50,14 +50,21 @@
 > these folders yourself. Until a save is in the right folder, its game starts as if it had
 > none; nothing is deleted, so moving the file brings it back.
 
-> **This is the `beta` branch: GBAdhoc 5.0.0 beta 7,** new menus and the finishing work on
-> multiplayer. [Download it from the pre-release](https://github.com/ShoshinFauteux/GBAdhoc/releases/tag/v5.0.0-beta.7)
-> (the *latest release* link above is the stable 4.5.0). **It links only with the same beta:**
-> update both PSPs. What beta 7 adds:
+> **This is the `beta` branch: GBAdhoc 5.0.0 beta 8,** beta 7 with a rearranged Settings
+> menu. [Download it from the pre-release](https://github.com/ShoshinFauteux/GBAdhoc/releases/tag/v5.0.0-beta.8)
+> (the *latest release* link above is the stable 4.5.0). **It links with beta 8 and beta 7,**
+> and with no older version. What beta 8 changes:
 >
-> - **Since beta 7 (not yet released):** Settings has six groups (Display, System,
->   Features, Captures, Controls, Wireless), *Wireless* in Settings also has the ad hoc
->   channel, Room and Fast link, and L / R slide from one group to the next.
+> - **Settings has six groups:** Display, System, Features, Captures, Controls and
+>   Wireless. Your settings carry over.
+> - ***Settings → Wireless*** also has the ad hoc channel, Room and Fast link.
+> - **L / R slide** from one Settings group to the next.
+> - The download has empty `boxart/` and `hero/` folders, each with a note on how to name
+>   your pictures.
+> - Emulation, video, sound and link play are the same as in beta 7.
+>
+> What beta 7 added:
+>
 > - **New menus.** Settings opens on one page of seven groups (Display, Audio & speed,
 >   Saves & rewind, Controls, Screenshots, Wireless, Interface), each with a summary of
 >   what's set. ✕ opens a group, ○ goes back, L / R step to the next group, and nothing
@@ -940,7 +947,7 @@ The Room, Ad hoc channel and Fast link are also on the *Wireless* screen (in-gam
 rooms*). All three are greyed while a link session is up.
 
 Under the *SETTINGS* title: the build you are running, e.g. *GBAdhoc
-5.0.0-beta.7 (abc1234)*, from the `VERSION.txt` that ships beside the EBOOT.
+5.0.0-beta.8 (abc1234)*, from the `VERSION.txt` that ships beside the EBOOT.
 
 The *Display* group is labelled with the console it applies to (*DISPLAY (GBA)*, *(GB)*
 or *(GBC)*): from the browser it edits the highlighted game's console, in game the

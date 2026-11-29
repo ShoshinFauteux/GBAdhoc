@@ -10,9 +10,15 @@ separately and are intended for upstream.
 
 ---
 
-## [Unreleased]
+## [5.0.0-beta.8] - 2026-11-28
 
-Menus only, on top of 5.0.0-beta.7: no change to emulation, video, audio or link code.
+Pre-release: beta 7 with a rearranged Settings menu. Emulation, video, audio and link code are
+unchanged from beta 7, and beta 8 links with beta 7 (and with no older version). Copy all four
+files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`, `gbadhoc_online.prx`) together.
+
+> **Your saves and save states have their own folders** (`saves/`, `states/`), as since beta 6.
+> GBAdhoc still moves them there for you the first time you open each game. A later release
+> will stop doing this. The README shows where each file goes.
 
 ### Menus
 
