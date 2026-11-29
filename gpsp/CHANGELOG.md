@@ -28,6 +28,9 @@ files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`, `gbadhoc_online.prx`) 
   page says so. `config.ini` keeps the first button in `bind_*` and stores the second in a
   new `bind_*_2` key; existing files mean what they meant. An older version ignores `bind_*_2`
   and uses the first button only.
+- **A long binding no longer runs over its name** in *Button mapping*: with Rewind on a combo
+  such as SELECT+LEFT, *Video preset* on auto drew "auto SELECT + LEFT" over its own label
+  (beta 7 too). A row that would not fit now uses short names (SEL + LT).
 
 ### Menus
 
