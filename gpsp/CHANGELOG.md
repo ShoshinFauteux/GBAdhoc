@@ -10,6 +10,31 @@ separately and are intended for upstream.
 
 ---
 
+## [Unreleased]
+
+Menus only, on top of 5.0.0-beta.7: no change to emulation, video, audio or link code.
+
+### Menus
+
+- **Settings has six groups** instead of seven: Display, System (Volume, FPS counter, CPU
+  clock, Theme, Menu style), Features (Rewind, Rewind length, Fast-forward speed and button),
+  Captures (Capture source, File format, Save folder), Controls (Button mapping, Thumbstick,
+  Turbo buttons, Confirm quick load and save) and Wireless (Online play, Default host link,
+  Ad hoc channel, Room, Session overlay, Fast link). Your `config.ini` carries over
+  unchanged.
+- **Wireless in Settings also has *Ad hoc channel*, *Room* and *Fast link*,** the same rows as
+  on the *Wireless* screen; all three are greyed while a link session is up.
+- **L / R slide** from one Settings group to the next (about a fifth of a second; only the
+  page body moves).
+
+### Package
+
+- The zip now has empty `boxart/` and `hero/` folders, each with a README on how to name
+  pictures.
+- The zip's README no longer says `log/frontend.log`: release builds write no log.
+
+---
+
 ## [5.0.0-beta.7] - 2026-11-23
 
 Pre-release: beta 6 plus new menus and the finishing work on multiplayer. Links only with

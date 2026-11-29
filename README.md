@@ -55,6 +55,9 @@
 > (the *latest release* link above is the stable 4.5.0). **It links only with the same beta:**
 > update both PSPs. What beta 7 adds:
 >
+> - **Since beta 7 (not yet released):** Settings has six groups (Display, System,
+>   Features, Captures, Controls, Wireless), *Wireless* in Settings also has the ad hoc
+>   channel, Room and Fast link, and L / R slide from one group to the next.
 > - **New menus.** Settings opens on one page of seven groups (Display, Audio & speed,
 >   Saves & rewind, Controls, Screenshots, Wireless, Interface), each with a summary of
 >   what's set. ✕ opens a group, ○ goes back, L / R step to the next group, and nothing
@@ -175,7 +178,7 @@
 >   [beta 4 release notes](https://github.com/ShoshinFauteux/GBAdhoc/releases/tag/v4.6.0-beta.4).
 > - **Sleep after *Quit to game list*** no longer powers the PSP off (#28), and the
 >   **PSP Go's slider** sleeps again during play.
-> - **Settings → Audio & speed → CPU clock** (333 MHz, 222 MHz or your CFW's own), and **mismatched builds
+> - **Settings → System → CPU clock** (333 MHz, 222 MHz or your CFW's own), and **mismatched builds
 >   are refused** before they link.
 >
 > Full notes and known issues: [CHANGELOG](gpsp/CHANGELOG.md). Everything below describes
@@ -418,14 +421,14 @@ Press **L + R + SELECT** (or your own shortcut) as before. What changed
   screen, with your scale, smoothing, screen effect, colour, ambient bars and Game Boy palette,
   but without the menu, the FPS counter or any message on top. To save only the game's own
   picture at its own size (240 x 160 for GBA, 160 x 144 for GB and GBC), as earlier versions
-  did, set ***Settings → Screenshots → Capture source*** to *Game only*.
+  did, set ***Settings → Captures → Capture source*** to *Game only*.
 - **They go to `PICTURE/GBAdhoc` by default,** so you can open them from the XMB's Photo
-  column. To keep them beside the app instead, set ***Settings → Screenshots → Save
+  column. To keep them beside the app instead, set ***Settings → Captures → Save
   folder*** to *GBAdhoc/Screenshots* (<kbd>NEW</kbd> its own `Screenshots` folder in the app
   folder; it was `log/` until 4.6.0-beta.3). On a Go running GBAdhoc from internal storage, they
   save to internal storage.
 - **They are PNGs by default:** usually under 200 KB for the whole screen, a few KB for the
-  game picture alone. ***Screenshot format*** switches back to BMP: about 390 KB for the screen,
+  game picture alone. ***Settings → Captures → File format*** switches back to BMP: about 390 KB for the screen,
   115 KB for the game picture.
 - **They are named after the game and the time,** such as
   `Pokemon - Emerald Version (USA)_2026-10-30_14-05-12.png`.
@@ -435,7 +438,7 @@ Press **L + R + SELECT** (or your own shortcut) as before. What changed
 
 - <kbd>NEW</kbd> **1.5x and 2x fast-forward** for when 3x is too fast
   ([#37](https://github.com/ShoshinFauteux/GBAdhoc/issues/37)). Pick them in
-  ***Settings → Audio & speed → Fast-forward speed***; 3x stays the default. Both show a new picture on
+  ***Settings → Features → Fast-forward speed***; 3x stays the default. Both show a new picture on
   every screen refresh, so the speed-up looks smooth. Sound is muted during fast-forward,
   as with the other presets.
 - <kbd>NEW</kbd> **Game Boy Color colours for original Game Boy games**
@@ -495,7 +498,7 @@ that moment.
 - **It survives the POWER switch.** Sleep in the middle of a rewind and the PSP wakes to
   the picture you were looking at.
 - **It works with fast-forward,** so you can skim forward and step back.
-- **Turn it on in *Settings → Saves & rewind → Rewind*.** It is off by default and takes effect from the
+- **Turn it on in *Settings → Features → Rewind*.** It is off by default and takes effect from the
   next game you start. *Rewind length* chooses how much history is kept: **Short**
   (1 MB), **Medium** (2 MB, the default) or **Long** (4 MB). How many seconds that is
   depends on the game: about 40 seconds of Pokémon Emerald at Medium, a few seconds of
@@ -767,7 +770,7 @@ favourites, the state shelf) are unchanged and still apply.
 </tr>
 <tr>
 <td><img src="gpsp/docs/img/shot-controls.png" alt="The Controls page"><br><sub><b>Controls.</b> Game buttons, shortcuts, turbo buttons, and HOME as the menu.</sub></td>
-<td><img src="gpsp/docs/img/shot-settings.png" alt="Settings: seven groups, each with a summary, over the selected game's art"><br><sub><b>Settings</b>, over the selected game's art: seven groups on one page, each with a summary of what's set.</sub></td>
+<td><img src="gpsp/docs/img/shot-settings.png" alt="Settings: six groups, each with a summary, over the selected game's art"><br><sub><b>Settings</b>, over the selected game's art: six groups on one page, each with a summary of what's set.</sub></td>
 </tr>
 <tr>
 <td><img src="gpsp/docs/img/shot-loading-minish.png" alt="The loading screen over The Minish Cap's art"><br><sub><b>Loading</b>, over the game's own art.</sub></td>
@@ -848,16 +851,16 @@ favourites, the state shelf) are unchanged and still apply.
   game list's state shelf ✕ loads and △ deletes. Saving over a saved slot, loading and
   deleting each ask first: ✕ answers, any other button keeps what you have.
 - Select + L / Select + R for a quick save and load of slot 1 (the load asks first, unless
-  you turn *Settings → Saves & rewind → Confirm quick load* off; <kbd>NEW</kbd> while it asks, ↑/↓ picks
+  you turn *Settings → Controls → Confirm quick load* off; <kbd>NEW</kbd> while it asks, ↑/↓ picks
   any of your saved slots, with its picture and time; <kbd>NEW</kbd> the save can ask before
-  overwriting with *Settings → Saves & rewind → Confirm quick save*).
+  overwriting with *Settings → Controls → Confirm quick save*).
 - Battery saves flushed on exit, on HOME, on Quit to game list, and
   periodically as you play, with a `.sav.bak` kept. Sleeping never touches the save.
 
 **The console**
 - Wake from sleep: slide it shut, flick the switch, come back whenever.
 - All three PSP models, tested on hardware. 333 MHz by default; <kbd>NEW</kbd> 222 MHz or
-  your CFW's own clock under *Settings → Audio & speed → CPU clock*.
+  your CFW's own clock under *Settings → System → CPU clock*.
 - <kbd>NEW</kbd> Screenshots as named PNG files in `PICTURE/GBAdhoc` for the XMB's Photo
   column, or BMP, or beside the app.
 
@@ -895,8 +898,8 @@ confirm and ○ to go back.
 <details>
 <summary><b>Settings</b></summary>
 
-<kbd>NEW</kbd> Settings opens on a page of seven groups, each showing a summary of what's
-set. ✕ (or →) opens a group, ○ goes back, and L / R jump to the previous or next group
+<kbd>NEW</kbd> Settings opens on a page of six groups, each showing a summary of what's
+set. ✕ (or →) opens a group, ○ goes back, and L / R slide to the previous or next group
 without going back. Every group fits on one screen. A greyed-out option can still be
 highlighted: the line above the button hints says why it can't be changed.
 
@@ -908,30 +911,33 @@ highlighted: the line above the button hints says why it can't be changed.
 | | Colour (GBA) | native, GBA LCD colour, black & white |
 | | GB palette (GB) | Auto, Grey, DMG green, Pocket, GBC (auto) (the Game Boy Color's own colours for each original Game Boy game), and the 12 GBC button palettes (GBC Up ... GBC Right+B) |
 | | Ambient bars | None, Art (else the edge glow), Game (live edge glow) |
-| Audio & speed | Volume | 0 to 100 in steps of 10 (100, the default, is the full volume of every earlier release) |
+| System | Volume | 0 to 100 in steps of 10 (100, the default, is the full volume of every earlier release) |
+| | FPS counter | on or off |
+| | CPU clock | 333 MHz (default), 222 MHz, or System (your firmware's or CFW's own); heavy games and link play need 333 |
+| | Theme | dark or light |
+| | Menu style | Marquee or Shelf |
+| Features | Rewind | on or off; a change applies from the next game you open (*On (next game)*) |
+| | Rewind length | Short, Medium or Long |
 | | Fast-forward speed | 1.5x, 2x, 3x, Unlimited, Unlimited Smooth (3x is the default) |
 | | Fast-forward button | hold or toggle |
-| | CPU clock | 333 MHz (default), 222 MHz, or System (your firmware's or CFW's own); heavy games and link play need 333 |
-| | FPS counter | on or off |
-| Saves & rewind | Confirm quick load | on (default) or off: the quick load opens *Save States* with the question (the d-pad picks another saved slot), or loads slot 1 at once |
-| | Confirm quick save | off (default) or on: over a saved slot 1 the quick save asks "Overwrite Slot 1?" first |
-| | Rewind | on or off; a change applies from the next game you open (*On (next game)*) |
-| | Rewind length | Short, Medium or Long |
-| Controls | Thumbstick | off, moves (a second d-pad) or custom |
-| | Button mapping | every button and shortcut; the menu button |
-| | Turbo buttons | four turbo actions: button, rate, hold or toggle |
-| Screenshots | Capture source | As displayed (default: the whole screen, without menus or messages) or Game only |
+| Captures | Capture source | As displayed (default: the whole screen, without menus or messages) or Game only |
 | | File format | PNG or BMP |
 | | Save folder | `PICTURE/GBAdhoc`, or *GBAdhoc/Screenshots* |
-| Wireless | Default host link | Auto, Link Cable or Wireless Adapter, per game |
+| Controls | Button mapping | every button and shortcut; the menu button |
+| | Thumbstick | off, moves (a second d-pad) or custom |
+| | Turbo buttons | four turbo actions: button, rate, hold or toggle |
+| | Confirm quick load | on (default) or off: the quick load opens *Save States* with the question (the d-pad picks another saved slot), or loads slot 1 at once |
+| | Confirm quick save | off (default) or on: over a saved slot 1 the quick save asks "Overwrite Slot 1?" first |
+| Wireless | Online play | off (default) or on: turns on *Online* in the in-game *Wireless* menu (experimental) |
+| | Default host link | Auto, Link Cable or Wireless Adapter, per game |
+| | Ad hoc channel | Automatic, 1, 6 or 11: the PSP's own setting, the one the XMB sets |
+| | Room | 0 to 99, changed with ← / → |
 | | Session overlay | show or hide the session chip during play |
-| | Online play | off (default) or on: turns on *Online* in the in-game *Wireless* menu (experimental) |
-| Interface | Theme | dark or light |
-| | Menu style | Marquee or Shelf |
+| | Fast link | for GBA Link Cable games that run slowly when linked |
 
-The Room, Ad hoc channel and Fast link are on the *Wireless* screen itself (in-game menu →
-*Wireless*, or <kbd>NEW</kbd> **R** on the game list, which also has *Share game data* and
-*Join: scan for rooms*). The Room is set only there, on its first row, with ← / →.
+The Room, Ad hoc channel and Fast link are also on the *Wireless* screen (in-game menu →
+*Wireless*, or **R** on the game list, which also has *Share game data* and *Join: scan for
+rooms*). All three are greyed while a link session is up.
 
 Under the *SETTINGS* title: the build you are running, e.g. *GBAdhoc
 5.0.0-beta.7 (abc1234)*, from the `VERSION.txt` that ships beside the EBOOT.
