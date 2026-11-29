@@ -3310,23 +3310,10 @@ static void ctl_value(unsigned mask, char *b, size_t n)
    ctl_format(mask, b, n, CTL_UI_NAMES, "none");
 }
 
-/* The button names of `mask`, in ctl_button_order() order -- the order
- * ctl_format() spells a chord in, so a chip row reads as the CONFIG.INI
- * value does. */
-static int chord_parts(unsigned mask, const char **out)
-{
-   int i, n = 0;
-   for (i = 0; i < CTL_NBUTTONS; i++)
-      if (mask & ctl_button_order(i))
-         out[n++] = CTL_UI_NAMES[i];
-   return n;
-}
 
-/* A game button's two buttons, drawn as alternatives: chips split by '/',
- * not the '+' of a chord.  Short words when the full ones would run into the
- * row's label.  Right-aligned at `xr`; returns the width. */
-/* An if-chain, not a table: a pointer table would move .rodata (the layout
- * lock).  Glyph names are already short. */
+/* A button's short word, for a row whose chips would not fit beside its
+ * label (ctl_chips_right).  An if-chain, not a table: a pointer table would
+ * move .rodata (the layout lock).  Glyph names are already short. */
 static const char *ctl_short_name(unsigned bit, const char *full)
 {
    if (bit == CTL_SELECT)      return "SEL";
@@ -3340,33 +3327,108 @@ static const char *ctl_short_name(unsigned bit, const char *full)
    if (bit == CTL_STICK_RIGHT) return "S-RT";
    return full;
 }
-#define CTL_PAIR_SEP 4
-#define CTL_PAIR_MAX 108
-static int ctl_pair_right(int xr, int y, int a)
+/* EVERY CHIP ROW FITS BESIDE ITS LABEL.  The chips are right-aligned at
+ * `xr` and may use `room`, the width the row's label leaves.  A chord is chips
+ * joined by '+'; a game button's two buttons (`alt`, the second) are joined
+ * by '/', "or".  What does not fit is drawn with the short words (SEL, DN,
+ * S-UP ...), then without its dim `tag` ("auto"), then as one chip
+ * ("SEL+LT"), then as a count ("4 buttons": a chord held over a one-button
+ * row while it is captured, which the row then refuses).  Returns the
+ * width. */
+#define CTL_ROW_GAP 8
+static int ctl_chips_right(int xr, int y, unsigned mask, unsigned alt,
+                           int kind, int alpha, int room, const char *tag)
 {
-   const ctl_map *m = &g_pcfg.controls;
-   const char *p[2] = { "", "" };
-   unsigned one[2];
-   int i, k, w, x, narrow, slash = vid_text_w("/") + 2 * CTL_PAIR_SEP;
+   const char *p[CTL_NBUTTONS], *sep = alt ? "/" : "+";
+   char one[64];
+   int i, n, w, x, step, sw = vid_text_w(sep) + 8;
+   int tw = tag ? vid_text_w(tag) + 8 : 0;
 
-   one[0] = ctl_primary(m, a);
-   one[1] = m->alt[a];
-   for (narrow = 0; ; narrow++)
+   for (step = 0; ; step++)
    {
-      for (k = 0; k < 2; k++)
-         for (i = 0; i < CTL_NBUTTONS; i++)
-            if (one[k] == ctl_button_order(i))
-               p[k] = narrow ? ctl_short_name(one[k], CTL_UI_NAMES[i])
-                             : CTL_UI_NAMES[i];
-      w = chip_w(p[0]) + slash + chip_w(p[1]);
-      if (w <= CTL_PAIR_MAX || narrow)
+      n = 0;
+      for (i = 0; i < CTL_NBUTTONS; i++)
+      {
+         unsigned b = ctl_button_order(i);
+         if (!(mask & b))
+            continue;
+         p[n++] = step ? ctl_short_name(b, CTL_UI_NAMES[i]) : CTL_UI_NAMES[i];
+      }
+      for (i = 0; alt && i < CTL_NBUTTONS; i++)
+         if (alt == ctl_button_order(i))
+            p[n++] = step ? ctl_short_name(alt, CTL_UI_NAMES[i])
+                          : CTL_UI_NAMES[i];
+      if (step >= 3 && n)
+      {
+         one[0] = '\0';
+         if (step == 3)
+            for (i = 0; i < n; i++)
+               snprintf(one + strlen(one), sizeof(one) - strlen(one), "%s%s",
+                        i ? sep : "", p[i]);
+         else
+            snprintf(one, sizeof(one), "%d buttons", n);
+         w = chip_w(one);
+      }
+      else
+      {
+         w = n ? 0 : chip_w("none");
+         for (i = 0; i < n; i++)
+            w += chip_w(p[i]) + (i ? sw : 0);
+      }
+      if (w + (step < 2 ? tw : 0) <= room || step == 4 || (!n && step))
          break;
    }
    x = xr - w;
-   x += chip(x, y, p[0], CHIP_BOUND, 255);
-   vid_text(x + CTL_PAIR_SEP, y, "/", C_DIM);
-   chip(x + slash, y, p[1], CHIP_BOUND, 255);
+   if (!n)
+      chip(x, y, "none", CHIP_BLANK, 160);
+   else if (step >= 3)
+      chip(x, y, one, kind, alpha);
+   else
+      for (i = 0; i < n; i++)
+      {
+         if (i)
+         {
+            vid_text(x + 4, y, sep, C_DIM);
+            x += sw;
+         }
+         x += chip(x, y, p[i], kind, alpha);
+      }
+   if (tag && step < 2)
+      ov_text_right(xr - w - 8, y, tag, C_DIM);
    return w;
+}
+
+static int ctl_pulse(void);
+
+/* The chips of an action's row, whose label starts at `lx`. */
+static void ctl_act_chips(int a, int lx, int xr, int y)
+{
+   const ctl_map *m = &g_pcfg.controls;
+   int room = xr - (lx + vid_text_w(ctl_info(a)->label)) - CTL_ROW_GAP;
+   if (g_cap.on && g_cap.act == a)
+   {
+      if (g_cap.phase == 2 && g_cap.got)
+         ctl_chips_right(xr, y, g_cap.got, 0, CHIP_CAPTURE, ctl_pulse(),
+                         room, NULL);
+      else
+      {
+         const char *press = "press...";
+         combo_right(xr, y, &press, 1, CHIP_CAPTURE, ctl_pulse());
+      }
+   }
+#ifdef REWIND
+   else if (a == CTL_SC_VIDEO && ctl_video_auto(m))
+      /* AUTO (GitHub #31): the rewind button, as a locked chip -- it is
+       * Rewind's binding, lent to this row while rewind is off.  Square
+       * makes it a true none, which reads "none". */
+      ctl_chips_right(xr, y, m->bind[CTL_SC_REWIND], 0, CHIP_LOCKED, 255,
+                      room, "auto");
+#endif
+   else if (a < CTL_GAME_COUNT && m->alt[a])
+      ctl_chips_right(xr, y, ctl_primary(m, a), m->alt[a], CHIP_BOUND, 255,
+                      room, NULL);
+   else
+      ctl_chips_right(xr, y, m->bind[a], 0, CHIP_BOUND, 255, room, NULL);
 }
 
 /* The visible half of the conflict rule: whatever moved is said in words,
@@ -3712,24 +3774,23 @@ static ui_action screen_turbo(unsigned edges)
       vid_text(24, y, ctl_info(a)->label, sel ? C_SEL : C_ITEM);
       for (c = 0; c < 3; c++)
       {
-         int xr = TP_CELLS[c].xr, w, n;
+         int xr = TP_CELLS[c].xr, w;
+         int room = xr - (24 + vid_text_w(ctl_info(a)->label)) - CTL_ROW_GAP;
          if (c == 0 && g_cap.on && g_cap.act == a)
          {
             if (g_cap.phase == 2 && g_cap.got)
-               n = chord_parts(g_cap.got, parts);
+               w = ctl_chips_right(xr, y, g_cap.got, 0, CHIP_CAPTURE,
+                                   ctl_pulse(), room, NULL);
             else
             {
                parts[0] = "press...";
-               n = 1;
+               w = combo_right(xr, y, parts, 1, CHIP_CAPTURE, ctl_pulse());
             }
-            w = combo_right(xr, y, parts, n, CHIP_CAPTURE, ctl_pulse());
          }
          else if (c == 0)
-         {
-            n = chord_parts(m->bind[a], parts);
-            w = combo_right(xr, y, parts, n,
-                            g_turbo_locked ? CHIP_LOCKED : CHIP_BOUND, 255);
-         }
+            w = ctl_chips_right(xr, y, m->bind[a], 0,
+                                g_turbo_locked ? CHIP_LOCKED : CHIP_BOUND,
+                                255, room, NULL);
          else
          {
             const char *v = rate;
@@ -3927,36 +3988,7 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
             break;
          }
          case CR_ACT:
-            if (g_cap.on && g_cap.act == ri->act)
-            {
-               if (g_cap.phase == 2 && g_cap.got)
-                  n = chord_parts(g_cap.got, parts);
-               else
-               {
-                  parts[0] = "press...";
-                  n = 1;
-               }
-               combo_right(xr, y, parts, n, CHIP_CAPTURE, ctl_pulse());
-            }
-#ifdef REWIND
-            else if (ri->act == CTL_SC_VIDEO &&
-                     ctl_video_auto(&g_pcfg.controls))
-            {
-               /* AUTO (GitHub #31): the rewind button, as a locked chip --
-                * it is Rewind's binding, lent to this row while rewind is
-                * off.  Square makes it a true none, which reads "none". */
-               n = chord_parts(g_pcfg.controls.bind[CTL_SC_REWIND], parts);
-               w = combo_right(xr, y, parts, n, CHIP_LOCKED, 255);
-               ov_text_right(xr - w - 8, y, "auto", C_DIM);
-            }
-#endif
-            else if (ri->act < CTL_GAME_COUNT && g_pcfg.controls.alt[ri->act])
-               ctl_pair_right(xr, y, ri->act);
-            else
-            {
-               n = chord_parts(g_pcfg.controls.bind[ri->act], parts);
-               combo_right(xr, y, parts, n, CHIP_BOUND, 255);
-            }
+            ctl_act_chips(ri->act, cx + 4, xr, y);
             break;
          default:
             break;

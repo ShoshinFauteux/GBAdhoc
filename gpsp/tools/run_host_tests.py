@@ -931,6 +931,9 @@ def suites(env: Env, baseline: Path | None):
           "python3 tools/tests/test_volume.py && "
           # The game list's marks, marquee and position bar (issue #31).
           "python3 tools/tests/test_list_marks.py && "
+          # Settings > Controls: every chip row fits beside its label, for
+          # every binding a row can hold (GitHub #39), with mutants.
+          "python3 tools/tests/test_ctl_chips.py && "
           # Its per-game facts cache and idle pump (psp/list_marks.h, the
           # beta.4 list lag): no I/O to draw or move, with mutants.
           "python3 tools/tests/test_list_marks_cache.py")),
