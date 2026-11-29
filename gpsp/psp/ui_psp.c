@@ -3335,7 +3335,7 @@ static const char *ctl_short_name(unsigned bit, const char *full)
  * ("SEL+LT"), then as a count ("4 buttons": a chord held over a one-button
  * row while it is captured, which the row then refuses).  Returns the
  * width. */
-#define CTL_ROW_GAP 8
+#define CTL_ROW_GAP 4
 static int ctl_chips_right(int xr, int y, unsigned mask, unsigned alt,
                            int kind, int alpha, int room, const char *tag)
 {
