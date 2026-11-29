@@ -9,6 +9,10 @@
 #include "fe_util.h"
 #include "fe_evt.h"
 
+/* CONFIG.INI load and save run at boot and from menus only: linked in the
+ * cold tail (psp/cold_tail.ld), so their size moves no pinned region. */
+#define CTL_COLD __attribute__((section(".text.fe_cold")))
+
 /* libretro joypad ids (libretro.h RETRO_DEVICE_ID_JOYPAD_*). */
 enum { RJ_B = 0, RJ_SELECT = 2, RJ_START = 3, RJ_UP = 4, RJ_DOWN = 5,
        RJ_LEFT = 6, RJ_RIGHT = 7, RJ_A = 8, RJ_L = 10, RJ_R = 11 };
@@ -736,7 +740,7 @@ static void repair_evt(void *user, int a, int winner)
              winner < CTL_ACTIONS ? "" : "_2");
 }
 
-int ctl_load_ini(ctl_map *m, const char *path)
+CTL_COLD int ctl_load_ini(ctl_map *m, const char *path)
 {
    int a, bad = 0, swap;
    char probe[96];
@@ -883,7 +887,7 @@ int ctl_legacy_swap(const ctl_map *m)
           ctl_primary(m, CTL_GAME_B) == CTL_CIRCLE;
 }
 
-int ctl_save_ini(ctl_map *m, const char *path)
+CTL_COLD int ctl_save_ini(ctl_map *m, const char *path)
 {
    int a, rc = 0;
    for (a = 0; a < CTL_ACTIONS; a++)

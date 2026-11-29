@@ -8,12 +8,15 @@
  * which run only for a game that writes the palette or OAM by DMA or while
  * lines draw.  GBA_LINK's instance B keeps its copies in its own text (the
  * CORE pin, in front of instance A's cold text, absorbs those bytes):
- * here they would push .rodata, and so .data, past its 8 KiB page. */
+ * here they would push .rodata, and so .data, past its 8 KiB page.
+ * .text.fe_cold (ctl_map.c CTL_COLD) is frontend code that runs at boot and
+ * from menus only, kept out of its group so that it moves no pin. */
 SECTIONS
 {
   .text.cold_tail :
   {
     EXCLUDE_FILE(*gbalink_core_b.o) *(.text.me_wmap_cold)
+    *(.text.fe_cold)
   }
 }
 INSERT AFTER .text;
