@@ -10,7 +10,15 @@ separately and are intended for upstream.
 
 ---
 
-## Unreleased
+## [5.0.0-beta.8] - 2026-11-29
+
+Pre-release: beta 7 with a rearranged Settings menu and two PSP buttons for one game button.
+Emulation, video, audio and link code are unchanged from beta 7, and beta 8 links with beta 7 (and with no older version). Copy all four
+files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`, `gbadhoc_online.prx`) together.
+
+> **Your saves and save states have their own folders** (`saves/`, `states/`), as since beta 6.
+> GBAdhoc still moves them there for you the first time you open each game. A later release
+> will stop doing this. The README shows where each file goes.
 
 ### Controls
 
@@ -20,16 +28,6 @@ separately and are intended for upstream.
   page says so. `config.ini` keeps the first button in `bind_*` and stores the second in a
   new `bind_*_2` key; existing files mean what they meant. An older version ignores `bind_*_2`
   and uses the first button only.
-
-## [5.0.0-beta.8] - 2026-11-28
-
-Pre-release: beta 7 with a rearranged Settings menu. Emulation, video, audio and link code are
-unchanged from beta 7, and beta 8 links with beta 7 (and with no older version). Copy all four
-files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`, `gbadhoc_online.prx`) together.
-
-> **Your saves and save states have their own folders** (`saves/`, `states/`), as since beta 6.
-> GBAdhoc still moves them there for you the first time you open each game. A later release
-> will stop doing this. The README shows where each file goes.
 
 ### Menus
 

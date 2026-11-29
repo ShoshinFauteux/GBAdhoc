@@ -51,10 +51,12 @@
 > none; nothing is deleted, so moving the file brings it back.
 
 > **This is the `beta` branch: GBAdhoc 5.0.0 beta 8,** beta 7 with a rearranged Settings
-> menu. [Download it from the pre-release](https://github.com/ShoshinFauteux/GBAdhoc/releases/tag/v5.0.0-beta.8)
+> menu and two PSP buttons for one game button. [Download it from the pre-release](https://github.com/ShoshinFauteux/GBAdhoc/releases/tag/v5.0.0-beta.8)
 > (the *latest release* link above is the stable 4.5.0). **It links with beta 8 and beta 7,**
 > and with no older version. What beta 8 changes:
 >
+> - **Two PSP buttons for one game button:** in *Button mapping*, press SELECT on a game
+>   button's row, then the second button (L and □ can both press GBA L).
 > - **Settings has six groups:** Display, System, Features, Captures, Controls and
 >   Wireless. Your settings carry over.
 > - ***Settings → Wireless*** also has the ad hoc channel, Room and Fast link.
