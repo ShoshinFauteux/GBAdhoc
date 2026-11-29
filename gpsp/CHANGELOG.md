@@ -10,6 +10,17 @@ separately and are intended for upstream.
 
 ---
 
+## Unreleased
+
+### Controls
+
+- **Two PSP buttons for one game button** (GitHub #39). In *Button mapping*, press SELECT on
+  a game button's row and then the second button: L and □ can both press GBA L. A PSP button
+  still does only one thing, so a shortcut that used it (□ is Fast-forward) loses it, and the
+  page says so. `config.ini` keeps the first button in `bind_*` and stores the second in a
+  new `bind_*_2` key; existing files mean what they meant. An older version ignores `bind_*_2`
+  and uses the first button only.
+
 ## [5.0.0-beta.8] - 2026-11-28
 
 Pre-release: beta 7 with a rearranged Settings menu. Emulation, video, audio and link code are

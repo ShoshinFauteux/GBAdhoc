@@ -3194,7 +3194,7 @@ static const struct { int x, w; const char *title; } CTL_COLS[2] = {
 /* The capture chip's pulse: alpha 255 -> 96 -> 255 every 48 frames. */
 #define CTL_PULSE_FRAMES 48
 
-static struct { int on, act, phase, timer; unsigned got; } g_cap;
+static struct { int on, act, phase, timer, add; unsigned got; } g_cap;
 static int  g_ctl_reset_armed;
 static char g_ctl_note[112];
 /* The Turbo buttons page: open, and its cell cursor (row = which turbo
@@ -3322,6 +3322,44 @@ static int chord_parts(unsigned mask, const char **out)
    return n;
 }
 
+/* A game button's two buttons, drawn as alternatives: chips split by '/',
+ * not the '+' of a chord.  Short words when the full ones would run into the
+ * row's label.  Right-aligned at `xr`; returns the width. */
+static const char *const CTL_UI_SHORT[CTL_NBUTTONS] = {
+   "SEL", "STA", "L", "R", "UP", "DN", "LT", "RT",
+   VID_GLYPH_TRI, VID_GLYPH_O, VID_GLYPH_X, VID_GLYPH_SQ,
+   "S-UP", "S-DN", "S-LT", "S-RT"
+};
+#define CTL_PAIR_SEP 4
+#define CTL_PAIR_MAX 108
+static int ctl_pair_right(int xr, int y, int a)
+{
+   const ctl_map *m = &g_pcfg.controls;
+   const char *p[2];
+   const char *const *names = CTL_UI_NAMES;
+   unsigned one[2];
+   int i, k, w, x, slash = vid_text_w("/") + 2 * CTL_PAIR_SEP;
+
+   one[0] = ctl_primary(m, a);
+   one[1] = m->alt[a];
+   for (;;)
+   {
+      for (k = 0; k < 2; k++)
+         for (i = 0; i < CTL_NBUTTONS; i++)
+            if (one[k] == ctl_button_order(i))
+               p[k] = names[i];
+      w = chip_w(p[0]) + slash + chip_w(p[1]);
+      if (w <= CTL_PAIR_MAX || names == CTL_UI_SHORT)
+         break;
+      names = CTL_UI_SHORT;
+   }
+   x = xr - w;
+   x += chip(x, y, p[0], CHIP_BOUND, 255);
+   vid_text(x + CTL_PAIR_SEP, y, "/", C_DIM);
+   chip(x + slash, y, p[1], CHIP_BOUND, 255);
+   return w;
+}
+
 /* The visible half of the conflict rule: whatever moved is said in words,
  * on the plate.  A plain rebind needs no words -- its chip shows it. */
 static void ctl_note_result(int a, unsigned mask, int err, int stolen)
@@ -3332,6 +3370,14 @@ static void ctl_note_result(int a, unsigned mask, int err, int stolen)
    if (err != CTL_OK)
       snprintf(g_ctl_note, sizeof(g_ctl_note), "%s unchanged: %s", lbl,
                ctl_error_text(err));
+   else if (stolen >= 0 && stolen < CTL_GAME_COUNT &&
+            g_pcfg.controls.bind[stolen])
+   {
+      char keeps[40];
+      ctl_value(g_pcfg.controls.bind[stolen], keeps, sizeof(keeps));
+      snprintf(g_ctl_note, sizeof(g_ctl_note), "%s was %s  -  %s keeps %s", v,
+               ctl_info(stolen)->label, ctl_info(stolen)->label, keeps);
+   }
    else if (stolen >= 0)
       snprintf(g_ctl_note, sizeof(g_ctl_note),
                ctl_video_auto(&g_pcfg.controls) && stolen == CTL_SC_VIDEO
@@ -3392,6 +3438,8 @@ static void ctl_apply(int a, unsigned mask, const char *via)
    int stolen = -1;
    int err = (!mask && strcmp(via, "none") == 0)
                 ? ctl_unbind(&g_pcfg.controls, a)
+             : strcmp(via, "add") == 0
+                ? ctl_add(&g_pcfg.controls, a, mask, &stolen)
                 : ctl_assign(&g_pcfg.controls, a, mask, &stolen);
    ctl_note_result(a, mask, err, stolen);
    if (err == CTL_OK)
@@ -3408,6 +3456,7 @@ static void ctl_apply(int a, unsigned mask, const char *via)
 static void ctl_capture_begin(int a)
 {
    g_cap.on = 1;
+   g_cap.add = 0;
    g_cap.act = a;
    g_cap.phase = 0;
    g_cap.timer = 0;
@@ -3450,7 +3499,7 @@ static void ctl_capture_step(unsigned pad)
       }
       else if (!p)
       {
-         ctl_apply(g_cap.act, g_cap.got, "capture");
+         ctl_apply(g_cap.act, g_cap.got, g_cap.add ? "add" : "capture");
          g_cap.on = 0;
       }
       return;
@@ -3481,9 +3530,10 @@ static void ctl_capture_plate(void)
    const ctl_action_info *in = ctl_info(g_cap.act);
    char t[112], v[40];
    int secs = (CTL_CAP_TIMEOUT - g_cap.timer + 59) / 60;
-   const char *ask = (in->flags & (CTL_F_GAME | CTL_F_TURBO))
-                                              ? "Press a button for"
-                                              : "Press a button or combo for";
+   const char *ask = g_cap.add ? "Press a second button for"
+                     : (in->flags & (CTL_F_GAME | CTL_F_TURBO))
+                        ? "Press a button for"
+                        : "Press a button or combo for";
    vid_rect(0, OV_PLATE_Y, VID_SCR_W, FTR_H, C_ACCENT, 40);
    if (g_cap.phase == 2)
    {
@@ -3756,6 +3806,13 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
    {
       if (edges & PSP_CTRL_CROSS)
          ctl_capture_begin(r->act);
+      else if ((edges & PSP_CTRL_SELECT) && r->act < CTL_GAME_COUNT)
+      {
+         /* A second button for this game button; an unbound row takes its
+          * first (ctl_add). */
+         ctl_capture_begin(r->act);
+         g_cap.add = 1;
+      }
       else if (edges & PSP_CTRL_SQUARE)
          ctl_apply(r->act, 0, "none");
       else if (edges & PSP_CTRL_TRIANGLE)
@@ -3884,6 +3941,8 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
                ov_text_right(xr - w - 8, y, "auto", C_DIM);
             }
 #endif
+            else if (ri->act < CTL_GAME_COUNT && g_pcfg.controls.alt[ri->act])
+               ctl_pair_right(xr, y, ri->act);
             else
             {
                n = chord_parts(g_pcfg.controls.bind[ri->act], parts);
@@ -3913,6 +3972,9 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
    else if (r->kind == CR_MENU)
       footer(VID_GLYPH_X " change   " VID_GLYPH_TRI " default   "
              VID_GLYPH_O " back");
+   else if (r->kind == CR_ACT && r->act < CTL_GAME_COUNT)
+      footer(VID_GLYPH_X " rebind   SELECT add 2nd   " VID_GLYPH_SQ " none   "
+             VID_GLYPH_TRI " default   " VID_GLYPH_O " back");
    else
       footer(VID_GLYPH_X " rebind   " VID_GLYPH_SQ " none   "
              VID_GLYPH_TRI " default   " VID_GLYPH_O " back      "

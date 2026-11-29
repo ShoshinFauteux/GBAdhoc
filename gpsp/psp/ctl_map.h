@@ -72,7 +72,8 @@ extern "C" {
 /* Actions, in table (and menu, and conflict-priority) order. */
 enum
 {
-   /* GBA / GB buttons: one PSP button each, or none. */
+   /* GBA / GB buttons: none, one or two PSP buttons each (either presses
+    * it; ctl_map.alt). */
    CTL_GAME_A, CTL_GAME_B, CTL_GAME_L, CTL_GAME_R,
    CTL_GAME_START, CTL_GAME_SELECT,
    CTL_GAME_UP, CTL_GAME_DOWN, CTL_GAME_LEFT, CTL_GAME_RIGHT,
@@ -115,7 +116,7 @@ enum
 #define CTL_TURBO_N     4
 
 /* ctl_action_info.flags */
-#define CTL_F_GAME    0x01u   /* a game button: exactly one PSP button      */
+#define CTL_F_GAME    0x01u   /* a game button: each binding is one button  */
 #define CTL_F_YIELD   0x02u   /* does not fire while a LONGER shortcut that
                                * contains its whole chord is held          */
 #define CTL_F_TURBO   0x04u   /* a turbo button: exactly one PSP button;
@@ -167,7 +168,22 @@ typedef struct
    uint8_t  turbo_toggle[CTL_TURBO_N];
    uint8_t  turbo_rate_keep[CTL_TURBO_N];
    uint8_t  turbo_mode_keep[CTL_TURBO_N];
+   /* A GAME BUTTON'S SECOND PSP BUTTON (docs/CONTROL-REMAP.md section 15).
+    * bind[a] of a game button is the union of the PSP buttons that press it,
+    * so the per-frame mapping needs nothing else.  alt[a] says which bit of
+    * it is the second one (CONFIG.INI `bind_*_2`); 0 = at most one button.
+    * The rest of bind[a] is the first (`bind_*`, ctl_primary).  alt_keep is
+    * keep[] for the second key. */
+   uint16_t alt[CTL_GAME_COUNT];
+   uint8_t  alt_keep[CTL_GAME_COUNT];
 } ctl_map;
+
+/* The binding `bind_*` stores: everything but a game button's second. */
+static inline unsigned ctl_primary(const ctl_map *m, int a)
+{
+   return a < CTL_GAME_COUNT ? (unsigned)(m->bind[a] & ~m->alt[a])
+                             : (unsigned)m->bind[a];
+}
 
 #define CTL_MENU_START_SELECT 0
 #define CTL_MENU_HOME         1
@@ -257,13 +273,22 @@ size_t ctl_format(unsigned mask, char *buf, size_t sz,
 /* The bit for display slot i (0..CTL_NBUTTONS-1). */
 unsigned ctl_button_order(int i);
 
-/* The action other than `except` bound to exactly `mask`, or -1. */
+/* The action other than `except` that takes the input `mask`, or -1: a game
+ * button holding that one button (either of its two), or another action
+ * bound to exactly `mask`. */
 int  ctl_find(const ctl_map *m, unsigned mask, int except);
-/* THE CONFLICT RULE.  Bind `a` to `mask` (0 = unbind).  If another action
- * already has exactly that input, the NEW binding takes it and the old
- * holder is left UNBOUND; its index goes to *stolen (else -1).  Nothing
- * else moves.  Returns CTL_OK or a CTL_E_* with the map unchanged. */
+/* THE CONFLICT RULE.  Bind `a` to `mask` (0 = unbind), replacing all it had.
+ * If another action already takes that input, the NEW binding takes it and
+ * the old holder loses it (a game button with a second button keeps the
+ * other one; anything else is left UNBOUND); the holder's index goes to
+ * *stolen (else -1).  Nothing else moves.  Returns CTL_OK or a CTL_E_* with
+ * the map unchanged. */
 int  ctl_assign(ctl_map *m, int a, unsigned mask, int *stolen);
+/* Give game button `a` a SECOND PSP button, under the same conflict rule; a
+ * second it already had is replaced.  With `a` unbound this is ctl_assign();
+ * a button `a` already holds, or mask 0, changes nothing.  CTL_E_ACTION for
+ * anything but a game button: shortcuts and turbo buttons take one binding. */
+int  ctl_add(ctl_map *m, int a, unsigned mask, int *stolen);
 /* "The player chose none" (the Controls page's Square): ctl_assign(m, a, 0)
  * and, for Video preset in a REWIND build, video_off -- the rewind button
  * then never cycles the preset.  ctl_assign() itself, with any mask, leaves
@@ -287,8 +312,11 @@ static inline int ctl_video_auto(const ctl_map *m)
 /* Load-time repair: every binding validated (an illegal one returns to its
  * default) and every duplicate settled by the same rule the menu applies --
  * an explicit (non-default) binding beats a default one, and between equals
- * the earlier action in the table wins; the loser is unbound.  `note` (may be
- * NULL) hears each change: loser, winner (-1 when the binding was illegal).
+ * the earlier action in the table wins; the loser is unbound.  Second buttons
+ * are settled after all first ones and give way to them, except to a default
+ * that is not in CONFIG.INI.  `note` (may be NULL) hears each change: loser,
+ * winner (-1 when the binding was illegal); CTL_ACTIONS + a names game button
+ * a's second.
  * Returns the number of bindings changed. */
 int  ctl_repair(ctl_map *m,
                 void (*note)(void *user, int a, int winner), void *user);

@@ -843,7 +843,8 @@ favourites, the state shelf) are unchanged and still apply.
 - The thumbstick as a second d-pad, or bound per direction.
 - The in-game menu over the paused game.
 - <kbd>NEW</kbd> Reset game, from the in-game menu.
-- Remap every button and shortcut; HOME as the menu button if you want it.
+- Remap every button and shortcut, with up to two PSP buttons per game button; HOME as
+  the menu button if you want it.
 - Per-console picture: scale (1x, fit, stretch, integer 2x), <kbd>NEW</kbd> smoothing
   (nearest, bilinear, sharp bilinear), a screen effect lined up with the game's pixels
   (LCD grid, dot grid, scanlines, vintage LCD; RGB stripes for GB/GBC at Stretch) and, for
@@ -895,9 +896,12 @@ favourites, the state shelf) are unchanged and still apply.
 | **Start + Select**, held 1.5 s | Quit |
 
 In *Button mapping*, ✕ rebinds a row (press the new button or chord), □ sets it to
-none, △ restores its default. A shortcut can be a chord of up to four buttons, but never
-START and SELECT together. Taking a button that another row uses moves it, and the
-other row goes blank, which the page tells you. The menus themselves always use ✕ to
+none, △ restores its default. On a game button's row, **SELECT** adds a second PSP button,
+so that, say, both L and □ press GBA L; the row shows them as `L / □`, and ✕, □ and △
+go back to one or none. A shortcut can be a chord of up to four buttons, but never
+START and SELECT together. Each PSP button does one job: taking one that another row uses
+moves it (□ given to L stops being Fast-forward), the other row keeps its other button or
+goes blank, and the page tells you. The menus themselves always use ✕ to
 confirm and ○ to go back.
 
 </details>

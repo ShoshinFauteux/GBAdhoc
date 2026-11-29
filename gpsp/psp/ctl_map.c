@@ -77,6 +77,13 @@ static const ctl_action_info INFO[CTL_ACTIONS] = {
    { "bind_turbo_b2",     "Turbo B (2)",    0,            RJ_B,      CTL_F_TURBO },
 };
 
+/* CONFIG.INI key of each game button's second PSP button. */
+static const char *const ALT_KEYS[CTL_GAME_COUNT] = {
+   "bind_a_2", "bind_b_2", "bind_l_2", "bind_r_2", "bind_start_2",
+   "bind_select_2", "bind_up_2", "bind_down_2", "bind_left_2",
+   "bind_right_2",
+};
+
 /* CONFIG.INI keys of each turbo action's rate and mode. */
 static const char *const TURBO_KEYS[CTL_TURBO_N][2] = {
    { "turbo_a_rate",  "turbo_a_mode"  },
@@ -152,6 +159,11 @@ static void defaults_in(ctl_map *m, int legacy_swap)
    m->menu_home = CTL_MENU_START_SELECT;
    m->menu_keep = 0;
    m->video_off = 0;
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+   {
+      m->alt[a] = 0;
+      m->alt_keep[a] = 0;
+   }
    for (a = 0; a < CTL_TURBO_N; a++)
    {
       m->turbo_half[a] = CTL_TURBO_HALF_DEF;
@@ -171,6 +183,8 @@ void ctl_reset(ctl_map *m)
    int a;
    for (a = 0; a < CTL_ACTIONS; a++)
       m->bind[a] = (uint16_t)ctl_default(a);
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+      m->alt[a] = 0;
    m->menu_home = CTL_MENU_START_SELECT;
    m->video_off = 0;
    for (a = 0; a < CTL_TURBO_N; a++)
@@ -464,38 +478,86 @@ size_t ctl_format(unsigned mask, char *buf, size_t sz,
    return o;
 }
 
+/* Does `a` take the input `mask`?  A game button's two buttons are
+ * alternatives, never a chord: L or Square does not hold the chord L+SQUARE. */
+static int takes(const ctl_map *m, int a, unsigned mask)
+{
+   if (a < CTL_GAME_COUNT)
+      return ctl_popcount(mask) == 1 && (m->bind[a] & mask);
+   return m->bind[a] == mask;
+}
+
+/* Take the input `mask` from `a`, which takes() it.  A game button keeps its
+ * other button, as its first. */
+static void lose(ctl_map *m, int a, unsigned mask)
+{
+   if (a < CTL_GAME_COUNT)
+   {
+      m->bind[a] = (uint16_t)(m->bind[a] & ~mask);
+      m->alt[a] = 0;
+   }
+   else
+      m->bind[a] = 0;
+}
+
 int ctl_find(const ctl_map *m, unsigned mask, int except)
 {
    int a;
    if (!mask)
       return -1;
    for (a = 0; a < CTL_ACTIONS; a++)
-      if (a != except && ctl_available(a) && m->bind[a] == mask)
+      if (a != except && ctl_available(a) && takes(m, a, mask))
          return a;
    return -1;
 }
 
+/* The steal half of the conflict rule. */
+static void steal(ctl_map *m, int a, unsigned mask, int *stolen)
+{
+   int j = ctl_find(m, mask, a);
+   if (j >= 0)
+      lose(m, j, mask);
+   if (stolen)
+      *stolen = j;
+}
+
 int ctl_assign(ctl_map *m, int a, unsigned mask, int *stolen)
 {
-   int err = ctl_check(a, mask), j;
+   int err = ctl_check(a, mask);
    if (stolen)
       *stolen = -1;
    if (err != CTL_OK)
       return err;
-   j = ctl_find(m, mask, a);
-   if (j >= 0)
-   {
-      m->bind[j] = 0;
-      if (stolen)
-         *stolen = j;
-   }
+   steal(m, a, mask, stolen);
    m->bind[a] = (uint16_t)mask;
+   if (a < CTL_GAME_COUNT)
+      m->alt[a] = 0;
    /* Any assignment to Video preset -- a binding, its default, a blank --
     * is not the player's "none": that is ctl_unbind().  (A Video preset
     * whose input is stolen was bound, so video_off was already 0: it goes
     * blank as AUTO.) */
    if (a == CTL_SC_VIDEO)
       m->video_off = 0;
+   return CTL_OK;
+}
+
+int ctl_add(ctl_map *m, int a, unsigned mask, int *stolen)
+{
+   int err;
+   if (stolen)
+      *stolen = -1;
+   if (a < 0 || a >= CTL_GAME_COUNT)
+      return CTL_E_ACTION;
+   err = ctl_check(a, mask);
+   if (err != CTL_OK)
+      return err;
+   if (!m->bind[a])
+      return ctl_assign(m, a, mask, stolen);
+   if (!mask || (m->bind[a] & mask))
+      return CTL_OK;
+   steal(m, a, mask, stolen);
+   m->bind[a] = (uint16_t)(ctl_primary(m, a) | mask);
+   m->alt[a] = (uint16_t)mask;
    return CTL_OK;
 }
 
@@ -509,7 +571,10 @@ int ctl_unbind(ctl_map *m, int a)
    return err;
 }
 
-static int repair_in(ctl_map *m, int legacy_swap,
+/* `sec` holds each game button's second button; on entry the map itself holds
+ * the first ones only (alt[] all 0), so they are settled exactly as a table
+ * without seconds is. */
+static int repair_in(ctl_map *m, int legacy_swap, const uint16_t *sec,
                      void (*note)(void *user, int a, int winner), void *user)
 {
    int a, b, changed = 0;
@@ -576,6 +641,48 @@ static int repair_in(ctl_map *m, int legacy_swap,
                note(user, b, w);
          }
    }
+   /* Second buttons, in table order.  One that is already taken is dropped,
+    * unless the holder is a default nobody wrote down: then it is explicit
+    * beats default again. */
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+   {
+      unsigned s = sec[a];
+      int h;
+      if (!s)
+         continue;
+      if (ctl_check(a, s) != CTL_OK)
+      {
+         changed++;
+         if (note)
+            note(user, CTL_ACTIONS + a, -1);
+         continue;
+      }
+      h = ctl_find(m, s, -1);
+      if (h == a)
+      {
+         changed++;               /* the same button twice is one button */
+         continue;
+      }
+      if (h >= 0)
+      {
+         int untouched = !m->keep[h] &&
+                         ctl_primary(m, h) == load_default(h, legacy_swap) &&
+                         !(h < CTL_GAME_COUNT && (m->alt[h] & s));
+         changed++;
+         if (!untouched)
+         {
+            if (note)
+               note(user, CTL_ACTIONS + a, h);
+            continue;
+         }
+         lose(m, h, s);
+         if (note)
+            note(user, h, CTL_ACTIONS + a);
+      }
+      if (m->bind[a])
+         m->alt[a] = (uint16_t)s;
+      m->bind[a] = (uint16_t)(m->bind[a] | s);
+   }
    /* Video preset's explicit none only means anything while it is unbound
     * (ctl_map.h); a bound row, or anything but 0/1, is AUTO. */
    if (m->video_off && (m->video_off > 1 || m->bind[CTL_SC_VIDEO]))
@@ -592,7 +699,30 @@ static int repair_in(ctl_map *m, int legacy_swap,
 int ctl_repair(ctl_map *m,
                void (*note)(void *user, int a, int winner), void *user)
 {
-   return repair_in(m, 0, note, user);
+   uint16_t sec[CTL_GAME_COUNT];
+   int a, bad = 0;
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+   {
+      unsigned s = m->alt[a];
+      sec[a] = 0;
+      if (!s)
+         continue;
+      if (ctl_popcount(s) == 1 && (m->bind[a] & s) == s &&
+          ctl_popcount(m->bind[a]) == 2)
+      {
+         sec[a] = (uint16_t)s;
+         m->bind[a] = (uint16_t)(m->bind[a] & ~s);
+      }
+      else
+         bad++;               /* a second that is not part of its binding */
+      m->alt[a] = 0;
+   }
+   return bad + repair_in(m, 0, sec, note, user);
+}
+
+static inline const char *note_key(int a)
+{
+   return a >= CTL_ACTIONS ? ALT_KEYS[a - CTL_ACTIONS] : INFO[a].key;
 }
 
 static void repair_evt(void *user, int a, int winner)
@@ -601,16 +731,17 @@ static void repair_evt(void *user, int a, int winner)
    FE_EVT_ONLY(a);
    FE_EVT_ONLY(winner);
    if (winner < 0)
-      fe_evt("config_bind_invalid key=%s -> default", INFO[a].key);
+      fe_evt("config_bind_invalid key=%s -> default", note_key(a));
    else
-      fe_evt("config_bind_conflict key=%s lost_to=%s -> NONE", INFO[a].key,
-             INFO[winner].key);
+      fe_evt("config_bind_conflict key=%s lost_to=%s -> NONE", note_key(a),
+             note_key(winner));
 }
 
 int ctl_load_ini(ctl_map *m, const char *path)
 {
    int a, bad = 0, swap;
    char probe[96];
+   uint16_t sec[CTL_GAME_COUNT] = { 0 };
 
    /* THE btn_swap MIGRATION.  3.0's Settings "A/B buttons" row stored
     * `btn_swap = 1` for Cross-is-A; the 3.1 candidates kept it as the base
@@ -661,6 +792,25 @@ int ctl_load_ini(ctl_map *m, const char *path)
       FE_EVT_ONLY(err);
       fe_evt("config_bind_invalid key=%s value=\"%s\" reason=%s -> default",
              INFO[a].key, v, err < 0 ? "unparseable" : ctl_error_text(err));
+   }
+   /* Second buttons.  Absent, NONE or unusable all mean none: there is no
+    * default to fall back to. */
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+   {
+      char v[96];
+      unsigned mask;
+      if (!fe_ini_get(path, ALT_KEYS[a], v, sizeof(v)))
+         continue;
+      m->alt_keep[a] = 1;
+      if (strlen(v) < sizeof(v) - 1 && ctl_parse(v, &mask) == 0 &&
+          ctl_check(a, mask) == CTL_OK)
+         sec[a] = (uint16_t)mask;
+      else
+      {
+         bad++;
+         fe_evt("config_bind_invalid key=%s value=\"%s\" reason=unusable"
+                " -> NONE", ALT_KEYS[a], v);
+      }
    }
    /* The menu button.  A value we do not know falls back to the default --
     * START+SELECT, which always works -- and is reported like a bad binding;
@@ -713,14 +863,14 @@ int ctl_load_ini(ctl_map *m, const char *path)
             m->turbo_half[a] = (uint8_t)x;
       }
    }
-   repair_in(m, swap, repair_evt, NULL);
+   repair_in(m, swap, sec, repair_evt, NULL);
    if (swap)
    {
       char fa[24], fb[24];
       m->keep[CTL_GAME_A] = 1;
       m->keep[CTL_GAME_B] = 1;
-      ctl_format(m->bind[CTL_GAME_A], fa, sizeof(fa), NULL, NULL);
-      ctl_format(m->bind[CTL_GAME_B], fb, sizeof(fb), NULL, NULL);
+      ctl_format(ctl_primary(m, CTL_GAME_A), fa, sizeof(fa), NULL, NULL);
+      ctl_format(ctl_primary(m, CTL_GAME_B), fb, sizeof(fb), NULL, NULL);
       fe_evt("config_migrate key=btn_swap -> bind_a=%s bind_b=%s", fa, fb);
    }
    return bad;
@@ -728,8 +878,9 @@ int ctl_load_ini(ctl_map *m, const char *path)
 
 int ctl_legacy_swap(const ctl_map *m)
 {
-   return m->bind[CTL_GAME_A] == CTL_CROSS &&
-          m->bind[CTL_GAME_B] == CTL_CIRCLE;
+   /* First buttons: a 3.0 build reads no second ones. */
+   return ctl_primary(m, CTL_GAME_A) == CTL_CROSS &&
+          ctl_primary(m, CTL_GAME_B) == CTL_CIRCLE;
 }
 
 int ctl_save_ini(ctl_map *m, const char *path)
@@ -742,14 +893,25 @@ int ctl_save_ini(ctl_map *m, const char *path)
          continue;
       if (a == CTL_SC_VIDEO && m->video_off && !m->bind[a])
          snprintf(v, sizeof(v), "%s", CTL_VIDEO_OFF_WORD);
-      else if (!m->keep[a] && m->bind[a] == ctl_default(a))
+      else if (!m->keep[a] && ctl_primary(m, a) == ctl_default(a))
          continue;
       else
-         ctl_format(m->bind[a], v, sizeof(v), NULL, NULL);
+         ctl_format(ctl_primary(m, a), v, sizeof(v), NULL, NULL);
       if (fe_ini_set(path, INFO[a].key, v) != 0)
          rc = -1;
       else
          m->keep[a] = 1;
+   }
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+   {
+      char v[16];
+      if (!m->alt_keep[a] && !m->alt[a])
+         continue;
+      ctl_format(m->alt[a], v, sizeof(v), NULL, NULL);
+      if (fe_ini_set(path, ALT_KEYS[a], v) != 0)
+         rc = -1;
+      else
+         m->alt_keep[a] = 1;
    }
    if (m->menu_keep || m->menu_home != CTL_MENU_START_SELECT)
    {
