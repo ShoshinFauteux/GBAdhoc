@@ -149,6 +149,14 @@ if [ -f "$REPO/assets/cheats/README.txt" ]; then
   mkdir -p "$APP/cheats"
   cp "$REPO/assets/cheats/README.txt" "$APP/cheats/README.txt"
 fi
+# boxart/ and hero/: the browser's optional artwork, matched to a ROM by
+# filename (ui_psp.c art_load_any).  Shipped empty but for the how-to, so a
+# player never has to guess the folder names.  Never any art itself.
+for d in boxart hero; do
+  [ -f "$REPO/assets/$d/README.txt" ] || die "no assets/$d/README.txt"
+  mkdir -p "$APP/$d"
+  cp "$REPO/assets/$d/README.txt" "$APP/$d/README.txt"
+done
 
 [ -f "$REPO/COPYING" ] || die "no COPYING in the repo — refusing to ship unlicensed"
 cp "$REPO/COPYING" "$STAGE/LICENSE"
@@ -195,8 +203,10 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         gbadhoc_online.prx  online play module (experimental; loaded only online)
         roms/         <- put your own .gba, .gb and .gbc files here
         cheats/       your own per-game cheat files (see cheats/README.txt)
+        boxart/       optional game covers (see boxart/README.txt)
+        hero/         optional full-screen backdrops (see hero/README.txt)
         saves/        battery saves (save states go in states/, made on first run)
-        log/          frontend.log lands here
+        log/          empty: release builds write no log file
 
 Put your legally dumped ROMs in roms/ (subfolders are fine).
 Optional: a real GBA BIOS dump as gba_bios.bin in the $APPDIR_NAME folder.
