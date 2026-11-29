@@ -3325,33 +3325,42 @@ static int chord_parts(unsigned mask, const char **out)
 /* A game button's two buttons, drawn as alternatives: chips split by '/',
  * not the '+' of a chord.  Short words when the full ones would run into the
  * row's label.  Right-aligned at `xr`; returns the width. */
-static const char *const CTL_UI_SHORT[CTL_NBUTTONS] = {
-   "SEL", "STA", "L", "R", "UP", "DN", "LT", "RT",
-   VID_GLYPH_TRI, VID_GLYPH_O, VID_GLYPH_X, VID_GLYPH_SQ,
-   "S-UP", "S-DN", "S-LT", "S-RT"
-};
+/* An if-chain, not a table: a pointer table would move .rodata (the layout
+ * lock).  Glyph names are already short. */
+static const char *ctl_short_name(unsigned bit, const char *full)
+{
+   if (bit == CTL_SELECT)      return "SEL";
+   if (bit == CTL_START)       return "STA";
+   if (bit == CTL_DOWN)        return "DN";
+   if (bit == CTL_LEFT)        return "LT";
+   if (bit == CTL_RIGHT)       return "RT";
+   if (bit == CTL_STICK_UP)    return "S-UP";
+   if (bit == CTL_STICK_DOWN)  return "S-DN";
+   if (bit == CTL_STICK_LEFT)  return "S-LT";
+   if (bit == CTL_STICK_RIGHT) return "S-RT";
+   return full;
+}
 #define CTL_PAIR_SEP 4
 #define CTL_PAIR_MAX 108
 static int ctl_pair_right(int xr, int y, int a)
 {
    const ctl_map *m = &g_pcfg.controls;
-   const char *p[2];
-   const char *const *names = CTL_UI_NAMES;
+   const char *p[2] = { "", "" };
    unsigned one[2];
-   int i, k, w, x, slash = vid_text_w("/") + 2 * CTL_PAIR_SEP;
+   int i, k, w, x, narrow, slash = vid_text_w("/") + 2 * CTL_PAIR_SEP;
 
    one[0] = ctl_primary(m, a);
    one[1] = m->alt[a];
-   for (;;)
+   for (narrow = 0; ; narrow++)
    {
       for (k = 0; k < 2; k++)
          for (i = 0; i < CTL_NBUTTONS; i++)
             if (one[k] == ctl_button_order(i))
-               p[k] = names[i];
+               p[k] = narrow ? ctl_short_name(one[k], CTL_UI_NAMES[i])
+                             : CTL_UI_NAMES[i];
       w = chip_w(p[0]) + slash + chip_w(p[1]);
-      if (w <= CTL_PAIR_MAX || names == CTL_UI_SHORT)
+      if (w <= CTL_PAIR_MAX || narrow)
          break;
-      names = CTL_UI_SHORT;
    }
    x = xr - w;
    x += chip(x, y, p[0], CHIP_BOUND, 255);

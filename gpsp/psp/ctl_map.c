@@ -77,13 +77,6 @@ static const ctl_action_info INFO[CTL_ACTIONS] = {
    { "bind_turbo_b2",     "Turbo B (2)",    0,            RJ_B,      CTL_F_TURBO },
 };
 
-/* CONFIG.INI key of each game button's second PSP button. */
-static const char *const ALT_KEYS[CTL_GAME_COUNT] = {
-   "bind_a_2", "bind_b_2", "bind_l_2", "bind_r_2", "bind_start_2",
-   "bind_select_2", "bind_up_2", "bind_down_2", "bind_left_2",
-   "bind_right_2",
-};
-
 /* CONFIG.INI keys of each turbo action's rate and mode. */
 static const char *const TURBO_KEYS[CTL_TURBO_N][2] = {
    { "turbo_a_rate",  "turbo_a_mode"  },
@@ -574,6 +567,13 @@ int ctl_unbind(ctl_map *m, int a)
 /* `sec` holds each game button's second button; on entry the map itself holds
  * the first ones only (alt[] all 0), so they are settled exactly as a table
  * without seconds is. */
+/* CONFIG.INI key of game button `a`'s second PSP button: `bind_*_2`.  Built,
+ * not tabled: a pointer table would move .rodata (the layout lock). */
+static void alt_key(char *key, size_t n, int a)
+{
+   snprintf(key, n, "%s_2", INFO[a].key);
+}
+
 static int repair_in(ctl_map *m, int legacy_swap, const uint16_t *sec,
                      void (*note)(void *user, int a, int winner), void *user)
 {
@@ -720,21 +720,20 @@ int ctl_repair(ctl_map *m,
    return bad + repair_in(m, 0, sec, note, user);
 }
 
-static inline const char *note_key(int a)
-{
-   return a >= CTL_ACTIONS ? ALT_KEYS[a - CTL_ACTIONS] : INFO[a].key;
-}
-
 static void repair_evt(void *user, int a, int winner)
 {
    (void)user;
    FE_EVT_ONLY(a);
    FE_EVT_ONLY(winner);
+   /* CTL_ACTIONS + i names game button i's second key, bind_*_2. */
    if (winner < 0)
-      fe_evt("config_bind_invalid key=%s -> default", note_key(a));
+      fe_evt("config_bind_invalid key=%s%s -> default",
+             INFO[a % CTL_ACTIONS].key, a < CTL_ACTIONS ? "" : "_2");
    else
-      fe_evt("config_bind_conflict key=%s lost_to=%s -> NONE", note_key(a),
-             note_key(winner));
+      fe_evt("config_bind_conflict key=%s%s lost_to=%s%s -> NONE",
+             INFO[a % CTL_ACTIONS].key, a < CTL_ACTIONS ? "" : "_2",
+             INFO[winner % CTL_ACTIONS].key,
+             winner < CTL_ACTIONS ? "" : "_2");
 }
 
 int ctl_load_ini(ctl_map *m, const char *path)
@@ -797,9 +796,10 @@ int ctl_load_ini(ctl_map *m, const char *path)
     * default to fall back to. */
    for (a = 0; a < CTL_GAME_COUNT; a++)
    {
-      char v[96];
+      char key[24], v[96];
       unsigned mask;
-      if (!fe_ini_get(path, ALT_KEYS[a], v, sizeof(v)))
+      alt_key(key, sizeof(key), a);
+      if (!fe_ini_get(path, key, v, sizeof(v)))
          continue;
       m->alt_keep[a] = 1;
       if (strlen(v) < sizeof(v) - 1 && ctl_parse(v, &mask) == 0 &&
@@ -809,7 +809,7 @@ int ctl_load_ini(ctl_map *m, const char *path)
       {
          bad++;
          fe_evt("config_bind_invalid key=%s value=\"%s\" reason=unusable"
-                " -> NONE", ALT_KEYS[a], v);
+                " -> NONE", key, v);
       }
    }
    /* The menu button.  A value we do not know falls back to the default --
@@ -904,11 +904,12 @@ int ctl_save_ini(ctl_map *m, const char *path)
    }
    for (a = 0; a < CTL_GAME_COUNT; a++)
    {
-      char v[16];
+      char key[24], v[16];
       if (!m->alt_keep[a] && !m->alt[a])
          continue;
+      alt_key(key, sizeof(key), a);
       ctl_format(m->alt[a], v, sizeof(v), NULL, NULL);
-      if (fe_ini_set(path, ALT_KEYS[a], v) != 0)
+      if (fe_ini_set(path, key, v) != 0)
          rc = -1;
       else
          m->alt_keep[a] = 1;
