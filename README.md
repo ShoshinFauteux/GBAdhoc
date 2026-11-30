@@ -21,7 +21,6 @@
   &nbsp;&nbsp;·&nbsp;&nbsp; <a href="#everything-it-does">Full feature list</a>
 </p>
 
-<!-- TRAILER SLOT: put the final cut at gpsp/docs/video/trailer-5.0.0.mp4 (both links above and the poster below point there). -->
 <p align="center">
   <a href="gpsp/docs/video/trailer-5.0.0.mp4">
     <img src="gpsp/docs/img/hero-500-poster.jpg" alt="The GBAdhoc 5.0.0 title card from the trailer: the rainbow wordmark over a woodblock-print moon, clouds and violet hills" width="880">
@@ -54,9 +53,10 @@
 > - **A save seems to be missing?** Its game starts as if it had none, and nothing has been
 >   deleted. Look for the `.sav` next to the ROM in `roms/` or in the wrong sub-folder of
 >   `saves/`, and move it to the place in the table. The game finds it the next time you open it.
-> - **Updating from 4.5.0:** copy all four files, `EBOOT.PBP`, `gbadhoc_me.prx`,
->   `gbadhoc_home.prx` and the new `gbadhoc_online.prx`, or simply the whole `PSP` folder from the
->   zip. **5.0.0 does not link with 4.5.0:** update both PSPs before you play together.
+> - **Updating:** extract the zip to the **root** of your Memory Stick, where the `PSP` folder is,
+>   **not inside** the `PSP` folder. It updates `PSP/GAME/GBAdhoc` in place, and your ROMs, saves,
+>   states and settings stay. **Both PSPs need 5.0.0 to play together;** it also links with 5.0.0
+>   beta 7 and beta 8 (update those for the best experience), but not with 4.5.0 or older.
 > - **The BIOS is optional,** but for linking, both PSPs need the same setup: both with
 >   `gba_bios.bin`, or both without. Game Boy and Game Boy Color games need no BIOS.
 > - **Box art and hero art are matched by file name and nothing else.** A ROM in a sub-folder of
@@ -66,8 +66,8 @@
 **GBAdhoc 5.0.0 takes link play online.** Two PSPs in different homes can now trade, battle
 and race over the internet: one creates a room, the other types its four-letter code, and the
 same Link Cable, Wireless Adapter and Game Boy link sessions that work over ad hoc start up
-between them. It is experimental, and it works best for Pokémon and other games that don't
-need split-second timing.
+between them: trade Pokémon, race in Mario Kart: Super Circuit, fight it out in Advance Wars,
+and more. It is experimental, and it depends on both players' connections.
 
 There is a new **Settings** menu in six groups, and a long list of **quality-of-life** work:
 two PSP buttons for one game button, a quick load that picks any slot, screenshots of the
@@ -166,8 +166,9 @@ Before you open an issue about online play, please read the [Online play FAQ](#o
 - **Fixed:** some Game Boy and Game Boy Color games, and small GBA games, could be refused for
   link even with the same file on both PSPs, and a Game Boy link could send the whole cartridge
   across when both PSPs already had it.
-- **Both PSPs need the same version.** A PSP on another version is turned away before any
-  session starts, and both are told why.
+- **Both PSPs need 5.0.0.** It also links with 5.0.0 beta 7 and beta 8, but players on those should update to 5.0.0 for the
+  best experience. It does not link with 4.5.0 or older. A PSP on a version it can't
+  link with is turned away before any session starts, and both are told why.
 
 ### <kbd>NEW</kbd> A new Settings menu
 
@@ -198,7 +199,8 @@ settings carry over; a few rows have new names (see [Settings](#everything-it-do
   Unlimited show their pictures evenly too.
 - **Screen filters in three rows,** *Smoothing*, *Screen effect* and *Colour*, that combine
   freely and line up with the game's own pixels at every scale. *Colour* adds **GBA LCD colour**,
-  the softer colours of a real GBA screen, and black & white.
+  the softer colours of a real GBA screen (asked for by Ledoeye,
+  [#40](https://github.com/ShoshinFauteux/GBAdhoc/issues/40)), and black & white.
 - **Ambient bars: Game,** a live edge glow that takes its colours from the edges of the picture
   and follows the game smoothly.
 - **Game Boy Color colours for Game Boy games** ([#34](https://github.com/ShoshinFauteux/GBAdhoc/issues/34)):
@@ -547,8 +549,9 @@ everything else is.
 locked while a session is live, because a mid-session load would desync both games.
 
 **4. Both PSPs need GBAdhoc 5.0.0.** In a Link Cable session each PSP runs both players'
-games, so the two PSPs must run the same emulator. 5.0.0 does not link with 4.5.0 or older:
-a PSP on another version is turned away before the session starts, and both are told why.
+games, so the two PSPs must run the same emulator. It also links with 5.0.0 beta 7 and beta 8, but players on those should update to 5.0.0 for the
+best experience. It does not link with 4.5.0 or older. A PSP on a version it
+can't link with is turned away before the session starts, and both are told why.
 
 ---
 
@@ -576,7 +579,8 @@ to each other, or ***Via relay*** when the GBAdhoc server passes the link traffi
 <details open>
 <summary><b>What do both players need?</b></summary>
 
-- **GBAdhoc 5.0.0 on both PSPs**, all four files (see [Install](#install)).
+- **GBAdhoc 5.0.0 on both PSPs** (see [Install](#install)). 5.0.0 also links with 5.0.0 beta 7
+  and beta 8, but update those for the best experience; it does not link with 4.5.0 or older.
 - **Their own copy of the game.** For a GBA game it must be the same ROM on both PSPs. For a
   Game Boy or Game Boy Color game only the host needs it.
 - **The same BIOS setup:** both with `gba_bios.bin` in the app folder, or both without. A link
@@ -630,16 +634,17 @@ Yes, and that is how online play is often tested.
 </details>
 
 <details open>
-<summary><b>Which games work best?</b></summary>
+<summary><b>Which games work online?</b></summary>
 
-- **Pokémon trades and battles** are what online play is built for: Emerald, FireRed and
-  LeafGreen's Trade Center, Union Room and link battles, and the Game Boy and Game Boy Color
-  trades. In Pokémon Emerald's Trade Center, a PSP on a phone hotspot linked with a PSP at home
-  runs at about 52 fps by Link Cable and up to 55-57 over the Wireless Adapter.
-- **Turn-based games** hide the delay well.
-- **Racing and fighting games work, but you will feel it.** Mario Kart: Super Circuit online is
-  playable but not smooth: about 50 fps over a phone hotspot, with short pauses and the odd
-  freeze of a few seconds.
+- **Pokémon:** Emerald, FireRed and LeafGreen's Trade Center, Union Room and link battles, and
+  the Game Boy and Game Boy Color trades. In Pokémon Emerald's Trade Center, a PSP on a phone
+  hotspot linked with a PSP at home runs at about 52 fps by Link Cable and up to 55-57 over the
+  Wireless Adapter.
+- **Mario Kart: Super Circuit:** race a friend anywhere. You will feel the input delay, and over
+  a phone hotspot expect about 50 fps with short pauses now and then.
+- **Advance Wars:** turn-based games hide the delay well.
+- **And more:** online play uses the same link sessions as ad hoc, so games that link over ad
+  hoc link online too. Fast action games feel the delay most.
 
 </details>
 
@@ -679,7 +684,7 @@ session ends.
 | *no such room* | The code is wrong, or the host's room is gone. Check the code; the host creates the room again. |
 | *no room/answer*, *no answer* | Nothing came back from the server. Check the connection with the XMB's *Test Connection*; on a hotspot, check it has mobile data. If it still fails, the server may be down: try again later. |
 | *the host did not answer* | (invite code) You reached the address in the code, but not the host. The host starts hosting again and sends a new code. |
-| *The other PSP runs a different GBAdhoc version.* | Both players need 5.0.0. |
+| *The other PSP runs a different GBAdhoc version.* | Both players update to 5.0.0. |
 | *One PSP lacks gba_bios.bin.* | Both PSPs need `gba_bios.bin`, or neither. |
 
 A message may carry a code and some network detail after it. Copy all of it into a bug report.
@@ -992,27 +997,36 @@ of every Link Cable and Game Boy session (unset, it is 3 over ad hoc and 6 onlin
 
 ## Install
 
-1. Download the [latest release](https://github.com/ShoshinFauteux/GBAdhoc/releases/latest)
-   and unzip it to the **root of your Memory Stick**. It lands in `PSP/GAME/GBAdhoc`.
-2. Put your `.gba`, `.gb` and `.gbc` files in `GBAdhoc/roms/`, loose or in subfolders
+1. Download `GBAdhoc-5.0.0.zip` from the
+   [latest release](https://github.com/ShoshinFauteux/GBAdhoc/releases/latest).
+2. **Extract it to the root of your Memory Stick** (on a PSP Go, the root of its internal
+   storage if you play from there): the top level, where the `PSP` folder is, **not inside the
+   `PSP` folder**. The zip holds `PSP/GAME/GBAdhoc`, so GBAdhoc lands in `PSP/GAME/GBAdhoc`. If
+   you end up with `PSP/PSP/GAME/...`, it went one level too deep. (`LICENSE`, `README.txt` and
+   `VERSION.txt` from the zip land at the root too; you can delete them.)
+3. **Already have GBAdhoc?** Extracting over it updates it in place: let it replace the files it
+   asks about. Your `roms/`, `saves/`, `states/`, `config.ini`, cheats and art stay as they are;
+   the zip carries none of them, only empty folders and how-to notes.
+4. Put your `.gba`, `.gb` and `.gbc` files in `GBAdhoc/roms/`, loose or in subfolders
    (two levels). `roms/GBA`, `roms/GB` and `roms/GBC` are made for you on first run if you
    like to sort by console; a game's console comes from its file type, not its folder.
-3. Optional: box art in `GBAdhoc/boxart/`, hero art in `GBAdhoc/hero/` (see
+5. Optional: box art in `GBAdhoc/boxart/`, hero art in `GBAdhoc/hero/` (see
    [Artwork](#artwork)), cheat files in `GBAdhoc/cheats/`, and a real GBA BIOS as
    `GBAdhoc/gba_bios.bin`.
-4. Launch it from the XMB. No BIOS needed.
+6. Launch it from the XMB. No BIOS needed.
 
 **Requirements:** a PSP running custom firmware (developed and tested on **ARK-4**);
 PSP-1000, 2000/3000 and Go are all tested. To play together: two PSPs, both with the
 WLAN switch on, both on the same fixed ad-hoc channel. To play online: a 2.4 GHz Wi-Fi
 connection saved in each PSP's XMB (see the [Online play FAQ](#online-play-faq)).
 
-**Upgrading from 4.5.0:** copy the `PSP` folder from the zip over your install, or at least
-`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx` **and the new `gbadhoc_online.prx`**,
-always all four together. Your `config.ini` carries over. Your ROMs are never moved; battery
-saves and save states move from `roms/` to `saves/` and `states/` as you open each game (see
-the table at the top). **5.0.0 does not link with 4.5.0,** so update both PSPs before you
-play together.
+**Upgrading from 4.5.0 or a beta:** extract the zip as in steps 2 and 3. If you copy files by
+hand instead, copy at least `EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx` **and the new
+`gbadhoc_online.prx`**, always all four together. Your `config.ini` carries over. Your ROMs
+are never moved; battery saves and save states move from `roms/` to `saves/` and `states/` as
+you open each game (see the table at the top). **Update both PSPs before you play together:**
+5.0.0 links with 5.0.0, and also with 5.0.0 beta 7 and beta 8 (update those for the best
+experience), but not with 4.5.0 or older.
 
 **Coming from 4.1.0?** It installed into its own `PSP/GAME/GBAdhoc410` folder. Copy anything
 you want to keep from there (saves, save states, `config.ini`, your `cheats` folder) into
@@ -1137,8 +1151,8 @@ instead.
 **Known issues in 5.0.0:**
 
 - **Online play is experimental.** Link Cable games carry about 100 ms of input delay online,
-  so fast action games feel it; Mario Kart: Super Circuit online is playable but not smooth;
-  a phone hotspot that goes silent for 8 seconds ends the session. See the
+  so fast action games feel it; Mario Kart: Super Circuit pauses now and then over a phone
+  hotspot; a phone hotspot that goes silent for 8 seconds ends the session. See the
   [Online play FAQ](#online-play-faq).
 - **Mario Golf: Advance Tour's adapter lobby** can stick when both players press at the same
   moment: leave and rejoin.
@@ -1336,7 +1350,8 @@ a PSP shell and a radio transport around it.**
   Volume, the game list marks and more), lipowskm (XMB launch,
   [#29](https://github.com/ShoshinFauteux/GBAdhoc/issues/29)), dragofintio (1.5x and 2x
   fast-forward, [#37](https://github.com/ShoshinFauteux/GBAdhoc/issues/37)), nunobfreire
-  (Game Boy Color palettes, [#34](https://github.com/ShoshinFauteux/GBAdhoc/issues/34)) and
+  (Game Boy Color palettes, [#34](https://github.com/ShoshinFauteux/GBAdhoc/issues/34)),
+  Ledoeye (GBA LCD colour, [#40](https://github.com/ShoshinFauteux/GBAdhoc/issues/40)) and
   ingo3643 (smooth play at 222 MHz).
 - **u/Far_Froyo_6317**, the community patch behind the grid filters.
 - **Rodrigo Alfonso (afska)** and **Corwin (kuiper.dev)**, the community protocol work on
