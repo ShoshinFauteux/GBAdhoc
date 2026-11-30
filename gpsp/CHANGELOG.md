@@ -12,9 +12,10 @@ separately and are intended for upstream.
 
 ## [5.0.0] - 2026-11-29
 
-Stable release: everything since 4.5.0, the last stable release. It is 5.0.0 beta 8 with no
-code changes; the beta entries below have the details. Both PSPs need 5.0.0 to play together.
-It also links with 5.0.0 beta 7 and beta 8 (update those for the best experience), but not
+Stable release: everything since 4.5.0, the last stable release. It is 5.0.0 beta 7 plus a
+rearranged Settings menu and two PSP buttons for one game button; the beta entries below have
+the details. Both PSPs need 5.0.0 to play together.
+It also links with 5.0.0 beta 7 (update it for the best experience), but not
 with 4.5.0 or older. Copy all four files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`,
 `gbadhoc_online.prx`) together, or extract the zip to the root of the Memory Stick.
 
@@ -123,49 +124,6 @@ with 4.5.0 or older. Copy all four files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadho
 - Installs to `PSP/GAME/GBAdhoc` as before. The zip has empty `roms/`, `saves/`, `states/`,
   `cheats/`, `boxart/` and `hero/` folders (the last three with a how-to note); it carries no
   ROMs, BIOS, saves or settings, so extracting it over an install keeps yours.
-
----
-
-## [5.0.0-beta.8] - 2026-11-29
-
-Pre-release: beta 7 with a rearranged Settings menu and two PSP buttons for one game button.
-Emulation, video, audio and link code are unchanged from beta 7, and beta 8 links with beta 7 (and with no older version). Copy all four
-files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`, `gbadhoc_online.prx`) together.
-
-> **Your saves and save states have their own folders** (`saves/`, `states/`), as since beta 6.
-> GBAdhoc still moves them there for you the first time you open each game. A later release
-> will stop doing this. The README shows where each file goes.
-
-### Controls
-
-- **Two PSP buttons for one game button** (GitHub #39). In *Button mapping*, press SELECT on
-  a game button's row and then the second button: L and □ can both press GBA L. A PSP button
-  still does only one thing, so a shortcut that used it (□ is Fast-forward) loses it, and the
-  page says so. `config.ini` keeps the first button in `bind_*` and stores the second in a
-  new `bind_*_2` key; existing files mean what they meant. An older version ignores `bind_*_2`
-  and uses the first button only.
-- **A long binding no longer runs over its name** in *Button mapping*: with Rewind on a combo
-  such as SELECT+LEFT, *Video preset* on auto drew "auto SELECT + LEFT" over its own label
-  (beta 7 too). A row that would not fit now uses short names (SEL + LT).
-
-### Menus
-
-- **Settings has six groups** instead of seven: Display, System (Volume, FPS counter, CPU
-  clock, Theme, Menu style), Features (Rewind, Rewind length, Fast-forward speed and button),
-  Captures (Capture source, File format, Save folder), Controls (Button mapping, Thumbstick,
-  Turbo buttons, Confirm quick load and save) and Wireless (Online play, Default host link,
-  Ad hoc channel, Room, Session overlay, Fast link). Your `config.ini` carries over
-  unchanged.
-- **Wireless in Settings also has *Ad hoc channel*, *Room* and *Fast link*,** the same rows as
-  on the *Wireless* screen; all three are greyed while a link session is up.
-- **L / R slide** from one Settings group to the next (about a fifth of a second; only the
-  page body moves).
-
-### Package
-
-- The zip now has empty `boxart/` and `hero/` folders, each with a README on how to name
-  pictures.
-- The zip's README no longer says `log/frontend.log`: release builds write no log.
 
 ---
 

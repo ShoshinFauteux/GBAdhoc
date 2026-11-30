@@ -56,7 +56,7 @@
 > - **Updating:** extract the zip to the **root** of your Memory Stick, where the `PSP` folder is,
 >   **not inside** the `PSP` folder. It updates `PSP/GAME/GBAdhoc` in place, and your ROMs, saves,
 >   states and settings stay. **Both PSPs need 5.0.0 to play together;** it also links with 5.0.0
->   beta 7 and beta 8 (update those for the best experience), but not with 4.5.0 or older.
+>   beta 7 (update it for the best experience), but not with 4.5.0 or older.
 > - **For online play, start clean: a fresh 5.0.0 install with no extra BIOS files.** GBAdhoc
 >   bundles its own BIOS, so you don't need `gba_bios.bin`. Two PSPs only link when both have the
 >   same setup, and a leftover `gba_bios.bin` on one PSP is the most common reason a link won't
@@ -169,7 +169,7 @@ Before you open an issue about online play, please read the [Online play FAQ](#o
 - **Fixed:** some Game Boy and Game Boy Color games, and small GBA games, could be refused for
   link even with the same file on both PSPs, and a Game Boy link could send the whole cartridge
   across when both PSPs already had it.
-- **Both PSPs need 5.0.0.** It also links with 5.0.0 beta 7 and beta 8, but players on those should update to 5.0.0 for the
+- **Both PSPs need 5.0.0.** It also links with 5.0.0 beta 7, but players on it should update to 5.0.0 for the
   best experience. It does not link with 4.5.0 or older. A PSP on a version it can't
   link with is turned away before any session starts, and both are told why.
 
@@ -552,7 +552,7 @@ everything else is.
 locked while a session is live, because a mid-session load would desync both games.
 
 **4. Both PSPs need GBAdhoc 5.0.0.** In a Link Cable session each PSP runs both players'
-games, so the two PSPs must run the same emulator. It also links with 5.0.0 beta 7 and beta 8, but players on those should update to 5.0.0 for the
+games, so the two PSPs must run the same emulator. It also links with 5.0.0 beta 7, but players on it should update to 5.0.0 for the
 best experience. It does not link with 4.5.0 or older. A PSP on a version it
 can't link with is turned away before the session starts, and both are told why.
 
@@ -582,8 +582,8 @@ to each other, or ***Via relay*** when the GBAdhoc server passes the link traffi
 <details open>
 <summary><b>What do both players need?</b></summary>
 
-- **GBAdhoc 5.0.0 on both PSPs** (see [Install](#install)). 5.0.0 also links with 5.0.0 beta 7
-  and beta 8, but update those for the best experience; it does not link with 4.5.0 or older.
+- **GBAdhoc 5.0.0 on both PSPs** (see [Install](#install)). 5.0.0 also links with 5.0.0 beta 7,
+  but update it for the best experience; it does not link with 4.5.0 or older.
 - **Their own copy of the game.** For a GBA game it must be the same ROM on both PSPs. For a
   Game Boy or Game Boy Color game only the host needs it.
 - **The same BIOS setup, and the simplest one is none.** The smoothest start is a fresh 5.0.0
@@ -1029,7 +1029,7 @@ hand instead, copy at least `EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx` **
 `gbadhoc_online.prx`**, always all four together. Your `config.ini` carries over. Your ROMs
 are never moved; battery saves and save states move from `roms/` to `saves/` and `states/` as
 you open each game (see the table at the top). **Update both PSPs before you play together:**
-5.0.0 links with 5.0.0, and also with 5.0.0 beta 7 and beta 8 (update those for the best
+5.0.0 links with 5.0.0, and also with 5.0.0 beta 7 (update it for the best
 experience), but not with 4.5.0 or older.
 
 **Coming from 4.1.0?** It installed into its own `PSP/GAME/GBAdhoc410` folder. Copy anything
