@@ -134,7 +134,7 @@ REL="$PRODUCT-$VERSION"
 STAGE="$OUTDIR/$REL"
 APP="$STAGE/PSP/GAME/$APPDIR_NAME"
 rm -rf "$STAGE"
-mkdir -p "$APP/roms" "$APP/saves" "$APP/log"
+mkdir -p "$APP/roms" "$APP/saves" "$APP/states" "$APP/log"
 
 cp "$EBOOT" "$APP/EBOOT.PBP"
 [ -f "$ME_PRX" ] || die "no Media Engine module at '$ME_PRX' — build the PSP frontend before packaging"
@@ -142,7 +142,7 @@ cp "$ME_PRX" "$APP/gbadhoc_me.prx"
 cp "$HOME_PRX" "$APP/gbadhoc_home.prx"
 [ "$WANT_ONLINE" = 1 ] && cp "$ONLINE_PRX" "$APP/gbadhoc_online.prx"
 # Keep the empty folders alive through zip/unzip on every extractor.
-: > "$APP/roms/.keep"; : > "$APP/saves/.keep"; : > "$APP/log/.keep"
+: > "$APP/roms/.keep"; : > "$APP/saves/.keep"; : > "$APP/states/.keep"; : > "$APP/log/.keep"
 # cheats/: where a player's own per-game cheat files go (docs/CHEATS.md).
 # Only the how-to ships -- never a cheat database.
 if [ -f "$REPO/assets/cheats/README.txt" ]; then
@@ -205,7 +205,8 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         cheats/       your own per-game cheat files (see cheats/README.txt)
         boxart/       optional game covers (see boxart/README.txt)
         hero/         optional full-screen backdrops (see hero/README.txt)
-        saves/        battery saves (save states go in states/, made on first run)
+        saves/        battery saves
+        states/       save states
         log/          empty: release builds write no log file
 
 Put your legally dumped ROMs in roms/ (subfolders are fine).

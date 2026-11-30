@@ -83,7 +83,7 @@ The script will:
 - refuse if the EBOOT is missing or implausibly small, or if the build is not a clean build
   of the checked-out commit;
 - lay out `PSP/GAME/GBAdhoc/` with the EBOOT, Media Engine module, and empty
-  `roms/`, `saves/`, `log/`;
+  `roms/`, `saves/`, `states/`, `log/`;
 - write `README.txt` (install text with the WLAN-switch and ad-hoc-channel warnings first),
   `LICENSE` (copied from `COPYING`), and a `VERSION.txt` stamp with version + commit + date;
 - **refuse to package any ROM, BIOS image or save file** — by extension and by GBA header
