@@ -57,8 +57,11 @@
 >   **not inside** the `PSP` folder. It updates `PSP/GAME/GBAdhoc` in place, and your ROMs, saves,
 >   states and settings stay. **Both PSPs need 5.0.0 to play together;** it also links with 5.0.0
 >   beta 7 and beta 8 (update those for the best experience), but not with 4.5.0 or older.
-> - **The BIOS is optional,** but for linking, both PSPs need the same setup: both with
->   `gba_bios.bin`, or both without. Game Boy and Game Boy Color games need no BIOS.
+> - **For online play, start clean: a fresh 5.0.0 install with no extra BIOS files.** GBAdhoc
+>   bundles its own BIOS, so you don't need `gba_bios.bin`. Two PSPs only link when both have the
+>   same setup, and a leftover `gba_bios.bin` on one PSP is the most common reason a link won't
+>   form. If you updated over an older install, check `PSP/GAME/GBAdhoc/` and remove any
+>   `gba_bios.bin` (or make sure both players have it). Game Boy and Game Boy Color games need no BIOS.
 > - **Box art and hero art are matched by file name and nothing else.** A ROM in a sub-folder of
 >   `roms/` still has its pictures loose in `boxart/` and `hero/`. The empty folders in the
 >   download each carry a note on naming ([Artwork](#artwork)).
@@ -583,9 +586,10 @@ to each other, or ***Via relay*** when the GBAdhoc server passes the link traffi
   and beta 8, but update those for the best experience; it does not link with 4.5.0 or older.
 - **Their own copy of the game.** For a GBA game it must be the same ROM on both PSPs. For a
   Game Boy or Game Boy Color game only the host needs it.
-- **The same BIOS setup:** both with `gba_bios.bin` in the app folder, or both without. A link
-  between one PSP with the real BIOS and one without would fall out of step within seconds, so
-  it is refused (*One PSP lacks gba_bios.bin.*).
+- **The same BIOS setup, and the simplest one is none.** The smoothest start is a fresh 5.0.0
+  install with **no `gba_bios.bin` on either PSP** (the bundled BIOS is all you need). If one PSP
+  has `gba_bios.bin` and the other doesn't, the two would fall out of step within seconds, so the
+  link is refused (*One PSP lacks gba_bios.bin.*). Delete it, or both players add it.
 - **A 2.4 GHz Wi-Fi connection saved in the XMB** (next question).
 
 </details>
@@ -685,7 +689,7 @@ session ends.
 | *no room/answer*, *no answer* | Nothing came back from the server. Check the connection with the XMB's *Test Connection*; on a hotspot, check it has mobile data. If it still fails, the server may be down: try again later. |
 | *the host did not answer* | (invite code) You reached the address in the code, but not the host. The host starts hosting again and sends a new code. |
 | *The other PSP runs a different GBAdhoc version.* | Both players update to 5.0.0. |
-| *One PSP lacks gba_bios.bin.* | Both PSPs need `gba_bios.bin`, or neither. |
+| *One PSP lacks gba_bios.bin.* | One PSP has a real BIOS and the other doesn't. Easiest fix: delete `gba_bios.bin` from `PSP/GAME/GBAdhoc/` (or both players add it). |
 
 A message may carry a code and some network detail after it. Copy all of it into a bug report.
 
