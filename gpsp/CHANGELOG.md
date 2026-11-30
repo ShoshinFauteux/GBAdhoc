@@ -10,7 +10,7 @@ separately and are intended for upstream.
 
 ---
 
-## [5.0.0] - 2026-11-29
+## [5.0.0] - 2026-11-30
 
 Stable release: everything since 4.5.0, the last stable release. It is 5.0.0 beta 7 plus a
 rearranged Settings menu and two PSP buttons for one game button; the beta entries below have
