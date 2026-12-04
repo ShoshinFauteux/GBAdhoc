@@ -37,8 +37,8 @@ CG = os.path.join(ROOT, "tools", "refactor", "ci_greps.py")
 # release 181, lab 323, harness 300).  online-cart: 327 keys on 354 sites, gblink_bulk_rate_max
 # (the online side lane's pace cap A/B arm, online_psp.c, rig builds only; release 181, lab 324,
 # harness 301).
-EXPECT_KEYS = 327
-EXPECT_SITES = 354
+EXPECT_KEYS = 328
+EXPECT_SITES = 355
 
 fails = 0
 

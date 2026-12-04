@@ -13,8 +13,8 @@ boot_ballast_kb	fe_ini_get_int	0	psp/fe/inproc.a.inc.c:96	lab,harness
 browser	fe_ini_get_int	0	psp/fe/boot.inc.c:279	release,lab,harness
 browser	fe_ini_get_int	0	psp/fe/session.inc.c:101	release,lab,harness
 browser	fe_ini_get_int	0	psp/fe/session.inc.c:194	release,lab,harness
-cable_reserve_kb	fe_ini_get_int	( long ) 2560u	psp/fe/session.inc.c:598	lab,harness
-cable_reserve_kb	fe_ini_get_int	( long ) 2560u	psp/fe/session.inc.c:744	release,lab,harness
+cable_reserve_kb	fe_ini_get_int	( long ) 2560u	psp/fe/session.inc.c:615	lab,harness
+cable_reserve_kb	fe_ini_get_int	( long ) 2560u	psp/fe/session.inc.c:761	release,lab,harness
 cache_paranoid	fe_ini_get_int	0	psp/fe/inproc.a.inc.c:259	lab,harness
 core_phase	fe_ini_get_int	g_pcfg . core_phase	psp/fe/boot.inc.c:716	release,lab,harness
 cpu_clock	fe_ini_get_int	- 1	psp/fe/boot.inc.c:176	release,lab,harness
@@ -36,37 +36,37 @@ fx_color	fe_ini_get_int	- 1	psp/fe/boot.inc.c:476	lab,harness
 fx_effect	fe_ini_get_int	- 1	psp/fe/boot.inc.c:475	lab,harness
 fx_scale	fe_ini_get_int	- 1	psp/fe/boot.inc.c:477	lab,harness
 fx_smooth	fe_ini_get_int	- 1	psp/fe/boot.inc.c:474	lab,harness
-gb_dual_armed	fe_ini_get_int	0	psp/fe/session.inc.c:397	lab,harness
-gb_dual_batch	fe_ini_get_int	1	psp/fe/session.inc.c:392	lab,harness
-gb_dual_inputs	fe_ini_get	-	psp/fe/session.inc.c:402	lab,harness
-gb_dual_mirror	fe_ini_get_int	0	psp/fe/session.inc.c:390	lab,harness
-gb_dual_quiet	fe_ini_get_int	0	psp/fe/session.inc.c:399	lab,harness
-gb_dual_rom	fe_ini_get	-	psp/fe/session.inc.c:383	lab,harness
-gb_dual_rtc	fe_ini_get	-	psp/fe/session.inc.c:400	lab,harness
-gb_dual_sav	fe_ini_get	-	psp/fe/session.inc.c:409	lab,harness
-gb_dual_state	fe_ini_get	-	psp/fe/session.inc.c:416	lab,harness
-gb_headless	fe_ini_get_int	0	psp/fe/session.inc.c:382	lab,harness
-gba_dual	fe_ini_get_int	0	psp/fe/session.inc.c:435	lab,harness
-gba_dual_autopilot	fe_ini_get	-	psp/fe/session.inc.c:524	lab,harness
-gba_dual_cold	fe_ini_get_int	0	psp/fe/session.inc.c:512	lab,harness
-gba_dual_hash	fe_ini_get_int	0	psp/fe/session.inc.c:527	lab,harness
-gba_dual_late	fe_ini_get_int	0	psp/fe/session.inc.c:597	lab,harness
-gba_dual_lookahead	fe_ini_get_int	0	psp/fe/session.inc.c:439	lab,harness
-gba_dual_mirror	fe_ini_get_int	0	psp/fe/session.inc.c:437	lab,harness
-gba_dual_own_rom	fe_ini_get_int	0	psp/fe/session.inc.c:441	lab,harness
-gba_dual_script	fe_ini_get	-	psp/fe/session.inc.c:519	lab,harness
-gba_link_fast	fe_ini_get_int	v	psp/fe/session.inc.c:461	lab,harness
-gba_link_headless_audio	fe_ini_get_int	v	psp/fe/session.inc.c:447	lab,harness
-gba_link_jit_pin_b	fe_ini_get_int	v	psp/fe/session.inc.c:456	lab,harness
-gba_link_lend	fe_ini_get_int	v	psp/fe/session.inc.c:516	lab,harness
-gba_link_menu	fe_ini_get_int	0	psp/fe/session.inc.c:579	lab,harness
-gba_link_pin_a_large	fe_ini_get_int	v	psp/fe/session.inc.c:632	lab,harness
-gba_link_pin_a_small	fe_ini_get_int	v	psp/fe/session.inc.c:631	lab,harness
-gba_link_pin_b_large	fe_ini_get_int	v	psp/fe/session.inc.c:634	lab,harness
-gba_link_pin_b_small	fe_ini_get_int	v	psp/fe/session.inc.c:633	lab,harness
-gba_link_rom_full	fe_ini_get_int	0	psp/fe/session.inc.c:583	lab,harness
-gba_link_sram_crc	fe_ini_get_int	v	psp/fe/session.inc.c:452	lab,harness
-gba_link_step_max_ms	fe_ini_get_int	0	psp/fe/session.inc.c:508	lab,harness
+gb_dual_armed	fe_ini_get_int	0	psp/fe/session.inc.c:406	lab,harness
+gb_dual_batch	fe_ini_get_int	1	psp/fe/session.inc.c:401	lab,harness
+gb_dual_inputs	fe_ini_get	-	psp/fe/session.inc.c:411	lab,harness
+gb_dual_mirror	fe_ini_get_int	0	psp/fe/session.inc.c:399	lab,harness
+gb_dual_quiet	fe_ini_get_int	0	psp/fe/session.inc.c:408	lab,harness
+gb_dual_rom	fe_ini_get	-	psp/fe/session.inc.c:392	lab,harness
+gb_dual_rtc	fe_ini_get	-	psp/fe/session.inc.c:409	lab,harness
+gb_dual_sav	fe_ini_get	-	psp/fe/session.inc.c:418	lab,harness
+gb_dual_state	fe_ini_get	-	psp/fe/session.inc.c:425	lab,harness
+gb_headless	fe_ini_get_int	0	psp/fe/session.inc.c:391	lab,harness
+gba_dual	fe_ini_get_int	0	psp/fe/session.inc.c:444	lab,harness
+gba_dual_autopilot	fe_ini_get	-	psp/fe/session.inc.c:541	lab,harness
+gba_dual_cold	fe_ini_get_int	0	psp/fe/session.inc.c:529	lab,harness
+gba_dual_hash	fe_ini_get_int	0	psp/fe/session.inc.c:544	lab,harness
+gba_dual_late	fe_ini_get_int	0	psp/fe/session.inc.c:614	lab,harness
+gba_dual_lookahead	fe_ini_get_int	0	psp/fe/session.inc.c:448	lab,harness
+gba_dual_mirror	fe_ini_get_int	0	psp/fe/session.inc.c:446	lab,harness
+gba_dual_own_rom	fe_ini_get_int	0	psp/fe/session.inc.c:450	lab,harness
+gba_dual_script	fe_ini_get	-	psp/fe/session.inc.c:536	lab,harness
+gba_link_fast	fe_ini_get_int	v	psp/fe/session.inc.c:470	lab,harness
+gba_link_headless_audio	fe_ini_get_int	v	psp/fe/session.inc.c:456	lab,harness
+gba_link_jit_pin_b	fe_ini_get_int	v	psp/fe/session.inc.c:465	lab,harness
+gba_link_lend	fe_ini_get_int	v	psp/fe/session.inc.c:533	lab,harness
+gba_link_menu	fe_ini_get_int	0	psp/fe/session.inc.c:596	lab,harness
+gba_link_pin_a_large	fe_ini_get_int	v	psp/fe/session.inc.c:649	lab,harness
+gba_link_pin_a_small	fe_ini_get_int	v	psp/fe/session.inc.c:648	lab,harness
+gba_link_pin_b_large	fe_ini_get_int	v	psp/fe/session.inc.c:651	lab,harness
+gba_link_pin_b_small	fe_ini_get_int	v	psp/fe/session.inc.c:650	lab,harness
+gba_link_rom_full	fe_ini_get_int	0	psp/fe/session.inc.c:600	lab,harness
+gba_link_sram_crc	fe_ini_get_int	v	psp/fe/session.inc.c:461	lab,harness
+gba_link_step_max_ms	fe_ini_get_int	0	psp/fe/session.inc.c:525	lab,harness
 gblink_absorb	fe_ini_get_int	v	psp/fe/boot.inc.c:374	release,lab,harness
 gblink_after	fe_ini_get_int	0	psp/fe/boot.inc.c:352	release,lab,harness
 gblink_audio_cushion	fe_ini_get_int	v	psp/fe/boot.inc.c:376	release,lab,harness
@@ -83,7 +83,7 @@ gblink_delay	fe_ini_get_int	g_gblink_delay	psp/fe/boot.inc.c:296	release,lab,har
 gblink_delay_auto	fe_ini_get_int	0	psp/fe/boot.inc.c:304	release,lab,harness
 gblink_end_after	fe_ini_get_int	300	psp/fe/boot.inc.c:312	release,lab,harness
 gblink_hash_every	fe_ini_get_int	0	psp/fe/boot.inc.c:387	release,lab,harness
-gblink_hash_every	fe_ini_get_int	0	psp/fe/session.inc.c:549	lab,harness
+gblink_hash_every	fe_ini_get_int	0	psp/fe/session.inc.c:566	lab,harness
 gblink_host_wait_peer	fe_ini_get_int	0	psp/fe/boot.inc.c:362	lab,harness
 gblink_input_batch	fe_ini_get_int	- 1	psp/fe/link.d.inc.c:1062	release,lab,harness
 gblink_input_copies	fe_ini_get_int	g_pcfg . gblink_copies_cfg	psp/fe/boot.inc.c:302	release,lab,harness
@@ -126,7 +126,7 @@ inproc_roms	fe_ini_get	-	psp/fe/boot.inc.c:1308	release,lab,harness
 inproc_via_menu	fe_ini_get_int	0	psp/fe/boot.inc.c:1295	release,lab,harness
 input_fresh	fe_ini_get_int	1	psp/fe/boot.inc.c:999	release,lab,harness
 io_prio	fe_ini_get_int	0x2C	psp/fe/boot.inc.c:952	release,lab,harness
-irq_io_fast	fe_ini_get_int	( long ) irq_io_fast	psp/fe/session.inc.c:490	lab,harness
+irq_io_fast	fe_ini_get_int	( long ) irq_io_fast	psp/fe/session.inc.c:499	lab,harness
 jit_code_mode	fe_ini_get_int	- 1	psp/fe/inproc.a.inc.c:285	lab,harness
 jit_coherency_scan	fe_ini_get_int	0	psp/fe/inproc.a.inc.c:261	lab,harness
 jit_pub_inline	fe_ini_get_int	- 1	psp/fe/inproc.a.inc.c:299	opt-in:JIT_COST_KEYS
@@ -169,8 +169,8 @@ lab_window_after	task_ini_int	0	psp/lab_harness.c:1071	lab
 lab_window_every_s	task_ini_int	600	psp/lab_harness.c:1092	lab
 lab_window_s	fe_ini_get[lab_audit_keys]	-	psp/lab_harness.c:733	lab
 lab_window_s	task_ini_int	30	psp/lab_harness.c:1072	lab
-link_avail	fe_ini_get_int	0	psp/fe/session.inc.c:543	lab,harness
-link_exit_after	fe_ini_get_int	0	psp/fe/session.inc.c:580	lab,harness
+link_avail	fe_ini_get_int	0	psp/fe/session.inc.c:560	lab,harness
+link_exit_after	fe_ini_get_int	0	psp/fe/session.inc.c:597	lab,harness
 link_script_waits	fe_ini_get_int	0	psp/fe/session.inc.c:344	release,lab,harness
 link_start_grace	fe_ini_get_int	1	psp/fe/boot.inc.c:359	lab,harness
 link_start_heard	fe_ini_get_int	1	psp/fe/boot.inc.c:360	lab,harness
@@ -179,8 +179,8 @@ load_state	fe_ini_get_int	0	psp/fe/boot.inc.c:662	release,lab,harness
 loading_dump	fe_ini_get_int	0	psp/fe/boot.inc.c:598	release,lab,harness
 log_input	fe_ini_get_int	1	psp/fe/harness.f.inc.c:761	lab,harness
 log_thread	fe_ini_get_int	g_pcfg . log_thread	psp/fe/boot.inc.c:727	release,lab,harness
-me_bench	fe_ini_get_int	0	psp/fe/session.inc.c:882	release,lab,harness
-me_boot	fe_ini_get_int	g_pcfg . me_boot	psp/fe/session.inc.c:880	release,lab,harness
+me_bench	fe_ini_get_int	0	psp/fe/session.inc.c:899	release,lab,harness
+me_boot	fe_ini_get_int	g_pcfg . me_boot	psp/fe/session.inc.c:897	release,lab,harness
 me_capmode	fe_ini_get_int	1	psp/fe/boot.inc.c:1018	release,lab,harness
 me_dirty	fe_ini_get_int	g_pcfg . me_dirty	psp/fe/boot.inc.c:976	release,lab,harness
 me_early_retire	fe_ini_get_int	g_mer_early_retire	psp/fe/boot.inc.c:981	release,lab,harness
@@ -191,10 +191,10 @@ me_lowlat_margin_us	fe_ini_get_int	( int ) g_ll_margin_us	psp/fe/boot.inc.c:994	
 me_lowlat_recover	fe_ini_get_int	( int ) g_ll_recover	psp/fe/boot.inc.c:992	release,lab,harness
 me_midlog	fe_ini_get_int	1	psp/fe/boot.inc.c:1021	release,lab,harness
 me_mode	fe_ini_get_int	g_pcfg . me_mode	psp/fe/boot.inc.c:850	release,lab,harness
-me_video	fe_ini_get_int	1	psp/fe/session.inc.c:883	release,lab,harness
+me_video	fe_ini_get_int	1	psp/fe/session.inc.c:900	release,lab,harness
 me_vmem	fe_ini_get_int	1	psp/fe/boot.inc.c:973	release,lab,harness
 me_vram_always	fe_ini_get_int	1	psp/fe/boot.inc.c:1024	release,lab,harness
-msr_fast	fe_ini_get_int	( long ) msr_fast	psp/fe/session.inc.c:497	lab,harness
+msr_fast	fe_ini_get_int	( long ) msr_fast	psp/fe/session.inc.c:506	lab,harness
 nd_ack_ride_us	fe_ini_get_int	- 1	psp/fe/boot.inc.c:911	release,lab,harness
 nd_rto_first_max_us	fe_ini_get_int	0	psp/fe/boot.inc.c:887	release,lab,harness
 nd_rto_min_us	fe_ini_get_int	g_pcfg . nd_rto_min_us	psp/fe/boot.inc.c:891	release,lab,harness
@@ -288,15 +288,16 @@ rom	fe_ini_get	-	psp/fe/session.inc.c:114	release,lab,harness
 rom	fe_ini_get	-	psp/lab_harness.c:1056	lab
 rom_ballast_kb	fe_ini_get_int	0	psp/fe/inproc.a.inc.c:248	lab,harness
 rom_cap	fe_ini_get_int	0	psp/fe/inproc.a.inc.c:247	lab,harness
+rom_entry_gates	fe_ini_get_int	( long ) rom_entry_gates	psp/fe/session.inc.c:513	lab,harness
 rom_vmem	fe_ini_get_int	0	psp/fe/rewind.inc.c:330	release,lab,harness
-rtc_wall	fe_ini_get_int	0	psp/fe/session.inc.c:686	release,lab,harness
+rtc_wall	fe_ini_get_int	0	psp/fe/session.inc.c:703	release,lab,harness
 run_id	fe_ini_get	-	psp/fe/boot.inc.c:527	lab,harness
 run_id	fe_ini_get	-	psp/fe/harness.f.inc.c:758	lab,harness
-sched_fast	fe_ini_get_int	( long ) sched_fast	psp/fe/session.inc.c:465	lab,harness
+sched_fast	fe_ini_get_int	( long ) sched_fast	psp/fe/session.inc.c:474	lab,harness
 script	fe_ini_get	-	psp/fe/boot.inc.c:635	release,lab,harness
 sessmem_at	fe_ini_get_int	600	psp/fe/boot.inc.c:521	lab,harness
 sessmem_cycles	fe_ini_get_int	0	psp/fe/boot.inc.c:519	lab,harness
-sessmem_fail	fe_ini_get_int	0	psp/fe/session.inc.c:600	lab,harness
+sessmem_fail	fe_ini_get_int	0	psp/fe/session.inc.c:617	lab,harness
 share_build	fe_ini_get	-	psp/fe/boot.inc.c:579	release,lab,harness
 share_burst	fe_ini_get_int	0	psp/fe/boot.inc.c:578	release,lab,harness
 share_fail_write_after	fe_ini_get_int	0	psp/fe/boot.inc.c:582	release,lab,harness
@@ -328,14 +329,14 @@ smc_watch	fe_ini_get_int	0	psp/fe/boot.inc.c:696	release,lab,harness
 sram_exit_retry	fe_ini_get_int	1	psp/fe/boot.inc.c:487	lab,harness
 sram_ff_nudge	fe_ini_get_int	1	psp/fe/boot.inc.c:735	release,lab,harness
 sram_thread	fe_ini_get_int	g_pcfg . sram_thread	psp/fe/boot.inc.c:730	release,lab,harness
-stall_exit_hard	fe_ini_get_int	0	psp/fe/session.inc.c:1092	lab,harness
-stall_exit_s	fe_ini_get_int	0	psp/fe/session.inc.c:1090	lab,harness
-stall_watch_s	fe_ini_get_int	0	psp/fe/session.inc.c:1088	lab,harness
+stall_exit_hard	fe_ini_get_int	0	psp/fe/session.inc.c:1109	lab,harness
+stall_exit_s	fe_ini_get_int	0	psp/fe/session.inc.c:1107	lab,harness
+stall_watch_s	fe_ini_get_int	0	psp/fe/session.inc.c:1105	lab,harness
 state_save_at	fe_ini_get_int	0	psp/fe/boot.inc.c:1292	release,lab,harness
 swap_stubs	fe_ini_get_int	0	psp/fe/inproc.a.inc.c:257	lab,harness
 telemetry_period	fe_ini_get_int	0	psp/fe/boot.inc.c:468	release,lab,harness
 testpat	fe_ini_get_int	0	psp/fe/boot.inc.c:1188	release,lab,harness
-timer_lazy	fe_ini_get_int	( long ) timer_lazy	psp/fe/session.inc.c:478	lab,harness
+timer_lazy	fe_ini_get_int	( long ) timer_lazy	psp/fe/session.inc.c:487	lab,harness
 ui_backdrop	fe_ini_get	-	psp/fe/boot.inc.c:607	release,lab,harness
 ui_batt	fe_ini_get_int	- 1	psp/fe/boot.inc.c:506	lab,harness
 ui_browser_demo	fe_ini_get_int	0	psp/fe/boot.inc.c:564	release,lab,harness
