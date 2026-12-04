@@ -389,7 +389,7 @@ pin  fe_head                            0x0893a8cc   # main_psp.o .. stb_impl.o 
 pin  fe_common                          0x0898c590   # netdrv, frontend-common (was LAYOUT_PAD_FE_BYTES)
 pin  fe_tail                            0x08a036c4   # the frontend tail, B cold (was LAYOUT_PAD_GB_BYTES)
 pin  core                               0x08a4d138   # instance A's cold core (was LAYOUT_PAD_CORE_BYTES)
-pin  ro                                 0x08afaeb4   # .rodata after the start files' merged strings (was LAYOUT_PAD_RO_BYTES)
+pin  ro                                 0x08afceb4   # .rodata after the start files' merged strings (was LAYOUT_PAD_RO_BYTES)
 
 [harness64]
 # row pins (code-health C3-5): the hot block's holds, in address order; each
