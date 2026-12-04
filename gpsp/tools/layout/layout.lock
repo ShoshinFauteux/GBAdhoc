@@ -246,7 +246,7 @@ pin  frame_loop                         0x089324e8   # frame_loop, the frame loo
 pin  fe_head                            0x089392d0   # main_psp.o .. stb_impl.o (was layout_pad_cold, LAYOUT_PAD_BYTES)
 pin  fe_common                          0x0897a700   # netdrv, frontend-common (was LAYOUT_PAD_FE_BYTES)
 pin  fe_tail                            0x089ed9e8   # the frontend tail, B cold (was LAYOUT_PAD_GB_BYTES)
-pin  core                               0x08a33e98   # instance A's cold core (was LAYOUT_PAD_CORE_BYTES)
+pin  core                               0x08a35618   # instance A's cold core (was LAYOUT_PAD_CORE_BYTES)
 pin  ro                                 0x08ad705c   # .rodata after the start files' merged strings (was LAYOUT_PAD_RO_BYTES)
 
 [lab]
