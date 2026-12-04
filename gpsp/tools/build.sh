@@ -51,7 +51,21 @@ if [ "${GPSP_BUILD_DIRTY+x}" = x ]; then
 else
   BUILD_DIRTY="$(git status --porcelain 2>/dev/null | head -1)" || BUILD_DIRTY=unknown
 fi
-BUILD_VERSION="${GPSP_BUILD_VERSION:-${BUILD_COMMIT:0:7}}"
+# THE LINK STAMP (LINK_STAMP, committed): the string after GPSP_VERSION in the
+# core's library_version, which link admission, online rooms and save-state
+# sharing compare exactly.  It is not the commit: the manifest's sourceCommit is.
+# GPSP_BUILD_VERSION overrides it for an A/B or a reproduction (never a release:
+# tools/release.sh refuses it).  No LINK_STAMP file: the commit, as before.
+LINK_STAMP_FILE="$ROOT/LINK_STAMP"
+LINK_STAMP=""
+if [ -f "$LINK_STAMP_FILE" ]; then
+  LINK_STAMP=$(grep -v '^[[:space:]]*#' "$LINK_STAMP_FILE" | tr -d ' \t\r\n')
+  case "$LINK_STAMP" in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+    *) echo "FAIL: LINK_STAMP must hold one 7-character [0-9a-f] stamp, not '$LINK_STAMP'"; exit 2 ;;
+  esac
+fi
+BUILD_VERSION="${GPSP_BUILD_VERSION:-${LINK_STAMP:-${BUILD_COMMIT:0:7}}}"
 
 DOCKER_IMAGE="${DOCKER_IMAGE:-pspdev/pspdev}"   # override (e.g. pspdev/pspdev@sha256:...) to pin the compiler by digest
 
@@ -709,6 +723,7 @@ MANIFEST="$ROOT/psp/build-manifest.json"
   echo "  \"builtAt\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\","
   echo "  \"sourceCommit\": \"$COMMIT\","
   echo "  \"sourceTree\": \"$TREE\","
+  echo "  \"linkStamp\": \"$BUILD_VERSION\","
   echo "  \"workingTreeClean\": $([ -z "$BUILD_DIRTY" -o "$BUILD_DIRTY" = 0 ] && echo true || echo false),"
   echo "  \"dockerImage\": \"$IMG_ID\","
   echo "  \"coreFlags\": \"$CORE_FLAGS_RESOLVED\","
@@ -738,6 +753,7 @@ if [ -n "$OUTDIR" ]; then
 fi
 
 note "profile : $KIND ($TITLE)"
+note "stamp   : $BUILD_VERSION (link stamp; LINK_STAMP)"
 note "core    : $CORE_FLAGS_RESOLVED"
 note "frontend: $FE_DEFS_RESOLVED"
 note "elf md5 : $ELF_MD5"

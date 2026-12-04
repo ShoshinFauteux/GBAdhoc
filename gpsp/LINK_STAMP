@@ -1,0 +1,33 @@
+# LINK_STAMP -- the link-compatibility stamp: which builds may play together.
+#
+# tools/build.sh passes the value below to the core as GIT_VERSION, so the
+# core's library_version is GPSP_VERSION "-" <stamp> ("v1.1.0-5ec636d").  That
+# one string is compared, exactly, wherever two GBAdhoc builds meet:
+#   - netdrv admission (netdrv/netdrv.c client_on_caps): every ad hoc and
+#     online Link Cable, Wireless Adapter and Game Boy link session; a
+#     different string is refused with "The other PSP runs a different GBAdhoc
+#     version." (docs/GBA-LINK-UI.md, Admission check);
+#   - the online relay's room (psp/main_psp.c online_build_id ->
+#     netdrv/relay_core.c): both PSPs of a room must carry the same string;
+#   - save sharing (psp/share_psp.c share_ident -> frontend-common/fe_share.c):
+#     save STATES are offered only between equal strings (battery saves are not
+#     build-bound).
+# The commit a build was made from is NOT this: the manifest's sourceCommit
+# and the zip's VERSION.txt (the in-app version line) name it.
+#
+# THE RULE (owner, 2026-12-04).  A release carries the stamp of the release it
+# must link with.  Keeping an older release's stamp is allowed only when
+# hardware runs prove link play identical in both directions, ad hoc and
+# online, against that release's published EBOOT.  Change the stamp in the
+# first release whose link sessions differ (new link, adapter, GB link or
+# online code, or anything that acts inside a session); then the two refuse
+# each other cleanly instead of desyncing.  Seven characters, [0-9a-f]: the
+# string's length is part of the pinned layout.
+#
+# History: 5ec636d = 5.0.0-beta.7 (2026-11-24), 5.0.0 (2026-11-30),
+# 5.0.1-beta.1 (ROM entry gates never act in a link session; proof in the
+# 5.0.1-beta.1 release notes).
+#
+# An A/B or reproduction build may still override it with GPSP_BUILD_VERSION
+# (tools/release.sh refuses that for a release).
+5ec636d

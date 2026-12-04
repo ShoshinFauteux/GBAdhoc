@@ -10,6 +10,20 @@ separately and are intended for upstream.
 
 ---
 
+## [5.0.1-beta.1] - unreleased
+
+Pre-release: 5.0.0 plus one fix. **It links with 5.0.0** over ad hoc and online (Link Cable,
+Wireless Adapter and Game Boy link), and shares save states with it.
+
+- **Games that fill the code cache no longer crawl** (GitHub #42). When a game's code overflows
+  the space the emulator keeps for translated cartridge code (the PSP-1000 always has the
+  smaller space; the other models only when memory is short), GBAdhoc now remembers where that
+  code's pieces start and stops translating the same stretches again and again. MonoMyth's
+  Route 12 double battle on a PSP-1000: the battle intro 50 s → 5 s, the battle 29 → 57 fps; on
+  a PSP-3000 forced to the small space, 84 s → 5 s. Games that never fill it run exactly as in 5.0.0.
+  Never active during a Link Cable session, which is why it still links with 5.0.0.
+- `rom_entry_gates = 0` in `config.ini` turns it off.
+
 ## [5.0.0] - 2026-11-30
 
 Stable release: everything since 4.5.0, the last stable release. It is 5.0.0 beta 7 plus a

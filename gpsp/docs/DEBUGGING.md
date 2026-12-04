@@ -48,7 +48,7 @@ Almost always self-modifying code plus a gate or a partial flush.
    `SMC_GATES=0` and `SMC_PARTIAL_SAFE=0` stop the make), so they can no
    longer be dropped to bisect.  Bisect by commit with the twin oracles
    instead (`tools/drprof/dr_oracle.py`, the corpus oracle `dr_corpus.py`), or
-   switch off one of the seven switches still in `gpsp_features.h` (for
+   switch off one of the eight switches still in `gpsp_features.h` (for
    example `CORE_EXTRA="SMC_STM_FIXED=0"`, not in a release).
 2. `SMC_SKIP_SAME` white-screened Heart & Soul at boot and was never shipped;
    the switch no longer exists.

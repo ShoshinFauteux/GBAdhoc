@@ -49,10 +49,19 @@ layout (the `[release]` pins of `tools/layout/layout.lock`) and the release fron
 the toolchain so the build is reproducible on any machine. To change what ships, see "The drift
 check" in `docs/BUILD-SWITCHES.md`.
 
-The binary embeds the short commit hash and nothing else that varies, so the same commit rebuilds
-byte for byte. A release is reproducible from its tag alone. 4.5.0 is EBOOT md5 `3bdd4db4`, and any
-later commit that changes no code rebuilds it with `GPSP_BUILD_VERSION=66cecd5` (the 4.5.0 version
-string). The unstripped ELF's own md5 moves with its symbol-name table and debug info, so compare
+The binary embeds the **link stamp** (`LINK_STAMP`, committed) and nothing else that varies, so the
+same commit rebuilds byte for byte. A release is reproducible from its tag alone. 4.5.0 is EBOOT md5
+`3bdd4db4`, and any later commit that changes no code rebuilds it with `GPSP_BUILD_VERSION=66cecd5`
+(the 4.5.0 version string; before 5.0.1-beta.1 the stamp was the commit's short hash).
+
+**The link stamp decides which releases play together.** The core's `library_version` is
+`GPSP_VERSION "-" <stamp>` (`v1.1.0-5ec636d`), and link admission (`netdrv.c` `client_on_caps`), the
+online relay's rooms (`relay_core.c`) and save-state sharing (`fe_share.c`) compare it exactly.
+`LINK_STAMP`'s header lists every place and the rule: a release keeps an older release's stamp only
+when hardware runs prove link play identical in both directions, ad hoc and online, against that
+release's published EBOOT; the first release whose link sessions differ gets a new stamp.
+`make_release.sh` refuses an EBOOT that does not carry `GPSP_VERSION-<LINK_STAMP>`, and the zip's
+manifest prints it. The commit itself is in `VERSION.txt` and the build manifest's `sourceCommit`. The unstripped ELF's own md5 moves with its symbol-name table and debug info, so compare
 the EBOOT, not the ELF.
 
 Then boot it once in PPSSPP (`tools/e2e/run_boot_test.sh`), the last chance to catch a broken link

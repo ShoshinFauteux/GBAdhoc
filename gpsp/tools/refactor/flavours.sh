@@ -365,7 +365,10 @@ fi
 export RFU_SCHED=1   # see the header: a no-op for a C-4 tree
 # the version string build.sh bakes in (libretro.c's "gpSP v1.1.0-<V>"): pinned,
 # or what build.sh would take itself (the 7-char commit hash)
-BUILD_VERSION="${BVER:-${REV:0:7}}"
+# (since 5.0.1-beta.1 build.sh takes it from the committed LINK_STAMP file)
+BUILD_VERSION="$BVER"
+[ -n "$BUILD_VERSION" ] || BUILD_VERSION=$(G "$REPO" show "$REV:gpsp/LINK_STAMP" 2>/dev/null | grep -v '^[[:space:]]*#' | tr -d ' \t\r\n')
+[ -n "$BUILD_VERSION" ] || BUILD_VERSION="${REV:0:7}"
 # the compiler: image as named, its digest and id, and psp-gcc's version
 IMG_DIGEST=$(docker image inspect --format '{{index .RepoDigests 0}}' "$DOCKER_IMAGE" 2>/dev/null | tr -d '\r')
 IMG_ID=$(docker image inspect --format '{{.Id}}' "$DOCKER_IMAGE" 2>/dev/null | tr -d '\r')

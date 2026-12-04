@@ -5509,7 +5509,7 @@ static inline int entry_gate_has(u32 pc)
   return 0;
 }
 #ifdef ROM_ENTRY_GATES
-/* ROM_ENTRY_GATES (root make ROM_ENTRY_GATES=1; run-time kill switch
+/* ROM_ENTRY_GATES (gpsp_features.h, on since 5.0.1-beta.1; kill switch
  * rom_entry_gates, the config.ini and harness key of the same name, 0 = off).
  * The entry gates above, for the ROM cache.  A ROM function whose guarded
  * calls (`bcc skip; bl f; skip:`) do not end its block (scan_block's if/then

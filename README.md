@@ -9,7 +9,7 @@
 <h3 align="center">Game Boy Advance, Game Boy and Game Boy Color on your PSP,<br>and two PSPs that play together like two consoles and a link cable, now across the internet too.</h3>
 
 <p align="center">
-  <sub><b>Version 5.0.0</b> &nbsp;·&nbsp; PSP-1000, 2000/3000 and Go &nbsp;·&nbsp; no BIOS needed &nbsp;·&nbsp; GPL-2.0</sub>
+  <sub><b>Version 5.0.1 beta 1</b> (stable: 5.0.0) &nbsp;·&nbsp; PSP-1000, 2000/3000 and Go &nbsp;·&nbsp; no BIOS needed &nbsp;·&nbsp; GPL-2.0</sub>
 </p>
 
 <p align="center">
@@ -28,6 +28,13 @@
   <br>
   <sub><b>GBAdhoc 5.0.0:</b> online play, a new menu and a long list of fixes. Click for the full trailer.</sub>
 </p>
+
+> [!NOTE]
+> **5.0.1 beta 1** is 5.0.0 with one fix: games whose code fills the PSP-1000's code cache no
+> longer slow to a crawl. MonoMyth's Route 12 double battle opened in about 50 seconds on a
+> PSP-1000 and ran at 29 fps; with this beta it opens in about 5 seconds and runs at 57 fps
+> (GitHub #42). Nothing else changed. **It links with 5.0.0**, ad hoc and online, so you and a
+> friend on 5.0.0 can still trade and battle.
 
 > [!IMPORTANT]
 > **Online play is experimental.** Two PSPs can link over the internet, and Pokémon trades

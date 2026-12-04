@@ -98,10 +98,11 @@ full: 2 players."
 **Admission check (4.6.0).** The string only says which kind of session a room
 is, and the adapter's has never changed, so netdrv also compares what the two
 consoles are before any session: link version (`ND_LINK_VER`), must-match
-features (`ND_FEAT_*`) and the exact build (the core's `library_version`, which
-carries the commit). `netdrv_wire.h`, THE ADMISSION CHECK, has the frames. All
-three session kinds go through it. Build means build: both PSPs need the same
-release, even where the wire happens to be unchanged.
+features (`ND_FEAT_*`) and the exact build (the core's `library_version`,
+`GPSP_VERSION "-"` the committed link stamp, `LINK_STAMP`; it named the commit until 5.0.0-beta.7
+pinned it). `netdrv_wire.h`, THE ADMISSION CHECK, has the frames. All
+three session kinds go through it. Build means link stamp: both PSPs need releases
+with the same stamp, even where the wire happens to be unchanged.
 
 | Who | Meets | What happens | What the player sees |
 | --- | --- | --- | --- |

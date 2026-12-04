@@ -109,6 +109,13 @@ python3 "$REPO/tools/check_flags.py" --build "$EBOOT_DIR" || die "the build flag
 python3 -I "$SCRIPT_DIR/make_release_check.py" "$BUILD_MANIFEST" "$EBOOT" "$ME_PRX" "$REPO/gpsp_features.h" "$REPO/psp/Makefile" \
   "$HOME_PRX" "$ONLINE_PRX" "$HEAD_COMMIT" || die "build manifest does not describe a release built by: tools/build.sh release"
 BUILD_ID=$(python3 -I "$SCRIPT_DIR/make_release_buildid.py" "$BUILD_MANIFEST")
+# THE LINK STAMP: the EBOOT must present exactly GPSP_VERSION-<LINK_STAMP>, the
+# string link admission, online rooms and save-state sharing compare.
+LINK_STAMP=$(grep -v '^[[:space:]]*#' "$REPO/LINK_STAMP" 2>/dev/null | tr -d ' \t\r\n')
+[ -n "$LINK_STAMP" ] || die "no link stamp in $REPO/LINK_STAMP"
+GPSP_VER=$(sed -n 's/^#define GPSP_VERSION *"\(.*\)"/\1/p' "$REPO/gpsp_config.h")
+[ -n "$GPSP_VER" ] || die "cannot read GPSP_VERSION from gpsp_config.h"
+grep -aq "$GPSP_VER-$LINK_STAMP" "$EBOOT" || die "the EBOOT does not carry the link stamp $GPSP_VER-$LINK_STAMP (LINK_STAMP)"
 
 # ---------------------------------------------------------- version/stamp --
 if [ -z "$VERSION" ]; then
@@ -128,6 +135,7 @@ BUILT="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 
 note "packaging $PRODUCT v$VERSION (commit ${COMMIT}${DIRTY})"
 note "EBOOT: $EBOOT ($EBOOT_SIZE bytes)"
+note "link stamp: $GPSP_VER-$LINK_STAMP (links with every build that carries it)"
 
 # ------------------------------------------------------------- staging -----
 REL="$PRODUCT-$VERSION"
@@ -299,6 +307,7 @@ echo
 echo "================ MANIFEST — $PRODUCT v$VERSION ================"
 printf '%-12s %s\n' "version:" "$VERSION"
 printf '%-12s %s\n' "commit:"  "${COMMIT}${DIRTY}"
+printf '%-12s %s\n' "stamp:""$GPSP_VER-$LINK_STAMP"
 printf '%-12s %s\n' "built:"   "$BUILT"
 echo "---------------------------------------------------------------"
 printf '%12s  %-64s  %s\n' "BYTES" "SHA256" "PATH"
