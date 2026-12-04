@@ -365,6 +365,10 @@ if os.environ.get("DRCORPUS_REG") == "1":
         "tbase":  (TINY, "switch", "stress reference: 256 KiB ROM cache"),
         "treg":   (TINY + " -DROM_ENTRY_GATES", "switch",
                    "stress: ROM_ENTRY_GATES with a 256 KiB ROM cache"),
+        "reg4k":  (SMALL + " -DROM_ENTRY_GATES -DROM_GATE_MAX=4096u", "switch",
+                   "sizing arm: a 4096-address table"),
+        "reg16k": (SMALL + " -DROM_ENTRY_GATES -DROM_GATE_MAX=16384u", "switch",
+                   "sizing arm: a 16384-address table"),
     }
     ORDER = list(VARIANTS)
     REF_PATCHES = {}

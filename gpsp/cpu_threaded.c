@@ -5530,7 +5530,9 @@ static inline int entry_gate_has(u32 pc)
  *     just filled the cache).  That is safe because it happens only inside an
  *     exhaustion flush (no live ROM block was scanned with the old table) and
  *     every gate is a real block start, never data. */
-#define ROM_GATE_MAX 8192u
+#ifndef ROM_GATE_MAX
+#define ROM_GATE_MAX 8192u       /* a twin sizing arm may override it */
+#endif
 #define ROM_GATE_BINS 64u
 #ifndef ROM_ENTRY_GATES_DEFAULT
 #define ROM_ENTRY_GATES_DEFAULT 1
