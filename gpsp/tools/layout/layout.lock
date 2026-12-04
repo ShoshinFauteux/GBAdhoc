@@ -253,7 +253,7 @@ pin  ro                                 0x08ad505c   # .rodata after the start f
 # the frame loop and the per-frame frontend (round 3 sets; critique-6 MF1)
 at   frame_loop                         0x1cd4
 size frame_loop                         23832
-at   pace_frame                         0x166c
+at   pace_frame                         0x16d0
 # the first symbols after the text pins (`pin` lines below), checked
 at   exit_cb                            0x1394
 at   roster_valid                       0x1094
@@ -264,7 +264,7 @@ at   pte_mutex_check_need_init          0x01d8
 at   update_gba                         0x1080
 at   block_lookup_translate_arm         0x1240
 at   block_lookup_translate_thumb       0x1b80
-at   gbab_update_gba                    0x03a0
+at   gbab_update_gba                    0x0360
 at   gbab_block_lookup_translate_arm    0x1fa0
 at   gbab_block_lookup_address_arm      0x11a0
 at   gbab_block_lookup_translate_thumb  0x08c0
@@ -276,9 +276,9 @@ at   update_scanline                    0x0200
 at   me_capture_line                    0x0260
 at   _ZL12ml_line_bodym                 0x01c0
 # A cold text, tables, data, the guard block, bss
-at   me_replay_lines                    0x03c0
-at   _ZL10pipe_latchv#1                 0x0e80
-at   netpacket_iface                    0x0190
+at   me_replay_lines                    0x0880
+at   _ZL10pipe_latchv#1                 0x1340
+at   netpacket_iface                    0x01b8
 at   gbahot_start                       0x0000
 at   reg                                0x1b00
 at   _gp                                0x11f0
