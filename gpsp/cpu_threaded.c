@@ -5508,6 +5508,170 @@ static inline int entry_gate_has(u32 pc)
   }
   return 0;
 }
+#ifdef ROM_ENTRY_GATES
+/* ROM_ENTRY_GATES (root make ROM_ENTRY_GATES=1; run-time kill switch
+ * rom_entry_gates, the config.ini and harness key of the same name, 0 = off).
+ * The entry gates above, for the ROM cache.  A ROM function whose guarded
+ * calls (`bcc skip; bl f; skip:`) do not end its block (scan_block's if/then
+ * rule) is translated once more from every return point to its end:
+ * Monomyth's battle engine (~24 KB of Thumb, 626 BLs) then needs more than
+ * the SMALL tier's 2 MiB and the cache flushes every few frames.  At a
+ * ROM-cache EXHAUSTION flush, remember every cartridge address where a ROM
+ * block started (the ROM hash holds one header per block); from then on a
+ * ROM scan stops at those addresses and the block jumps straight on.
+ *   - No exhaustion, no gate: the table stays empty and every ROM block is
+ *     emitted exactly as without this switch.
+ *   - Never in a GBA cable link session: dynarec_link_on stops the harvest
+ *     and the session's cold start empties the table (entry_gates_reset), so
+ *     both copies make the same translations as a build without the switch.
+ *   - Bounded: ROM_GATE_MAX addresses, sorted, with a sentinel after the
+ *     last.  A harvest that does not fit REPLACES the table with the starts
+ *     of the newest blocks (the highest cache offsets: the working set that
+ *     just filled the cache).  That is safe because it happens only inside an
+ *     exhaustion flush (no live ROM block was scanned with the old table) and
+ *     every gate is a real block start, never data. */
+#define ROM_GATE_MAX 8192u
+#define ROM_GATE_BINS 64u
+#ifndef ROM_ENTRY_GATES_DEFAULT
+#define ROM_ENTRY_GATES_DEFAULT 1
+#endif
+u32 rom_entry_gates = ROM_ENTRY_GATES_DEFAULT;
+static u32 rom_gate_pc[ROM_GATE_MAX + 1];   /* [rom_gate_n] = 0xFFFFFFFF */
+u32 rom_gate_n, rom_gates_harvests, rom_gates_replaced;
+#define ROM_GATE_CART(key) (((key) >> 24) >= 0x08 && ((key) >> 24) <= 0x0D)
+static void rom_gates_reset(void)
+{
+  rom_gate_n = rom_gates_harvests = rom_gates_replaced = 0;
+  rom_gate_pc[0] = 0xFFFFFFFFu;
+}
+/* The first gate above pc, or NULL: no gates, or pc is not cartridge ROM.
+ * Out of line, like rom_gate_step below: inlined, the scan hook made GCC
+ * reshape all of translate_block_arm (20 KB smaller, every ARM translation's
+ * host code moved); out of line it is the 5.0.0 function plus two calls. */
+static __attribute__((noinline)) const u32 *rom_gate_first(u32 pc)
+{
+  u32 lo = 0, hi = rom_gate_n;
+  if (!hi || !ROM_GATE_CART(pc))
+    return NULL;
+  while (lo < hi) {
+    u32 mid = (lo + hi) >> 1;
+    if (rom_gate_pc[mid] <= pc)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return &rom_gate_pc[lo];
+}
+/* Every header the ROM hash reaches, in bucket order; the step bound only
+ * guards against a damaged chain (a cache of size S holds < S/16 blocks). */
+#define ROM_GATE_WALK(off, hdr, body) do {                                    \
+  u32 rg_b_, rg_steps_ = 0, rg_lim_ = rom_translation_cache_size;             \
+  for (rg_b_ = 0; rg_b_ < ROM_BRANCH_HASH_N; rg_b_++) {                       \
+    u32 off = rom_branch_hash[rg_b_];                                         \
+    while (off && off <= rg_lim_ - sizeof(hashhdr_type) &&                    \
+           rg_steps_++ < (rg_lim_ >> 4)) {                                    \
+      const hashhdr_type *hdr =                                               \
+        (const hashhdr_type *)&rom_translation_cache[off];                    \
+      body                                                                    \
+      off = hdr->next_entry;                                                  \
+    }                                                                         \
+  }                                                                           \
+} while (0)
+static void rom_gates_sort(u32 *a, u32 n)
+{
+  static const u32 gaps[] = { 3937, 1750, 701, 301, 132, 57, 23, 10, 4, 1 };
+  u32 g, i, j, gap, v;
+  for (g = 0; g < sizeof(gaps) / sizeof(gaps[0]); g++) {
+    gap = gaps[g];
+    for (i = gap; i < n; i++) {
+      v = a[i];
+      for (j = i; j >= gap && a[j - gap] > v; j -= gap)
+        a[j] = a[j - gap];
+      a[j] = v;
+    }
+  }
+}
+/* Called just before an exhaustion's flush_translation_cache_rom(), while
+ * the hash still describes the full cache. */
+static void __attribute__((noinline)) rom_gates_harvest(void)
+{
+  extern void fe_evt(const char *fmt, ...) __attribute__((weak));
+  u32 bins[ROM_GATE_BINS];
+  u32 bin_w = rom_translation_cache_size / ROM_GATE_BINS + 1;
+  u32 total = 0, keep = 0, cut = 0, n, i, k, replaced = 0;
+  if (!rom_entry_gates)
+    return;
+#ifdef GBA_LINK
+  if (dynarec_link_on)
+    return;
+#endif
+  memset(bins, 0, sizeof(bins));
+  ROM_GATE_WALK(off, h, {
+    if (ROM_GATE_CART(h->pc_value)) {
+      bins[off / bin_w]++;
+      total++;
+    }
+  });
+  n = rom_gate_n;
+  if (n + total > ROM_GATE_MAX) {
+    /* Replace: the newest bins that fit (the top bin always fits: a bin is
+     * 1/64 of the cache, and a block takes at least 24 bytes of it). */
+    s32 b;
+    n = 0;
+    replaced = 1;
+    for (b = ROM_GATE_BINS - 1; b >= 0; b--) {
+      if (keep + bins[b] > ROM_GATE_MAX)
+        break;
+      keep += bins[b];
+    }
+    cut = (u32)(b + 1) * bin_w;
+  }
+  k = n;
+  ROM_GATE_WALK(off, h, {
+    if (ROM_GATE_CART(h->pc_value) && off >= cut && k < ROM_GATE_MAX)
+      rom_gate_pc[k++] = h->pc_value & ~1u;
+  });
+  rom_gates_sort(rom_gate_pc, k);
+  for (i = 0, n = 0; i < k; i++)
+    if (!n || rom_gate_pc[n - 1] != rom_gate_pc[i])
+      rom_gate_pc[n++] = rom_gate_pc[i];
+  rom_gate_pc[n] = 0xFFFFFFFFu;
+  rom_gate_n = n;
+  rom_gates_harvests++;
+  rom_gates_replaced += replaced;
+  if (fe_evt)
+    fe_evt("rom_gates h=%u f=%u cand=%u n=%u repl=%u",
+           (unsigned)rom_gates_harvests, (unsigned)frame_counter,
+           (unsigned)total, (unsigned)n, (unsigned)replaced);
+}
+/* Move *p to the first gate at or above end; 1 if that gate IS end. */
+static __attribute__((noinline)) int rom_gate_step(const u32 **p, u32 end)
+{
+  const u32 *q = *p;
+  while (*q < end)
+    q++;
+  *p = q;
+  return *q == end;
+}
+/* scan_block's ROM hook: only scan_block(type, no) -- ROM, BIOS and VRAM --
+ * expands it, and rom_gate_first() is NULL for anything but cartridge ROM.
+ * The scan steps block_end_pc up by the instruction width, so a gate that is
+ * not on that stride (a Thumb start inside ARM code) is passed, never hit. */
+#define ROM_GATE_SCAN_VARS_yes
+#define ROM_GATE_SCAN_VARS_no const u32 *rg_p = rom_gate_first(block_end_pc);
+#define ROM_GATE_SCAN_yes()
+#define ROM_GATE_SCAN_no()                                                    \
+  if (rg_p && rom_gate_step(&rg_p, block_end_pc)) {                           \
+    scan_exit_reason = SMC_SCAN_GATE;                                         \
+    entry_gate_stop = 1;                                                      \
+    goto block_end;                                                           \
+  }
+#else
+#define ROM_GATE_SCAN_VARS_yes
+#define ROM_GATE_SCAN_VARS_no
+#define ROM_GATE_SCAN_yes()
+#define ROM_GATE_SCAN_no()
+#endif /* ROM_ENTRY_GATES */
 #define ENTRY_GATE_SCAN(tag_gate_op)                                          \
   else if (entry_gate_has(block_end_pc)) {                                    \
     tag_gate_op;                                                              \
@@ -5633,6 +5797,7 @@ static inline u32 xlat_ramend_stop(u32 start, u32 width)
 {                                                                             \
   __label__ block_end;                                                        \
   SCAN_VARS                                                                   \
+  ROM_GATE_SCAN_VARS_##smc_write_op                                           \
   XLAT_RAMEND_VARS(type)                                                      \
   /* Find the end of the block */                                             \
   do                                                                          \
@@ -5699,6 +5864,7 @@ static inline u32 xlat_ramend_stop(u32 start, u32 width)
     }                                                                         \
                                                                               \
     SCAN_GATE_END(smc_tag_gate_##type##_##smc_write_op());                    \
+    ROM_GATE_SCAN_##smc_write_op()                                            \
                                                                               \
     block_data[block_data_position].update_cycles = 0;                        \
     block_data_position++;                                                    \
@@ -8150,7 +8316,14 @@ bool translate_block_arm(u32 pc, bool ram_region)
         flush_translation_cache_ram();
       }
       else
+#ifdef ROM_ENTRY_GATES
+      {
+        rom_gates_harvest();
         flush_translation_cache_rom();
+      }
+#else
+        flush_translation_cache_rom();
+#endif
       return false;
     }
 
@@ -8178,7 +8351,12 @@ bool translate_block_arm(u32 pc, bool ram_region)
 
   /* Unconditionally generate translation targets. In case we hit one or
      in the unlikely case that block was too big (and not finalized) */
+#ifdef ROM_ENTRY_GATES
+  /* entry_gate_stop: a RAM entry gate, or a ROM one (ROM_ENTRY_GATES) */
+  if (entry_gate_stop && block_exit_position < MAX_EXITS) {
+#else
   if (ram_region && entry_gate_stop && block_exit_position < MAX_EXITS) {
+#endif
     generate_cycle_update();
     entry_gate_branch_target = pc;
     mips_emit_j_filler(entry_gate_branch_source);
@@ -8475,7 +8653,14 @@ bool translate_block_thumb(u32 pc, bool ram_region)
         flush_translation_cache_ram();
       }
       else
+#ifdef ROM_ENTRY_GATES
+      {
+        rom_gates_harvest();
         flush_translation_cache_rom();
+      }
+#else
+        flush_translation_cache_rom();
+#endif
       return false;
     }
 
@@ -8494,7 +8679,12 @@ bool translate_block_thumb(u32 pc, bool ram_region)
 
   /* Unconditionally generate translation targets. In case we hit one or
      in the unlikely case that block was too big (and not finalized) */
+#ifdef ROM_ENTRY_GATES
+  /* entry_gate_stop: a RAM entry gate, or a ROM one (ROM_ENTRY_GATES) */
+  if (entry_gate_stop && block_exit_position < MAX_EXITS) {
+#else
   if (ram_region && entry_gate_stop && block_exit_position < MAX_EXITS) {
+#endif
     generate_cycle_update();
     entry_gate_branch_target = pc;
     mips_emit_j_filler(entry_gate_branch_source);
@@ -9226,6 +9416,9 @@ void smc_gates_reset(void)
    * move block boundaries, so a new cartridge and a link session's cold
    * start both begin with none. */
   entry_gates_reset();
+#ifdef ROM_ENTRY_GATES
+  rom_gates_reset();   /* the same for the ROM cache's entry gates */
+#endif
 }
 
 #define SMC_GATE_PICK(a) ((a) & ~3u)

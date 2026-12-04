@@ -93,6 +93,7 @@ void dynarec_heap_tables_release(void);
 extern u32 rom_cache_watermark;
 extern u32 irq_io_fast;
 extern u32 msr_fast;
+extern u32 rom_entry_gates;               /* ROM_ENTRY_GATES builds */
 extern u32 platform_cache_paranoid;       /* PSP (and JITCOH_PSP_CACHE) builds */
 u32 jit_coherency_scan(u32 *first);       /* PSP (and JITCOH_PSP_CACHE) builds */
 extern u32 smc_fallback_stats[16];

@@ -125,6 +125,10 @@
 #define PLAY_SCHED_FAST              1
 #define PLAY_IRQ_IO_FAST             1
 #define PLAY_MSR_FAST                1  /* MSR_FAST builds: mode switches in asm */
+/* ROM_ENTRY_GATES builds: the ROM cache's entry gates, learned at a ROM-cache
+ * exhaustion (cpu_threaded.c); config.ini rom_entry_gates = 0 is the kill
+ * switch.  Read only by ROM_ENTRY_GATES cores (a weak symbol elsewhere). */
+#define PLAY_ROM_ENTRY_GATES         1
 #define PLAY_ND_ACK_RIDE_US          30000
 /* One pump period: the transport is serviced once per emulated frame, so an
  * ack that has waited out its ride leaves up to this much later.  The ride

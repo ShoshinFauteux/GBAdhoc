@@ -355,6 +355,15 @@ static __attribute__((noinline, section(".text.fe_cold.session_configure"))) voi
       /* default: on unless the core was built MSR_FAST_DEFAULT=0 */
       msr_fast = fe_ini_get_int(p_config, "msr_fast",
                                 PLAY_MSR_FAST && msr_fast) ? 1u : 0u;
+      /* ROM_ENTRY_GATES cores only (core_fe.h; weak: absent elsewhere):
+       * ROM-cache entry gates, learned at a ROM-cache exhaustion; 0 = never
+       * learn any. */
+      {
+#pragma weak rom_entry_gates
+         if (&rom_entry_gates)
+            rom_entry_gates = fe_ini_get_int(p_config, "rom_entry_gates",
+                                             PLAY_ROM_ENTRY_GATES) ? 1u : 0u;
+      }
 #ifdef GBA_LINK
       {
          long v = fe_ini_get_int(p_config, "gba_link_headless_audio",
@@ -497,6 +506,14 @@ static __attribute__((noinline, section(".text.fe_cold.session_configure"))) voi
             long mf = HARNESS_INT("msr_fast", (long)msr_fast);
             msr_fast = mf ? 1u : 0u;
             fe_evt("msr_fast built=1 on=%d", (int)msr_fast);
+         }
+         /* ROM_ENTRY_GATES cores: the ROM cache's entry gates (an A/B arm). */
+         {
+            if (&rom_entry_gates) {
+               long rg = HARNESS_INT("rom_entry_gates", (long)rom_entry_gates);
+               rom_entry_gates = rg ? 1u : 0u;
+               fe_evt("rom_entry_gates built=1 on=%d", (int)rom_entry_gates);
+            }
          }
          /* 22: 2 = the checking mode (the full path decides, the fast
           * path's answers are compared with it and disagreements counted) */

@@ -311,6 +311,12 @@ else ifeq ($(platform), psp1)
 	ifneq ($(GATE_SLOTS),)
 	CFLAGS += -DMAX_TRANSLATION_GATES=$(GATE_SLOTS)
 	endif
+	# ROM_ENTRY_GATES=1: entry gates for the ROM translation cache, harvested
+	# at a ROM-cache exhaustion flush (cpu_threaded.c ROM_ENTRY_GATES; GitHub
+	# #42).  Off by default; run-time kill switch rom_entry_gates.
+	ifeq ($(ROM_ENTRY_GATES),1)
+	CFLAGS += -DROM_ENTRY_GATES
+	endif
 	# XLAT_FAST=1: translator host-work speedups that leave everything the
 	# translator produces (emitted code, tags, counters) unchanged
 	# (cpu_threaded.c XLAT_FAST; claude/bench-xlat).
