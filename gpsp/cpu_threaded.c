@@ -6033,15 +6033,12 @@ static __attribute__((noinline)) void xlat_scan_arm_ram(xlat_scan_state *st)
  * builds also check it against the macro on random opcodes at build time. */
 #if defined(XLAT_SCANFN_ARM) && !defined(XLAT_NO_GATEMAP)
 #define JIT_SCAN_FAST 1
-#ifdef GPSP_PROFILE_RELEASE
-/* A release has no harness to flip it (the key is read only with the
- * frontend's JIT_COST_KEYS, through a weak reference that finds no symbol
- * here): the fast scan is a constant, and xlat_scan_arm_ram's RAM call --
- * its only caller in the ARM translator -- folds away. */
-#define xlat_scan_fast 1u
-#else
+/* A variable in every profile, the release included, so translate_block_arm
+ * is the same code in the release and the Lab build (docs/LAYOUT-PINNING.md,
+ * "Frame parity"; 5.0.1-beta.1: with ROM_ENTRY_GATES the folded constant made
+ * GCC allocate the release's translate_block_arm differently).  Only a
+ * JIT_COST_KEYS frontend writes it; every other build runs the default. */
 u32 xlat_scan_fast = 1;
-#endif
 
 static u16 xlat_arm_flagset[256];
 static u32 xlat_arm_flagset_ready;

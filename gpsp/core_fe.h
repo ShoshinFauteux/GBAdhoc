@@ -103,7 +103,7 @@ extern u32 dma_smc_flushes;
 extern u32 xlat_depth_max;                /* XLAT_DEPTH_PROBE builds */
 extern u32 xlat_sp_min;                   /* XLAT_DEPTH_PROBE builds */
 void xlat_depth_probe_reset(void);        /* XLAT_DEPTH_PROBE builds */
-extern u32 xlat_scan_fast;                /* a constant (1u) in XLAT_FAST builds */
+extern u32 xlat_scan_fast;                /* all six profiles; JIT_COST_KEYS sets it */
 extern u32 jit_code_mode;                 /* JIT_CODE_AB builds */
 extern u32 jit_pub_inline;
 extern u32 translation_gate_targets;
