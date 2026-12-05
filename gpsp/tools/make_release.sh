@@ -150,6 +150,16 @@ if [ -f "$REPO/assets/cheats/README.txt" ]; then
   cp "$REPO/assets/cheats/README.txt" "$APP/cheats/README.txt"
 fi
 
+# woodblock/: the loading screen's and the Shelf list's backgrounds, read
+# from the memory stick (psp/ui_psp.c, WOODBLOCK BACKGROUNDS), so they cost
+# the EBOOT nothing.  Made by tools/woodblock/make_plates.py at the repo root.
+WB_PLATES="night day list-night list-day"
+mkdir -p "$APP/woodblock"
+for p in $WB_PLATES; do
+  [ -f "$REPO/assets/woodblock/$p.565" ] || die "no woodblock plate assets/woodblock/$p.565 (python -I tools/woodblock/make_plates.py)"
+  cp "$REPO/assets/woodblock/$p.565" "$APP/woodblock/$p.565"
+done
+
 [ -f "$REPO/COPYING" ] || die "no COPYING in the repo — refusing to ship unlicensed"
 cp "$REPO/COPYING" "$STAGE/LICENSE"
 
@@ -195,6 +205,7 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         gbadhoc_online.prx  online play module (experimental; loaded only online)
         roms/         <- put your own .gba, .gb and .gbc files here
         cheats/       your own per-game cheat files (see cheats/README.txt)
+        woodblock/    background pictures for the game list and loading screen
         saves/        battery saves (save states go in states/, made on first run)
         log/          frontend.log lands here
 
