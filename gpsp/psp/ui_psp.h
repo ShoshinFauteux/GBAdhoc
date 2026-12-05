@@ -161,6 +161,9 @@ int ui_host_cable(void);
  * role, the code (the join's; a host's is the server's), the host's link
  * mode for a both-ways game, and the Wi-Fi profile.  Cleared by the call. */
 int ui_online_take(int *is_host, char code[16], int *cable, int *wifi);
+/* A Create / Join asked for by the room list failed (online_psp_up): the
+ * menu opens again on the list, which says why (docs/ONLINE-MATCHMAKING.md). */
+void ui_online_back(void);
 #endif
 
 /* The session as the menus draw it.  Set by main_psp.c before ui_frame. */

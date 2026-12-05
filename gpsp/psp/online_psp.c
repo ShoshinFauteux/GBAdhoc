@@ -15,6 +15,8 @@
 
 #include "online_psp.h"
 #include "online/online_link.h"
+#include "rom_paths.h"
+#include "config_psp.h"
 #include "mgift_net.h"
 #include "osd_psp.h"
 #include "../netdrv/relay_proto.h"
@@ -23,6 +25,9 @@
 #include "../frontend-common/fe_util.h"
 #include "../frontend-common/fe_host.h"
 #include "../netdrv/transport_adhoc.h"
+#include "video_psp.h"
+#include "ui_psp.h"
+#include "libretro.h"
 
 #include <pspkernel.h>
 #include <stdio.h>
@@ -62,6 +67,17 @@ static struct
    int loaded;                  /* module started and api checked */
 } O = { .mod = -1, .cfg = { .direct = 1, .wifi = 1 } };
 
+/* MATCHMAKING'S STATE IS .bss, AND O AND g_host KEEP THEIR v6 SIZE.  The
+ * frontend's .data ends 48 B before instance B's .data, which the layout
+ * holds (docs/LAYOUT-PINNING.md, "Data"); a bigger O moved B's whole data
+ * 128 B onto other D-cache sets.  The tables v7 adds (online_link.h) live
+ * here, filled at run time. */
+static online_ui g_ui;           /* the EBOOT's drawing, for the module's screens */
+static online_mm_api g_mm;      /* filled by the module */
+static online_mm_cfg g_mmc;     /* who, the gateway's port, what to announce */
+static int g_mm_open;           /* Wi-Fi and the module stay up for the screens */
+static uint32_t g_rom_key;      /* the path g_mmc.who.rom_id was hashed from */
+
 static char g_cfg_relay[64];    /* config.ini online_relay, for menu sessions */
 static unsigned g_side_rate_max; /* harness gblink_bulk_rate_max (rig builds; 0 = ONLINE_SIDE_RATE) */
 
@@ -90,6 +106,7 @@ static char s_version[] = "online module: wrong version";
 static char s_wifi_fmt[] = "Wi-Fi: %s 0x%08X m%uK";
 static char s_nowifi[] = "Wi-Fi: no saved connection";
 static char s_relay_key[] = "online_relay";
+static char s_mm_port_key[] = "online_mm_port";
 static char s_relay_default[] = ONLINE_RELAY_DEFAULT;
 
 /* ---- the module ---------------------------------------------------------- */
@@ -137,8 +154,25 @@ static int prx_load(void)
       return -1;
    }
    memset(&O.api, 0, sizeof(O.api));
+   memset(&g_mm, 0, sizeof(g_mm));
+   /* v7: the menu's drawing calls, for the matchmaking screens (filled
+    * here, not in an initializer: .bss, see g_ui) */
+   g_ui.rect = vid_rect;
+   g_ui.text = vid_text;
+   g_ui.text_hd = vid_text_hd;
+   g_ui.text_w = vid_text_w;
+   g_ui.text_hd_w = vid_text_hd_w;
+#ifdef REWIND
+   g_ui.disc = vid_disc;
+#endif
+   g_ui.band_y = vid_band_y;
+#ifdef GPSP_PERF_RIG
+   g_ui.seen_band = vid_seen_band;
+#endif
    link.host = &g_host;
    link.api = &O.api;
+   link.ui = &g_ui;
+   link.mm = &g_mm;
    arg[0] = &link;
    rc = sceKernelStartModule(O.mod, sizeof(arg), arg, &st, sm_opt());
    if (rc < 0 || st < 0 || O.api.magic != OL_MAGIC_API ||
@@ -169,7 +203,9 @@ static void prx_unload(void)
    sceKernelUnloadModule(O.mod);
    O.mod = -1;
    O.loaded = 0;
+   g_mm_open = 0;
    memset(&O.api, 0, sizeof(O.api));
+   memset(&g_mm, 0, sizeof(g_mm));
    mem_evt("unloaded", ((unsigned)sceKernelGetSystemTimeLow() - t0) / 1000u);
 }
 
@@ -208,7 +244,10 @@ int online_psp_configure(const char *h, const char *c)
    O.enabled = 0;
    g_cfg_relay[0] = 0;
    if (c)
+   {
       fe_ini_get(c, s_relay_key, g_cfg_relay, sizeof(g_cfg_relay));
+      g_mmc.port = (unsigned)fe_ini_get_int(c, s_mm_port_key, 0);
+   }
 #ifndef GPSP_PERF_RIG
    (void)h;
    return 0;      /* a player's build: online only per session, from the menu */
@@ -261,6 +300,7 @@ void online_psp_set(const char *relay, const char *room, int wifi, int mode)
    O.cfg.mode = mode;
    O.cfg.direct = 1;
    O.cfg.drop_direct_ms = 0;
+   g_mmc.announce = 1;          /* a menu room is listed (online_psp.h) */
    O.enabled = 1;
    fe_evt("online_set relay=%s room=%s wifi=%d mode=%d", O.cfg.relay,
           O.cfg.room[0] ? O.cfg.room : "-", O.cfg.wifi, O.cfg.mode);
@@ -269,7 +309,10 @@ void online_psp_set(const char *relay, const char *room, int wifi, int mode)
 void online_psp_clear(void)
 {
    if (!online_psp_is_up())
+   {
       O.enabled = 0;
+      g_mmc.ticket = 0;
+   }
 }
 
 int online_psp_enabled(void) { return O.enabled; }
@@ -302,6 +345,20 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
    O.why[0] = 0;
    if (online_psp_is_up())
       return 0;
+   if (g_mm_open && O.loaded && mgnet_wifi_is_up())
+   {
+      /* matchmaking brought Wi-Fi and the module up already, and keeps
+       * them on a failure: its screen says what happened */
+      fe_evt("online_up_from mm=1 ticket=%08X", (unsigned)g_mmc.ticket);
+      g_mm.config(&g_mmc);
+      if (O.api.up(&O.cfg, is_host, build, timeout_ms, O.why, sizeof(O.why)) != 0)
+      {
+         g_mm.failed(O.why);
+         ui_online_back();
+         return -1;
+      }
+      return !is_host && O.api.slot() == 0;
+   }
    /* A saved connection only: wifi <= 0 would be mgnet_wifi_up's Automatic,
     * which writes the open "GBAdhoc Mystery Gift" profile into the console's
     * network settings (the Online picker never offers it, mgnet_pick_saved;
@@ -338,6 +395,7 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
       mgnet_wifi_down();                  /* why[] says why */
       return -1;
    }
+   g_mm.config(&g_mmc);                   /* what a host's room announces */
    if (O.api.up(&O.cfg, is_host, build, timeout_ms, O.why, sizeof(O.why)) != 0)
    {
       prx_unload();                       /* the module took its part down */
@@ -370,6 +428,169 @@ void online_psp_down(void)
    prx_unload();
    mgnet_wifi_down();
 }
+
+/* ---- matchmaking (v7; docs/ONLINE-MATCHMAKING.md) ----------------------------
+ * Wi-Fi and the module come up for the Online screens and stay up while the
+ * player is in them; a Create / Join from there reuses both (online_psp_up),
+ * and the session's end takes both down as before. */
+
+/* The cartridge's identity for the room list: the SHA-1 the GBA cable
+ * session compares (fe_gblink.c: a cartridge over 256 KiB by its size and 64
+ * slices of 4 KiB spread over it, else the whole file), first four bytes.
+ * Hashed once per game, with sceIo, while the Connecting screen is up. */
+static void rom_id_take(const char *path, int gba, uint8_t out[4])
+{
+   uint8_t blk[4096], d[20];
+   fe_sha1_ctx c;
+   uint32_t key = 2166136261u, size, k;
+   const char *p;
+   SceUID fd;
+   int n;
+   for (p = path; *p; p++)
+      key = (key ^ (uint8_t)*p) * 16777619u;
+   if (key == g_rom_key)
+      return;
+   memset(out, 0, 4);
+   fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+   if (fd < 0)
+      return;
+   size = (uint32_t)sceIoLseek(fd, 0, PSP_SEEK_END);
+   sceIoLseek(fd, 0, PSP_SEEK_SET);
+   fe_sha1_init(&c);
+   if (gba && size > 64u * 4096u)
+   {
+      uint8_t sz[4] = { (uint8_t)size, (uint8_t)(size >> 8), (uint8_t)(size >> 16),
+                        (uint8_t)(size >> 24) };
+      fe_sha1_update(&c, sz, 4);
+      for (k = 0; k < 64u; k++)
+      {
+         sceIoLseek(fd, (SceOff)((uint32_t)((uint64_t)(size - 4096u) * k / 63u) & ~3u),
+                    PSP_SEEK_SET);
+         if (sceIoRead(fd, blk, 4096) != 4096)
+            break;
+         fe_sha1_update(&c, blk, 4096);
+      }
+   }
+   else
+      while ((n = sceIoRead(fd, blk, sizeof(blk))) > 0)
+         fe_sha1_update(&c, blk, (size_t)n);
+   sceIoClose(fd);
+   fe_sha1_final(&c, d);
+   memcpy(out, d, 4);
+   g_rom_key = key;
+   fe_evt("online_rom_id %02X%02X%02X%02X size=%u", d[0], d[1], d[2], d[3],
+          (unsigned)size);
+}
+
+void online_psp_ident(const char *rom_key, const char *game, const char *title,
+                      int gba, int adapter)
+{
+   online_who *w = &g_mmc.who;
+   struct retro_system_info si;
+   char dir[160], rom_path[PSP_FILE_PATH_CAP];
+   memset(&si, 0, sizeof(si));
+   retro_get_system_info(&si);
+   memset(w->build, 0, sizeof(w->build));
+   if (si.library_version)
+      memcpy(w->build, si.library_version,
+             strlen(si.library_version) < 16 ? strlen(si.library_version) : 16);
+   memset(w->game, 0, sizeof(w->game));
+   memcpy(w->game, game, strnlen(game, 4));
+   w->gba = (uint8_t)gba;
+   w->mode = (uint8_t)(adapter != 0);
+   snprintf(w->title, sizeof(w->title), "%s", title ? title : "");
+   /* the module prefers the PSP's own nickname (System Settings) */
+   memset(w->nick, 0, sizeof(w->nick));
+   memcpy(w->nick, g_pcfg.nick, strnlen(g_pcfg.nick, sizeof(w->nick)));
+   /* the paths' own literals: no new .rodata (online_psp.h) */
+   snprintf(dir, sizeof(dir), "%s/roms", g_dir_base);
+   if (rom_key && rom_key[0] &&
+       psp_rom_path_join(rom_path, sizeof(rom_path), dir, rom_key) == 0)
+      rom_id_take(rom_path, gba, w->rom_id);
+}
+
+void online_psp_mm_ticket(uint32_t ticket) { g_mmc.ticket = ticket; }
+int  online_psp_mm_is_open(void) { return g_mm_open && O.loaded; }
+
+int online_psp_mm_open(int wifi, int adapter)
+{
+   int rc;
+   O.why[0] = 0;
+   if (g_mm_open && O.loaded)
+      return 0;
+   if (!O.loaded && mgnet_wifi_is_up())
+   {
+      /* Mystery Gift has it (the literal ui_net_action's toast uses) */
+      snprintf(O.why, sizeof(O.why), "%s", "Stop Mystery Gift first");
+      return -1;
+   }
+   snprintf(O.cfg.relay, sizeof(O.cfg.relay), "%s",
+            g_cfg_relay[0] ? g_cfg_relay : s_relay_default);
+   O.cfg.wifi = wifi;
+   O.cfg.mode = adapter ? RL_MODE_ADAPTER : RL_MODE_CABLE;
+   if (wifi <= 0)
+   {
+      snprintf(O.why, sizeof(O.why), "%s", s_nowifi);
+      return -1;
+   }
+   if (!mgnet_wifi_is_up())
+   {
+      rc = mgnet_wifi_up(wifi, 30000000u);
+      if (rc != MGNET_OK)
+      {
+         if (rc == MGNET_ERR_CANCELLED)
+            snprintf(O.why, sizeof(O.why), "%s", s_cancelled);
+         else
+            snprintf(O.why, sizeof(O.why), s_wifi_fmt, mgnet_stage(),
+                     mgnet_last_sce(), (unsigned)(sceKernelTotalFreeMemSize() >> 10));
+         fe_evt("mm_error stage=wifi rc=%d", rc);
+         return -1;
+      }
+   }
+   if (prx_load() != 0)
+   {
+      mgnet_wifi_down();
+      return -1;
+   }
+   g_mm.config(&g_mmc);
+   if (g_mm.open(&O.cfg, 0, O.why, sizeof(O.why)) != 0)
+   {
+      prx_unload();
+      mgnet_wifi_down();
+      return -1;
+   }
+   g_mm_open = 1;
+   return 0;
+}
+
+void online_psp_mm_close(void)
+{
+   if (!g_mm_open)
+      return;
+   g_mm_open = 0;
+   if (!O.loaded)
+      return;
+   g_mm.close();
+   if (O.api.is_up())
+      return;                   /* a session runs: its end takes them down */
+   prx_unload();
+   mgnet_wifi_down();
+}
+
+void online_psp_mm_frame(const online_mm_in *in, online_mm_out *out)
+{
+   memset(out, 0, sizeof(*out));
+   if (g_mm_open && O.loaded)
+      g_mm.frame(in, out);
+   else
+      out->act = OL_MM_BACK;
+}
+
+const char *online_psp_mm_panel(const online_mm_in *in)
+{
+   return g_mm_open && O.loaded ? g_mm.panel(in) : NULL;
+}
+
 
 int online_psp_bulk_lane(struct fe_bulk_lane *lane, const char magic[4])
 {

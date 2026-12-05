@@ -19,10 +19,12 @@
 #include "online_link.h"
 #include "../../netdrv/transport_relay.h"
 #include "../../netdrv/invite_code.h"
+#include "mm.h"
 
 PSP_MODULE_INFO("gbadhoc_online", 0, 1, 0);
 
 const online_host *g_ol_host;
+const online_ui *g_ol_ui;                /* v7 */
 
 #define ONLINE_PORT 27500
 
@@ -44,6 +46,7 @@ static struct
     * quad or an invite) and the broadcast addresses DISCOVER goes to */
    char name[64];
    uint32_t bcast[2];
+   uint64_t mm_tick_us;         /* the host's announcement tick (ol_recv) */
 } O = { .fd = -1 };
 
 static online_api g_api;
@@ -258,6 +261,7 @@ static int resolve(uint32_t *ip, uint16_t *port)
 
 static void ol_down(void)
 {
+   mm_host_down();              /* WITHDRAW while the socket is still there */
    if (O.rt)
    {
       g_api.stats_evt("down");
@@ -504,6 +508,13 @@ have_server:
           relay_transport_code(O.rt), relay_transport_slot(O.rt), is_host,
           relay_transport_mode(O.rt), s.lan_relay, s.disc_answers);
    }
+   /* v7: every room a PSP opens on the server is listed on the lobby (an
+    * invite's room is a desktop host's, not ours to list) */
+   if (is_host && mm_announcing() && !O.invite)
+   {
+      mm_host_up(sip, sport, relay_transport_code(O.rt));
+      O.mm_tick_us = now_us() + 1000000u;
+   }
    return 0;
 }
 
@@ -520,6 +531,19 @@ static int ol_recv(void *ctx, uint8_t mac[6], void *buf, size_t cap)
 {
    int n = O.recv(ctx, mac, buf, cap);
    uint64_t t = now_us();
+   if (O.mm_tick_us && t >= O.mm_tick_us)
+   {
+      /* once a second: the announcement goes on until a partner is in */
+      rl_client_stats s;
+      int j, partner = 0;
+      O.mm_tick_us = t + 1000000u;
+      relay_transport_stats(O.rt, &s);
+      for (j = 0; j < RL_SLOTS; j++)
+         partner |= j != relay_transport_slot(O.rt) && s.path[j];
+      mm_host_tick(partner);
+      if (partner)
+         O.mm_tick_us = 0;
+   }
    if (t >= O.show_us && g_ol_host->chip)
    {
       char k;
@@ -660,6 +684,32 @@ static void ol_stats_evt(const char *at)
        (unsigned)s.side_drop, D.tx_fail);
 }
 
+/* v7: matchmaking.  The gateway lives beside the relay: the same name,
+ * resolved as up() does, the relay's port + 2 unless online_mm_cfg.port says. */
+static int ol_mm_open(const online_cfg *cfg, int quick, char *why, unsigned why_cap)
+{
+   uint32_t ip;
+   uint16_t port;
+   int rc;
+   why[0] = 0;
+   if (!O.rt)
+      O.cfg = *cfg;
+   rc = resolve(&ip, &port);
+   if (rc != 0)
+   {
+      snprintf(why, why_cap, "server name not found 0x%08X", (unsigned)rc);
+      return -1;
+   }
+   return mm_open_at(ip, port, quick, why, why_cap);
+}
+
+static void ol_mm_close(void)
+{
+   mm_close();
+   if (!O.rt)
+      ol_down();                /* the resolver up() may have left */
+}
+
 int module_start(SceSize args, void *argp)
 {
    online_link *l;
@@ -667,9 +717,11 @@ int module_start(SceSize args, void *argp)
       return OL_ERR_ABI;
    l = *(online_link **)argp;
    if (!l || !l->host || l->host->magic != OL_MAGIC_HOST ||
-       l->host->version != OL_VERSION || l->host->size != sizeof(online_host) || !l->api)
+       l->host->version != OL_VERSION || l->host->size != sizeof(online_host) || !l->api ||
+       !l->ui || !l->mm)
       return OL_ERR_ABI;
    g_ol_host = l->host;
+   g_ol_ui = l->ui;
    memset(&g_api, 0, sizeof(g_api));
    g_api.magic = OL_MAGIC_API;
    g_api.version = OL_VERSION;
@@ -690,6 +742,15 @@ int module_start(SceSize args, void *argp)
    g_api.side_recv = ol_side_recv;
    g_api.side_depth = ol_side_depth;
    *l->api = g_api;
+   if (l->mm)
+   {
+      l->mm->config = mm_config;
+      l->mm->open = ol_mm_open;
+      l->mm->frame = mm_frame;
+      l->mm->panel = mm_panel;
+      l->mm->failed = mm_failed;
+      l->mm->close = ol_mm_close;
+   }
    return 0;
 }
 
@@ -698,5 +759,6 @@ int module_stop(SceSize args, void *argp)
    (void)args;
    (void)argp;
    ol_down();               /* never leave Wi-Fi or a socket behind */
+   mm_close();
    return 0;
 }

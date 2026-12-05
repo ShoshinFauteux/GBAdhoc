@@ -92,3 +92,30 @@ char *strchr(const char *s, int c)
          return NULL;
    }
 }
+
+/* v7: the matchmaking screens (mm.c) */
+int strncmp(const char *a, const char *b, size_t n)
+{
+   for (; n; n--, a++, b++)
+   {
+      if (*a != *b)
+         return (unsigned char)*a - (unsigned char)*b;
+      if (!*a)
+         return 0;
+   }
+   return 0;
+}
+
+int strcmp(const char *a, const char *b)
+{
+   return strncmp(a, b, (size_t)-1);
+}
+
+char *strstr(const char *h, const char *n)
+{
+   size_t k = strlen(n);
+   for (; *h; h++)
+      if (!strncmp(h, n, k))
+         return (char *)h;
+   return k ? NULL : (char *)h;
+}
