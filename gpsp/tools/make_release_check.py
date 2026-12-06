@@ -26,6 +26,12 @@ if not pathlib.Path(sys.argv[7]).is_file():
     raise SystemExit("no online-play PRX at %s" % sys.argv[7])
 if m.get("onlinePrxSha256") != sha(sys.argv[7]):
     raise SystemExit("online-play PRX hash differs from build manifest")
+# Open rooms, the multiplayer game list, ships with online play.
+if len(sys.argv) > 9:
+    if not pathlib.Path(sys.argv[9]).is_file():
+        raise SystemExit("no Open rooms PRX at %s" % sys.argv[9])
+    if m.get("roomsPrxSha256") != sha(sys.argv[9]):
+        raise SystemExit("Open rooms PRX hash differs from build manifest")
 # THE COMMIT BEING RELEASED.  With the hashes above, this binds every packaged
 # binary to that commit's sources, whatever directory a change touched.
 if m.get("sourceCommit") != sys.argv[8]:

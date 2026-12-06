@@ -27,6 +27,7 @@ const online_host *g_ol_host;
 const online_ui *g_ol_ui;                /* v7 */
 const online_ui2 *g_ol_ui2;              /* v8: the baked UI */
 
+
 #define ONLINE_PORT 27500
 
 static struct
@@ -41,6 +42,7 @@ static struct
    int (*recv)(void *ctx, uint8_t mac[6], void *buf, size_t cap);
    uint64_t show_us;
    char shown;
+   int  next;                   /* Open rooms: the "Next" toasts shown (1 joined, 2 linked) */
    char chip[48];
    int invite;                  /* joined by an invite code: the server is a desktop host */
    /* home relay discovery: the configured server's name (none for a dotted
@@ -269,6 +271,7 @@ static void ol_down(void)
       relay_transport_destroy(O.rt);
       O.rt = NULL;
       O.shown = 0;
+      O.next = 0;
       O.show_us = 0;
       if (g_ol_host->chip)
          g_ol_host->chip(NULL);
@@ -548,9 +551,19 @@ static int ol_recv(void *ctx, uint8_t mac[6], void *buf, size_t cap)
    if (t >= O.show_us && g_ol_host->chip)
    {
       char k;
+      const char *next;
       O.show_us = t + 1000000u;
       k = ol_text(O.chip, sizeof(O.chip));
-      if (k && k != O.shown)
+      /* a session Open rooms launched says what to do next in the game:
+       * once joined, and once the two PSPs are linked (its first path) */
+      next = mm_rooms_next(k != 0);
+      if (next && O.next < (k ? 2 : 1))
+      {
+         O.next = k ? 2 : 1;
+         g_ol_host->toast("%s", next);
+         evt("online_next \"%s\"", next);
+      }
+      else if (k && k != O.shown && (O.shown || !next))
       {
          g_ol_host->toast("%s", O.chip);
          evt("online_path shown=\"%s\"", O.chip);
@@ -598,6 +611,19 @@ static char ol_text(char *out, unsigned cap)
       }
    /* the ping: the direct round trip (PUNCH keep-alive every 500 ms), or
     * on the relay ours to the server twice (the peer's leg is about ours) */
+   /* Open rooms' session: the design's words ("Joining MEWS · Mika",
+    * "Linked · Mika · 38 ms"); the dot follows the first word (osd_psp.c) */
+   if (mm_rooms_host())
+   {
+      if (peer < 0 || (p == 2 && !s.fallbacks))
+      {
+         snprintf(out, cap, "Joining %s \x89 %s", relay_transport_code(O.rt), mm_rooms_host());
+         return 0;
+      }
+      snprintf(out, cap, "Linked \x89 %s \x89 %u ms", mm_rooms_host(),
+               (unsigned)(p == 3 ? s.direct_rtt_us[peer] / 1000 : s.relay_rtt_us / 1000 * 2));
+      return p == 3 ? 'D' : 'R';
+   }
    if (peer < 0)
    {
       snprintf(out, cap, "Online %s  waiting", relay_transport_code(O.rt));

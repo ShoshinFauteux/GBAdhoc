@@ -332,6 +332,22 @@ void ui_browser_script_load(const char *rel);
 void ui_share_burst(unsigned n);
 void ui_set_theme_black(int b);    /* runtime page theme (-1 = leave)      */
 
+/* Open rooms (ui_psp.c): the module's pictures, the game list's plates
+ * (3 list, 4 loading) besides ui_picture's (online_link.h online_ui2). */
+void ui_rooms_picture(int which, int light, int x, int y, int w, int h, int alpha);
+/* Open rooms (rooms_psp.c): R in the game list; 1 = a room was picked and
+ * `out` is its game.  What it borrows of the game list (ui_psp.c): the pad
+ * (bit 31 = the harness script ends; reset swallows what is held), the end
+ * of a frame, the park point (1 = slept), the app quitting, the saved
+ * connection, and the hand-over to the boot. */
+int  rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out);
+unsigned ui_rooms_pad(int reset);
+void ui_rooms_flip(void);
+int  ui_rooms_park(void);
+int  ui_rooms_quit(void);
+void ui_rooms_wifi(int wifi);
+void ui_rooms_boot(const char *path);
+
 #ifdef __cplusplus
 }
 #endif

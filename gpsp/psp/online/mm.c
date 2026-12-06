@@ -39,8 +39,8 @@ extern const online_ui2 *g_ol_ui2;
 #define MM_REFRESH_US  15000000ull /* the list on screen asks again */
 #define MM_FOUND_FRAMES 45         /* "Partner found" before the Create / Join */
 
-enum { S_LIST, S_SEARCH, S_FOUND };            /* the screen */
-enum { MOD_NONE, MOD_LEFT, MOD_VERSION, MOD_FAIL };  /* a card over it */
+enum { S_LIST, S_SEARCH, S_FOUND, S_AUTO };    /* the screen; S_AUTO: Open rooms' pick */
+enum { MOD_NONE, MOD_LEFT, MOD_VERSION, MOD_FAIL, MOD_FULL };  /* a card over it */
 enum { L_WAIT, L_OK, L_NONE };                 /* the list: asking, have it, no server */
 
 static struct
@@ -80,6 +80,11 @@ static struct
    char ann_code[4];
    uint32_t ann_ticket;
    uint64_t ann_next_us;
+   /* Open rooms (br.c): the room picked there, joined by the first menu
+    * frame after the boot; rcard = its failure is a card over the game */
+   int from_rooms, rcard;
+   char r_code[5], r_host[21], r_game[5], r_word[64];
+   int r_mode;
 } M = { .fd = -1 };
 
 static uint64_t now_us(void) { return (uint64_t)sceKernelGetSystemTimeWide(); }
@@ -117,7 +122,7 @@ static int sock_open(void)
    return 0;
 }
 
-static void sock_send(size_t len)
+static void sock_send_buf(const uint8_t *buf, size_t len)
 {
    struct sockaddr_in a;
    int n;
@@ -127,16 +132,46 @@ static void sock_send(size_t len)
    a.sin_family = AF_INET;
    a.sin_addr.s_addr = M.ip;
    a.sin_port = htons(M.port);
-   n = (int)sceNetInetSendto(M.fd, M.buf, len, 0, (struct sockaddr *)&a, sizeof(a));
+   n = (int)sceNetInetSendto(M.fd, buf, len, 0, (struct sockaddr *)&a, sizeof(a));
    if (n < 0)
-      evt("mm_error stage=sendto type=%u rc=0x%08X errno=%d", M.buf[5],
+      evt("mm_error stage=sendto type=%u rc=0x%08X errno=%d", buf[5],
           (unsigned)n, sceNetInetGetErrno());
+}
+
+static void sock_send(size_t len)
+{
+   sock_send_buf(M.buf, len);
 }
 
 static uint32_t next_nonce(void)
 {
    M.nonce = M.nonce * 1103515245u + 12345u + (uint32_t)now_us();
    return M.nonce ? M.nonce : 1u;
+}
+
+/* ---- Open rooms (br.c) shares this socket and this console's ident --------- */
+int mm_gw_up(void) { return M.fd >= 0 && M.ip; }
+uint32_t mm_gw_nonce(void) { return next_nonce(); }
+void mm_gw_send(const uint8_t *buf, size_t len) { sock_send_buf(buf, len); }
+const mm_ident *mm_gw_me(void) { return &M.me; }
+const void *mm_gw_me_v(void) { return &M.me; }
+
+/* One datagram from the gateway into buf; 0 = none waiting. */
+int mm_gw_recv(uint8_t *buf, size_t cap)
+{
+   for (;;)
+   {
+      struct sockaddr_in a;
+      socklen_t al = sizeof(a);
+      int n;
+      if (M.fd < 0)
+         return 0;
+      n = (int)sceNetInetRecvfrom(M.fd, buf, cap, MSG_DONTWAIT, (struct sockaddr *)&a, &al);
+      if (n <= 0)
+         return 0;
+      if (a.sin_addr.s_addr == M.ip)
+         return n;
+   }
 }
 
 /* ---- requests ------------------------------------------------------------ */
@@ -432,6 +467,52 @@ void mm_close(void)
    M.ip = 0;
 }
 
+/* Open rooms picked a room: kept for the boot; the first menu frame after it
+ * (mm_frame, S_AUTO) joins it, as a picked row of the room list does. */
+void mm_rooms_pick(const char *code, const char *host, const char *game, int mode,
+                   const char *word)
+{
+   M.from_rooms = 1;
+   M.rcard = 0;
+   M.modal = MOD_NONE;
+   M.scr = S_AUTO;
+   M.req_type = 0;
+   M.queueing = 0;
+   M.lst = L_WAIT;
+   snprintf(M.r_code, sizeof(M.r_code), "%.4s", code);
+   snprintf(M.r_host, sizeof(M.r_host), "%s", host && host[0] ? host : "Someone");
+   snprintf(M.r_game, sizeof(M.r_game), "%.4s", game ? game : "");
+   M.r_mode = mode;
+   snprintf(M.r_word, sizeof(M.r_word), "%s", word ? word : "");
+   snprintf(M.note_nick, sizeof(M.note_nick), "%s", M.r_host);
+   evt("mm_rooms_pick code=%s game=%s mode=%d", M.r_code, M.r_game, mode);
+}
+
+/* The host's name for the session chip, when this session came from Open
+ * rooms (NULL otherwise: the chip keeps its own words). */
+const char *mm_rooms_host(void)
+{
+   return M.from_rooms ? M.r_host : NULL;
+}
+
+static int gen3_group(const char *code);
+
+/* What to do next in the game, once joined (linked 0) and once the two PSPs
+ * are linked (1); NULL = nothing to say.  The words of the mockup for the
+ * Pokemon games' link rooms. */
+const char *mm_rooms_next(int linked)
+{
+   int poke = gen3_group(M.r_game) || !memcmp(M.r_game, "POKE", 4);
+   if (!M.from_rooms)
+      return NULL;
+   if (!linked)
+      return poke ? "Next: go upstairs in any Pokemon Center" : NULL;
+   if (poke)
+      return M.r_mode == 1 ? "Next: talk to the Direct Corner attendant"
+                           : "Next: talk to the Cable Club attendant";
+   return "Next: open the game's link mode";
+}
+
 void mm_failed(const char *why)
 {
    M.scr = S_LIST;
@@ -441,8 +522,10 @@ void mm_failed(const char *why)
       return;
    /* the relay's "no room"/"room not found": the host left before the
     * link formed.  Anything else is a plain failure card. */
-   M.modal = why && (strstr(why, "room") || strstr(why, "not found")) ? MOD_LEFT
+   M.modal = why && strstr(why, "full") ? MOD_FULL
+             : why && (strstr(why, "room") || strstr(why, "not found")) ? MOD_LEFT
                                                                      : MOD_FAIL;
+   M.rcard = M.from_rooms;             /* over the game: Open rooms' session */
    snprintf(M.note, sizeof(M.note), "%s", why ? why : "");
    evt("mm_failed why=\"%s\" card=%d", M.note, M.modal);
    M.refresh_us = 0;               /* the list is stale: ask again */
@@ -935,6 +1018,100 @@ static void draw_found(const online_mm_in *in, online_mm_out *out)
    out->footer = s_foot_found;
 }
 
+/* A pill as the design's (specs.py pill): 12 px pads, the cross piece for
+ * the primary; focus = the focus ring.  Returns its width. */
+static int pill(int x, int y, const char *label, int primary, int focus)
+{
+   int w = 12 + (primary ? 20 : 0) + UI.text_w(label) + 12;
+   if (focus)
+      UI2.box(UIP_FOCUS13, x - 3, y - 3, w + 6, 26, K->ink, 255);
+   if (primary)
+      UI2.box(UIP_ROUND10, x, y, w, 20, K->btn, 255);
+   else
+      framed(UIP_ROUND10, UIP_ROUND10_LINE, x, y, w, 20, K->panel, 255, K->line2, 255);
+   if (primary)
+      UI2.piece(UIP_BTN_CROSS, x + 9, y + 3, K->on_btn, 255);
+   UI.text(x + (primary ? 29 : 12), y + 1, label, primary ? K->on_btn : K->ink);
+   return w;
+}
+
+static int pill_w(const char *label, int primary)
+{
+   return 12 + (primary ? 20 : 0) + UI.text_w(label) + 12;
+}
+
+/* Open rooms' session could not join (browser/closed): the card over the
+ * running game (the design's card: 400 x 146 at 40, 60), no header. */
+static void draw_rcard(online_mm_out *out)
+{
+   char t[64];
+   const char *l1, *l2;
+   uint16_t dot = K->wait;
+   int wa = pill_w("Find a match", 1), wb = pill_w("Host it yourself", 0), bx;
+   UI.rect(0, 0, 480, 252, K->scrim, 168);
+   UI2.box(UIP_SHADOW, 33, 57, 414, 160, K->black, 200);
+   framed(UIP_ROUND10, UIP_ROUND10_LINE, 40, 60, 400, 146, K->panel, 255, K->line2, 255);
+   if (M.modal == MOD_FULL)
+   {
+      snprintf(t, sizeof(t), "%s's room is full", M.r_host);
+      l1 = "Someone else joined it first.";
+      l2 = "Nothing was sent. Your game is running as usual.";
+   }
+   else if (M.modal == MOD_LEFT)
+   {
+      snprintf(t, sizeof(t), "%s's room closed", M.r_host);
+      l1 = "It closed while your game was starting.";
+      l2 = "Nothing was sent. Your game is running as usual.";
+   }
+   else
+   {
+      snprintf(t, sizeof(t), "%s", "The PSPs did not link");
+      dot = K->bad;
+      l1 = M.note;
+      l2 = "Your game is running as usual.";
+   }
+   UI2.piece(UIP_DOT7, 56, 81, dot, 255);
+   UI.text_hd(70, 72, t, K->ink);
+   UI.text(56, 106, l1, K->ink2);
+   UI.text(56, 125, l2, K->ink2);
+   bx = 40 + 400 - 16 - wb;
+   pill(bx, 60 + 146 - 34, "Host it yourself", 0, M.msel == 1);
+   pill(bx - 12 - wa, 60 + 146 - 34, "Find a match", 1, M.msel == 0);
+   out->footer = "\x81 Select   \x80 Keep playing   \x85\x86 Move";
+   out->crumb = "";
+}
+
+/* BOOTING INTO THE GAME (browser/boot): a game Open rooms launched shows,
+ * on the loading screen, the chip under the badge ("Joining MEWS · Mika")
+ * and, on the Shelf's plate, the pair of covers (yours, the three dots, the
+ * host's) where the game's cover would be.  1 = the pick waits for the boot. */
+int mm_rooms_loading(int light, int shown, int draw)
+{
+   char a[48];
+   int x = 185, k, w, ph = (int)((now_us() / 300000ull) % 3u);
+   if (!M.from_rooms || M.scr != S_AUTO)
+      return 0;
+   if (!draw)
+      return 1;
+   K = light ? &INK_DAY : &INK_NIGHT;
+   snprintf(a, sizeof(a), "Joining %s " DOT " %s", M.r_code, M.r_host);
+   w = 7 + 7 + 5 + UI.text_w(a) + 8;
+   framed(UIP_ROUND3, UIP_ROUND3_LINE, 460 - w, 38, w, 20, K->panel, 240, K->line2, 255);
+   UI2.piece(UIP_DOT7, 460 - w + 7, 45, K->wait, 255);
+   UI.text(460 - w + 19, 39, a, K->ink);
+   if (shown != 2)
+      return 1;
+   if (M.r_word[0] && UI2.cover(M.r_word, 36, x, 72, 255))
+      UI2.box(UIP_ROUND2_LINE, x - 1, 71, 38, 38, K->shadow, 255);
+   else
+      UI2.box(UIP_ROUND3_LINE, x, 72, 36, 36, K->ink3, 255);
+   for (k = 0; k < 3; k++)
+      UI2.piece(UIP_DOT4, x + 45 + 8 * k, 88, K->wait,
+                k == ph ? 255 : k == (ph + 2) % 3 ? 165 : 90);
+   cover(x + 74, 72, 36, M.r_game, 255);
+   return 1;
+}
+
 /* A card over the list (the partner left, another version, a failure): the
  * scrim, the shadow, the panel, a status dot by its title. */
 static void draw_card(const online_mm_in *in, online_mm_out *out)
@@ -1008,6 +1185,54 @@ void mm_frame(const online_mm_in *in, online_mm_out *out)
    memset(out, 0, sizeof(*out));
    K = in->light ? &INK_DAY : &INK_NIGHT;
    g_light = in->light;
+   if (M.scr == S_AUTO)
+   {
+      /* Open rooms' pick, right after the boot: today's Join, nothing drawn
+       * (the EBOOT's LINKING screen follows at once) */
+      M.scr = S_LIST;
+      out->crumb = "";
+      act_join(out, M.r_code);
+      return;
+   }
+   if (M.rcard && M.modal)
+   {
+      if (E(K_LEFT | K_RIGHT))
+         M.msel = !M.msel;
+      if (E(K_O))
+      {
+         M.modal = MOD_NONE;
+         M.rcard = 0;
+         out->act = OL_MM_RESUME;
+      }
+      else if (E(K_X))
+      {
+         M.modal = MOD_NONE;
+         M.rcard = 0;
+         if (M.msel == 1)
+         {
+            out->act = OL_MM_HOST;   /* a room of this game, announced */
+            out->ticket = 0;
+         }
+         else
+         {
+            /* the room list of this game (its ident is the session's) */
+            memcpy(M.me.game, C.who.game, 4);
+            memcpy(M.me.rom_id, C.who.rom_id, 4);
+            M.me.mode = C.who.mode;
+            M.who = C.who;
+            M.scr = S_LIST;
+            M.lst = L_WAIT;
+            list_ask(0, 0);
+         }
+      }
+      if (M.modal)
+      {
+         draw_rcard(out);
+         return;
+      }
+      if (out->act)
+         return;
+   }
    out->crumb = M.scr == S_LIST ? "Find a match" : "Quick match";
    poll();
    empty = M.lst == L_OK && M.rooms.total == 0;
@@ -1137,11 +1362,20 @@ void mm_frame(const online_mm_in *in, online_mm_out *out)
 
 /* The Online screen's side panel: players around this game, once a list
  * came; and the Find-a-match row's value. */
+/* v9: Open rooms' part of this module (online_link.h online_mm_ext), the
+ * answer to panel(NULL) */
+static const online_gw s_gw = {
+   mm_gw_up, mm_gw_nonce, mm_gw_send, mm_gw_recv, mm_gw_me_v, mm_rooms_pick
+};
+static const online_mm_ext s_ext = { sizeof(online_mm_ext), &s_gw, mm_rooms_loading };
+
 const char *mm_panel(const online_mm_in *in)
 {
    static char v[32];
    char a[48];
    unsigned around;
+   if (!in)
+      return (const char *)&s_ext;
    poll();
    if (M.lst != L_OK)
       return M.lst == L_NONE ? "no list here" : "";

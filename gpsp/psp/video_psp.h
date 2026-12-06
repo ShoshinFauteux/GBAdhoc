@@ -308,6 +308,9 @@ void ui_box(int id, int x, int y, int w, int h, uint16_t tint, int alpha);
  * whose file name holds `word`, 28 or 36 px, 0 = none. */
 void ui_picture(int which, int light, int x, int y, int w, int h, int alpha);
 int  ui_cover(const char *word, int s, int x, int y, int alpha);
+/* Open rooms: a cover of s <= 64 px from a RAM cache the caller owns
+ * (online_link.h OL_COVER_POOL bytes, zeroed). */
+int  ui_cover_ram(void *pool, const char *word, int s, int x, int y, int alpha);
 /* A progress bar 4 px tall from the round2 piece: the track in `track`,
  * done / total of it in `fill`. */
 void ui_bar(int x, int y, int w, unsigned done, unsigned total,

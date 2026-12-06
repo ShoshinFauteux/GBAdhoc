@@ -5007,12 +5007,18 @@ static ui_action screen_mm(unsigned edges)
    ov_backdrop(OV_SCRIM_DENSE);
    g_thm = wb_theme();               /* the module draws the ground */
    online_psp_mm_frame(&in, &out);
-   ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
+   if (!out.crumb || out.crumb[0])
+      ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
    footer(out.footer ? out.footer : VID_GLYPH_O " Back");
    if (out.act == OL_MM_BACK)
    {
       screen_to(SCR_ONLINE);
       g_cursor = OL_FIND;
+   }
+   else if (out.act == OL_MM_RESUME)
+   {
+      screen_to(SCR_MENU);           /* a card over the game: back to it */
+      return UI_ACT_RESUME;
    }
    else if (out.act == OL_MM_JOIN || out.act == OL_MM_HOST)
    {
@@ -8717,6 +8723,17 @@ static void clip_title_hd(char *t, int px)
    strcpy(t + n, "...");
 }
 
+/* Open rooms (below): the loading screen's part, drawn by the online module */
+#ifdef GBADHOC_ONLINE
+#define rooms_on_load() online_psp_mm_loading(0, 0, 0)
+#define rooms_loading_draw(shown) online_psp_mm_loading(g_pcfg.theme == 1, shown, 1)
+static void rooms_arm(void);
+#else
+#define rooms_on_load() 0
+#define rooms_loading_draw(shown) ((void)0)
+#define rooms_arm() ((void)0)
+#endif
+
 /* "L2": the browser's marquee chrome over the ambient bake, or over the
  * console's palette ramp when there is no art (the design study, loading/). */
 void ui_loading_update(const char *stage, unsigned done, unsigned total)
@@ -8773,7 +8790,7 @@ void ui_loading_update(const char *stage, unsigned done, unsigned total)
     * and the rest follows it down. */
    if (shown == 2)
    {
-      if (w->aw)
+      if (w->aw && !rooms_on_load())
          wb_cover_draw(w->aw, w->ah);
       ty = 130; sy = 156; by = 180;
       vid_text_hd((VID_SCR_W - vid_text_hd_w(g_loading.title)) / 2, ty,
@@ -8790,6 +8807,7 @@ void ui_loading_update(const char *stage, unsigned done, unsigned total)
       vid_text(460 - vid_text_w(amount), sy, amount, C_DIM);
       ui_bar(20, by, 440, done, total, C_ACCENT_DK, s->accent);
    }
+   rooms_loading_draw(shown);
    vid_overlay_end();
    if (g_loading_dumps > 0)
    {
@@ -8870,6 +8888,8 @@ void ui_loading_finish(int success)
    if (g_loading.count)
       g_loading.elapsed[g_loading.count - 1] += now - g_loading.stage_at;
    g_loading.active = 0;
+   if (success)
+      rooms_arm();
 #ifdef GPSP_ROMLOAD_DIAGNOSTICS
    /* Test builds only: one small write AFTER timing, no per-read logging.
     * This measures the real storage/CPU, which PPSSPP cannot price. */
@@ -10258,6 +10278,148 @@ static void browser_switch_apply(const char *rom_dir, int *n_scan, int *n,
           g_pcfg.console, *n_scan, g_rom_found);
 }
 
+/* ---- OPEN ROOMS: the game list's part (rooms_psp.c has the rest) ---------
+ * docs/OPEN-ROOMS.md.  R in the game list runs rooms_run (rooms_psp.c); this
+ * file lends it the list's pad, harness script and frame (ui_rooms_*), draws
+ * the game list's plates for the modules (ui_rooms_picture), opens Open rooms
+ * again when a game launched from it quits (rooms_return_check), and at the
+ * end of that game's load opens the menu whose first frame joins the room
+ * (rooms_arm).  The loading screen's chip and covers are the online module's
+ * (online_psp_mm_loading).
+ *
+ * NO NEW DATA, NO MOVE.  Code in the frontend tail's cold section
+ * (.fe_tail_cold, tools/layout/groups_ld.sh), its constants beside it: no
+ * byte in this file's .data, .bss or .rodata (wb_* says why).  This file's
+ * own text keeps its size: the hooks in the game list and the loading
+ * screen grew it, so ui_browser moved to that section too and ui_layout_pad
+ * makes up the difference; nothing after this file moves. */
+#define RM_COLD __attribute__((section(".fe_tail_cold"), noinline, optimize("Os")))
+#define RM_RO   __attribute__((section(".fe_tail_cold_ro")))
+extern char g_dir_base[];
+
+/* The plates for the modules (online_ui2.picture 3, 4), the rest as ui_picture. */
+RM_COLD void ui_rooms_picture(int which, int light, int x, int y, int w, int h,
+                              int alpha)
+{
+   if (which == 3 || which == 4)
+   {
+      const uint16_t *pl = wb_plate(which == 3 ? WB_LIST : WB_LOAD);
+      if (pl)
+         vid_image_px(x, y, VID_SCR_W, VID_SCR_H, pl, WB_TEX_W, WB_TEX_W);
+      else
+         vid_rect(x, y, VID_SCR_W, VID_SCR_H, light ? 0xEF19 : 0x0862, 255);
+      return;
+   }
+   ui_picture(which, light, x, y, w, h, alpha);
+}
+
+#ifdef GBADHOC_ONLINE
+/* R's old toast: its literal stays in .rodata, whose size netpacket_iface
+ * follows (layout.lock) */
+static const char *const s_rm_soon __attribute__((used)) RM_RO =
+   "Open rooms " UI_GLYPH_DOT " coming soon";
+static const char s_rm_ret[] RM_RO = "%s/.rooms-return";
+
+/* The list's pad this frame (the harness script's presses too; bit 31: the
+ * script ends here); reset: what is held is not a press. */
+RM_COLD unsigned ui_rooms_pad(int reset)
+{
+   SceCtrlData pd;
+   unsigned e;
+   if (reset)
+   {
+      g_prev_pad = 0xFFFFFFFFu;
+      return 0;
+   }
+   sceCtrlPeekBufferPositive(&pd, 1);
+   e = pad_edges(pd.Buttons);
+   if (browser_demo(++g_bframe, &e))
+      e |= 0x80000000u;
+   return e;
+}
+
+/* The end of an overlay frame: the harness's dumps, the vblank, the swap. */
+RM_COLD void ui_rooms_flip(void)
+{
+   vid_overlay_end();
+   demo_dump_flush();
+   sceDisplayWaitVblankStart();
+   vid_swap();
+}
+
+/* The game list's park point (browser_park): 1 = the console slept. */
+RM_COLD int ui_rooms_park(void)
+{
+   return g_browser_park && g_browser_park();
+}
+
+RM_COLD int ui_rooms_quit(void)
+{
+   return !g_running;
+}
+
+/* The saved connection Open rooms used becomes the Online page's. */
+RM_COLD void ui_rooms_wifi(int wifi)
+{
+   if (g_pcfg.online_wifi != wifi)
+   {
+      g_pcfg.online_wifi = wifi;
+      g_settings_dirty = 1;
+   }
+}
+
+/* A room was picked: the game list hands over as its own X does. */
+RM_COLD void ui_rooms_boot(const char *path)
+{
+   if (wb_st())
+      wb_st()->pick = 0;              /* not the Shelf's highlighted cover */
+   art_free_all();
+   browser_state_cache_free();
+   ui_loading_begin(path);
+}
+
+/* At the game list's entry: 1 = a game launched from Open rooms has just
+ * quit (the list was relaunched, ui_return_fade_in, and the marker is
+ * there): open the rooms again.  Anything left online goes. */
+RM_COLD static int rooms_return_check(void)
+{
+   char path[160];
+   SceIoStat st;
+   int relaunched = g_ret_on == 2;
+   if (online_psp_mm_is_open())
+      online_psp_mm_close();
+   snprintf(path, sizeof(path), s_rm_ret, g_dir_base);
+   if (sceIoGetstat(path, &st) < 0)
+      return 0;
+   sceIoRemove(path);
+   if (relaunched)
+      g_ret_on = 0;
+   return relaunched;
+}
+
+/* The load ended (ui_loading_finish): a game from Open rooms opens the menu
+ * on the matchmaking screen, whose first frame joins the room (mm.c S_AUTO)
+ * with today's Join; the menu closes as that Join starts. */
+RM_COLD static void rooms_arm(void)
+{
+   int gba = g_pcfg.console == FE_CONSOLE_GBA;
+   const char *t = gba ? link_game_title(g_game_code) : NULL;
+   if (!online_psp_mm_loading(0, 0, 0))
+      return;
+   /* ol_ident and ol_reopen, written out: a third caller would change how
+    * their callers are inlined, and so this file's text */
+   online_psp_ident(g_game_key, gba ? g_game_code : g_game_gbtitle, t ? t : g_ov_title,
+                    gba, !ui_online_cable());
+   g_active = 1;
+   g_prev_pad = 0xFFFFFFFFu;
+   screen_to(SCR_MM);
+   g_cursor = OL_FIND;
+}
+#else
+#define rooms_run(dir, out, sz, con) 0
+#define rooms_return_check() 0
+#endif /* GBADHOC_ONLINE */
+
 static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
                           int *out_state_slot, fe_console_t *console_out)
 {
@@ -10349,6 +10511,9 @@ static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
    g_pop.active = 0;
    fx_reset();
 
+   /* A game launched from Open rooms quit: Open rooms again */
+   if (rooms_return_check() && rooms_run(rom_dir, out, out_sz, (int *)console_out))
+      return 0;
    g_prev_pad = 0xFFFFFFFFu;
    while (g_running)
    {
@@ -10665,8 +10830,9 @@ static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
        * door; until it exists, a toast.  R only on its own: L+R+SELECT is
        * the screenshot chord above. */
       if ((edges & PSP_CTRL_RTRIGGER) &&
-          !(pd.Buttons & (PSP_CTRL_LTRIGGER | PSP_CTRL_SELECT)))
-         osd_toast("Open rooms " UI_GLYPH_DOT " coming soon");
+          !(pd.Buttons & (PSP_CTRL_LTRIGGER | PSP_CTRL_SELECT)) &&
+          rooms_run(rom_dir, out, out_sz, (int *)console_out))
+         return 0;
       if (edges & PSP_CTRL_START)
       {
          g_bpage.rom_dir = rom_dir;
@@ -10792,6 +10958,7 @@ static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
 /* The lists' block lives exactly as long as this call: every return of
  * ui_browser_run() comes back through here, so no exit path can keep it.
  * calloc, not malloc: the BSS it replaces started zeroed. */
+__attribute__((section(".fe_tail_cold"), noinline))
 int ui_browser(const char *rom_dir, char *out, size_t out_sz,
                int *out_state_slot, fe_console_t *console_out)
 {
@@ -10822,4 +10989,20 @@ int ui_browser(const char *rom_dir, char *out, size_t out_sz,
    free(g_bl);
    g_bl = NULL;
    return rc;
+}
+
+/* LAYOUT PAD: ui_browser went to the frontend tail's cold section (above),
+ * which shrank this file's text by more than Open rooms' hooks grew it;
+ * these bytes make up the difference, so every function after this file
+ * keeps its address (ctl_map.c's per-frame ctl_pad_word among them).  Never
+ * called.  tools/layout/layout_lock.py does not see them: the build's
+ * address check against the parent (docs/OPEN-ROOMS.md) does. */
+#ifdef GPSP_PERF_RIG
+#define UI_LAYOUT_PAD 136     /* a rig build's ui_browser is 24 B longer */
+#else
+#define UI_LAYOUT_PAD 112
+#endif
+__attribute__((used, noinline)) static void ui_layout_pad(void)
+{
+   __asm__ __volatile__(".space %0" : : "i"(UI_LAYOUT_PAD));
 }

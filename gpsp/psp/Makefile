@@ -284,7 +284,7 @@ ifeq ($(ONLINE),1)
 # the session code is gbadhoc_online.prx (online/), loaded on demand: only
 # the loader and the configuration are in the EBOOT (online_psp.c)
 FE_TAIL_OBJS += online_psp.o
-ONLINE_PRX = online/gbadhoc_online.prx
+ONLINE_PRX = online/gbadhoc_online.prx rooms/gbadhoc_rooms.prx
 CFLAGS += -DGBADHOC_ONLINE
 endif
 # MGIFT (default 1; MGIFT=0 compiles it out): Mystery Gift, the Wonder Card
@@ -332,6 +332,11 @@ FE_TAIL_OBJS += fe_autopilot_b.o
 endif
 # (A player build's 2,636 B of it in the pinned warm tail are row pins since
 # code-health C3-5: `@pin apb_*` in psp/layout/hot_order.txt.)
+endif
+# Open rooms, the EBOOT's part (rooms_psp.c): LAST in the frontend's tail, so
+# its code sits in the gap before `pin core` and moves nothing.
+ifeq ($(ONLINE),1)
+FE_TAIL_OBJS += rooms_psp.o
 endif
 # NOTE: deliberately NO -lpspnet / -lpsputility here.  build.mak's default
 # tail links -lpspnet, and gcc's implicit spec closure links libpsputility
@@ -589,7 +594,7 @@ DEPS := $(OBJS:.o=.d) $(GB_CORE_OBJS:.o=.d)
 # `clean` is build.mak's; the .d files are ours, so sweep them too or a
 # stale one outlives the object it describes.  The GB core's objects are
 # not in OBJS (only their linked product is), so they are ours as well.
-clean: clean-deps clean-me clean-home clean-online clean-gbcore
+clean: clean-deps clean-me clean-home clean-online clean-rooms clean-gbcore
 clean-deps:
 	-@rm -f $(DEPS) gbadhoc.ld gbadhoc.ld.default groups.ld ro.ld pins.ld
 clean-gbcore:
@@ -628,11 +633,15 @@ print-features:
 # Menu = HOME (docs/CONTROL-REMAP.md section 10): the small kernel module that
 # reads HOME and switches the system popup off while a game owns it.  Its own
 # sub-make and its own PRX, so the Media Engine module is untouched.
-.PHONY: online/gbadhoc_online.prx clean-online
+.PHONY: online/gbadhoc_online.prx clean-online rooms/gbadhoc_rooms.prx clean-rooms
 online/gbadhoc_online.prx:
 	$(MAKE) -C online
 clean-online:
 	-$(MAKE) -C online clean
+rooms/gbadhoc_rooms.prx:
+	$(MAKE) -C rooms
+clean-rooms:
+	-$(MAKE) -C rooms clean
 .PHONY: home/gbadhoc_home.prx clean-home
 home/gbadhoc_home.prx:
 	$(MAKE) -C home

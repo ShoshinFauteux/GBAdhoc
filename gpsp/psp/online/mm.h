@@ -23,4 +23,21 @@ void mm_host_up(uint32_t ip, uint16_t relay_port, const char *code);
 void mm_host_tick(int partner);
 void mm_host_down(void);
 
+/* Open rooms (gbadhoc_rooms.prx, online_gw): the gateway socket and this console's ident are the
+ * room list's (mm_open_at); the pick is joined by the first menu frame after
+ * the boot (mm_frame); the session chip and the toasts use the host's name
+ * and the "Next" texts (main.c). */
+int  mm_gw_up(void);
+uint32_t mm_gw_nonce(void);
+void mm_gw_send(const uint8_t *buf, size_t len);
+int  mm_gw_recv(uint8_t *buf, size_t cap);
+struct mm_ident;
+const struct mm_ident *mm_gw_me(void);
+const void *mm_gw_me_v(void);           /* online_gw.me */
+void mm_rooms_pick(const char *code, const char *host, const char *game, int mode,
+                   const char *word);
+int  mm_rooms_loading(int light, int shown, int draw);
+const char *mm_rooms_host(void);
+const char *mm_rooms_next(int linked);
+
 #endif

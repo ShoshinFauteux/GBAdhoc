@@ -31,12 +31,15 @@
 #define OL_MAGIC_HOST 0x474F4C48u   /* 'GOLH' */
 #define OL_MAGIC_API  0x474F4C41u   /* 'GOLA' */
 /* Bump on ANY change to either table or to the semantics of a call. */
-#define OL_VERSION    8u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
+#define OL_VERSION    9u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
                               5: host.cancel (HW-1 r4-L3: the LINKING screen's O cancel).
                               6: api.side_* (the link session's side lane online).
                               7: matchmaking: link.ui, link.mm (the v6 tables keep
                                  their shape: the EBOOT's .data must not grow)
-                              8: link.ui2, the baked UI (pieces, pictures, covers) */
+                              8: link.ui2, the baked UI (pieces, pictures, covers)
+                              9: Open rooms (gbadhoc_rooms.prx): mm.panel(NULL)
+                                 = online_mm_ext, ui2.logo, ui2.picture 3/4,
+                                 ui2.cover_ram; mm out act OL_MM_RESUME, crumb "" */
 #define OL_ERR_ABI    (-0x4F4C)
 
 /* v7: the EBOOT's overlay drawing (video_psp.h), for the matchmaking screens
@@ -71,7 +74,17 @@ typedef struct online_ui2
    void (*picture)(int which, int light, int x, int y, int w, int h,
                    int alpha);
    int  (*cover)(const char *word, int s, int x, int y, int alpha);
+   /* v9: the logo (its own colours: the day palette when ink is dark);
+    * picture also 3 = the game list's plate, 4 = the loading plate (480 x
+    * 272, 1:1); cover_ram: a cover of any size up to 64 px from a cache in
+    * RAM the caller owns (Open rooms: OL_COVER_POOL bytes, zeroed), so a
+    * list of many games keeps its covers */
+   void (*logo)(int x, int y, uint16_t ink, int alpha);
+   int  (*cover_ram)(void *pool, const char *word, int s, int x, int y, int alpha);
 } online_ui2;
+#define OL_COVER_SLOTS 12
+#define OL_COVER_POOL  (64 + OL_COVER_SLOTS * 64 * 64 * 2)   /* 98,368 B */
+
 
 /* v7: who this console is, for the lobby gateway (the wire's ident block,
  * docs/ONLINE-MATCHMAKING.md).  Filled by the EBOOT (online_psp_ident). */
@@ -138,7 +151,8 @@ typedef struct online_mm_cfg
 } online_mm_cfg;
 
 /* v7: one menu frame of the matchmaking screens (api.mm_frame). */
-enum { OL_MM_NONE, OL_MM_BACK, OL_MM_JOIN, OL_MM_HOST };
+enum { OL_MM_NONE, OL_MM_BACK, OL_MM_JOIN, OL_MM_HOST,
+       OL_MM_RESUME };   /* v9: close the menu, back to the game */
 typedef struct online_mm_in
 {
    unsigned edges;              /* the menu's pad edges this frame */
@@ -152,7 +166,8 @@ typedef struct online_mm_out
    char     code[5];            /* JOIN: the room */
    uint32_t ticket;             /* HOST: the quick match's ticket */
    const char *footer;          /* the keys line */
-   const char *crumb;           /* after the screen title: "Find a match" */
+   const char *crumb;           /* after the screen title: "Find a match";
+                                   v9: "" = no header (a card over the game) */
 } online_mm_out;
 
 typedef struct online_api
@@ -201,6 +216,90 @@ typedef struct online_mm_api
    void (*failed)(const char *why);
    void (*close)(void);
 } online_mm_api;
+
+/* v9: Open rooms' part of the online module, from panel(NULL) (cast): the
+ * table keeps its v8 size, so the EBOOT's .bss does too.
+ * gw: the room list's socket for gbadhoc_rooms.prx (online_gw, below).
+ * loading: the loading screen of a game Open rooms launched: 1 when the
+ * room picked there waits for the boot (the first menu frame joins it); with
+ * draw, the chip under the badge and, on the Shelf's plate (shown 2), the
+ * pair of covers.  Inside an overlay pass. */
+typedef struct online_mm_ext
+{
+   uint32_t size;
+   const struct online_gw *gw;
+   int  (*loading)(int light, int shown, int draw);
+} online_mm_ext;
+
+/* v9: OPEN ROOMS, the multiplayer game list (R in the game list), is its own
+ * module, gbadhoc_rooms.prx, loaded only while the list is on screen: its
+ * code never takes the partition the online module and the game share.  The
+ * EBOOT brings Wi-Fi, the online module and the room list's socket up
+ * (mm.open, quick 0), then loads it with an online_rooms_link; then:
+ * open: the list of every game's rooms (the gateway's scope 1), this PSP's
+ * games found under dir/roms (their header codes, cached in
+ * dir/roms/.rooms-cache), the panel, the sheet, the cards.  0 = open.
+ * frame: one frame of the whole screen (the EBOOT draws nothing of it).
+ * Picked: act OL_BR_BOOT with the ROM, its console and the room; the module
+ * keeps the room for the boot: the first menu frame after it (mm.frame)
+ * answers OL_MM_JOIN with it, and the session's display tick says what to
+ * do next in the game ("Next: ...").  close: the list only (the module and
+ * Wi-Fi are the EBOOT's). */
+enum { OL_BR_NONE, OL_BR_OFFLINE, OL_BR_BOOT, OL_BR_HOST, OL_BR_RETRY };
+enum { OL_BR_NOWIFI = 1, OL_BR_WIFIFAIL };   /* online_br_api.screen */
+typedef struct online_br_in
+{
+   unsigned edges;              /* the menu's pad edges this frame */
+   int      light;              /* the light theme (woodblock day) */
+   const char *net;             /* the network's name, for the chip */
+} online_br_in;
+typedef struct online_br_out
+{
+   int      act;                /* OL_BR_* */
+   char     rom[256];           /* BOOT: the ROM, relative to dir/roms */
+   int      console;            /* BOOT: 0 GBA, 1 GB, 2 GBC (fe_console_t) */
+   char     code[5];            /* BOOT: the room */
+   uint8_t  mode;               /* BOOT: the room's link type: 0 Cable, 1 Adapter, 2 unknown */
+   char     host[21];           /* BOOT: who hosts it */
+   char     game[5];            /* BOOT: the host's game code */
+} online_br_out;
+typedef struct online_br_api
+{
+   int  (*open)(const char *dir, char *why, unsigned why_cap);
+   void (*frame)(const online_br_in *in, online_br_out *out);
+   void (*close)(void);
+   /* the screens with no Wi-Fi (the module loaded alone, gw NULL): which
+    * OL_BR_NOWIFI (none saved) or OL_BR_WIFIFAIL (why: the bring-up's);
+    * out->act OL_BR_RETRY (Try again) or OL_BR_OFFLINE (Back to games) */
+   void (*screen)(const online_br_in *in, int which, const char *why,
+                  online_br_out *out);
+} online_br_api;
+
+/* v9: the online module's room-list socket and this console's ident (the
+ * wire's ident block, mm_wire.h mm_ident), for Open rooms; pick: the room
+ * the first menu frame after the boot joins (online_mm_api.frame). */
+typedef struct online_gw
+{
+   int      (*up)(void);
+   uint32_t (*nonce)(void);
+   void     (*send)(const uint8_t *buf, size_t len);
+   int      (*recv)(uint8_t *buf, size_t cap);
+   const void *(*me)(void);
+   /* word: this PSP's game's name, for its cover on the loading screen */
+   void     (*pick)(const char *code, const char *host, const char *game, int mode,
+                    const char *word);
+} online_gw;
+
+#define OL_MAGIC_ROOMS 0x474F4C52u   /* 'GOLR' */
+typedef struct online_rooms_link
+{
+   uint32_t magic, version, size;
+   const online_host *host;
+   const online_ui *ui;
+   const online_ui2 *ui2;
+   const online_gw *gw;         /* NULL: the no-Wi-Fi screens only */
+   online_br_api *br;           /* filled by its module_start */
+} online_rooms_link;
 
 typedef struct online_link
 {

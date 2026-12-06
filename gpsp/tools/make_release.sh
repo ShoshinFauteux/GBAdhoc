@@ -79,10 +79,13 @@ HOME_PRX="$EBOOT_DIR/gbadhoc_home.prx"
 # section 8).  Required when the build manifest says ONLINE=1 (checked below).
 ONLINE_PRX="$EBOOT_DIR/gbadhoc_online.prx"
 [ -f "$ONLINE_PRX" ] || ONLINE_PRX="$REPO/psp/online/gbadhoc_online.prx"
+ROOMS_PRX="$EBOOT_DIR/gbadhoc_rooms.prx"
+[ -f "$ROOMS_PRX" ] || ROOMS_PRX="$REPO/psp/rooms/gbadhoc_rooms.prx"
 WANT_ONLINE=0
 if grep -q 'ONLINE=1' "$EBOOT_DIR/build-manifest.json" 2>/dev/null; then
   WANT_ONLINE=1
   [ -f "$ONLINE_PRX" ] || die "no online-play module at '$ONLINE_PRX' (the build has ONLINE=1). Build the PSP frontend before packaging."
+  [ -f "$ROOMS_PRX" ] || die "no Open rooms module at '$ROOMS_PRX' (the build has ONLINE=1). Build the PSP frontend before packaging."
 fi
 
 # THE RELEASE IS THE COMMIT THE BUILD RECORDED.  The manifest names the commit
@@ -107,7 +110,7 @@ BUILD_MANIFEST="$EBOOT_DIR/build-manifest.json"
 # the tree.  Same rule as below: no override.
 python3 "$REPO/tools/check_flags.py" --build "$EBOOT_DIR" || die "the build flags drifted (docs/BUILD-SWITCHES.md, The drift check)"
 python3 -I "$SCRIPT_DIR/make_release_check.py" "$BUILD_MANIFEST" "$EBOOT" "$ME_PRX" "$REPO/gpsp_features.h" "$REPO/psp/Makefile" \
-  "$HOME_PRX" "$ONLINE_PRX" "$HEAD_COMMIT" || die "build manifest does not describe a release built by: tools/build.sh release"
+  "$HOME_PRX" "$ONLINE_PRX" "$HEAD_COMMIT" "$ROOMS_PRX" || die "build manifest does not describe a release built by: tools/build.sh release"
 BUILD_ID=$(python3 -I "$SCRIPT_DIR/make_release_buildid.py" "$BUILD_MANIFEST")
 # THE LINK STAMP: the EBOOT must present exactly GPSP_VERSION-<LINK_STAMP>, the
 # string link admission, online rooms and save-state sharing compare.
@@ -149,6 +152,7 @@ cp "$EBOOT" "$APP/EBOOT.PBP"
 cp "$ME_PRX" "$APP/gbadhoc_me.prx"
 cp "$HOME_PRX" "$APP/gbadhoc_home.prx"
 [ "$WANT_ONLINE" = 1 ] && cp "$ONLINE_PRX" "$APP/gbadhoc_online.prx"
+[ "$WANT_ONLINE" = 1 ] && cp "$ROOMS_PRX" "$APP/gbadhoc_rooms.prx"
 # Keep the empty folders alive through zip/unzip on every extractor.
 : > "$APP/roms/.keep"; : > "$APP/saves/.keep"; : > "$APP/states/.keep"; : > "$APP/log/.keep"
 # cheats/: where a player's own per-game cheat files go (docs/CHEATS.md).
@@ -228,6 +232,7 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         gbadhoc_me.prx  Media Engine renderer module
         gbadhoc_home.prx  HOME-as-menu-button module (Settings > Controls)
         gbadhoc_online.prx  online play module (experimental; loaded only online)
+        gbadhoc_rooms.prx  Open rooms, the multiplayer game list (R; loaded only there)
         roms/         <- put your own .gba, .gb and .gbc files here
         cheats/       your own per-game cheat files (see cheats/README.txt)
         boxart/       optional game covers (see boxart/README.txt)
@@ -247,7 +252,7 @@ To link two PSPs, do all of this on BOTH consoles.
 Launch: XMB -> Game -> Memory Stick -> GBAdhoc
 
 UPGRADING: copy the "PSP" folder over your install, or at least EBOOT.PBP,
-gbadhoc_me.prx, gbadhoc_home.prx and gbadhoc_online.prx together.  Your config.ini, saves and save
+gbadhoc_me.prx, gbadhoc_home.prx, gbadhoc_online.prx and gbadhoc_rooms.prx together.  Your config.ini, saves and save
 states carry over.
 Coming from 4.1.0: it installed to PSP/GAME/GBAdhoc410.  Copy what you want to
 keep into PSP/GAME/$APPDIR_NAME, then delete GBAdhoc410.

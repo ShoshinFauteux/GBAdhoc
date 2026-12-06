@@ -665,12 +665,68 @@ static void cycle_test(int n)
 /* v8: the baked UI for the module's screens (online_link.h online_ui2).
  * Const, in the cold text: no .data or .rodata byte (see s_cancelled).  Here
  * at the end so the harness reads above keep their lines
- * (tools/refactor/generated/harness_keys.tsv). */
-static const online_ui2 s_ui2 __attribute__((section(".text.fe_cold"))) = {
-   sizeof(online_ui2), ui_piece, ui_box, ui_picture, ui_cover
+ * (tools/refactor/generated/harness_keys.tsv).  v9: the logo, the game
+ * list's plates (ui_rooms_picture) and a cover cache in RAM, for Open rooms. */
+#define OL_RO   __attribute__((section(".text.fe_cold_ro")))
+#define OL_COLD __attribute__((section(".text.fe_cold"), noinline, optimize("Os")))
+static const online_ui2 s_ui2 OL_RO = {
+   sizeof(online_ui2), ui_piece, ui_box, ui_rooms_picture, ui_cover, vid_logo,
+   ui_cover_ram
 };
 
 static const online_ui2 *ol_ui2(void)
 {
    return &s_ui2;
 }
+
+#ifdef GBADHOC_ONLINE
+/* ---- Open rooms (online_link.h, online_rooms_link) --------------------------
+ * The list is a module of its own, gbadhoc_rooms.prx (psp/rooms/main.c says
+ * why), loaded by rooms_psp.c over the online module and the room list's
+ * socket (online_psp_mm_open) while the list is on screen.  This object keeps
+ * no new variable, so no other data moves. */
+
+/* The rooms module's link (online_link.h online_rooms_link), for the loader
+ * (rooms_psp.c): this module's tables, and with `list` the open room list's
+ * socket (online_psp_mm_open first); 0, or -1 when the list is not open. */
+OL_COLD static const online_mm_ext *ol_ext(void)
+{
+   return g_mm_open && O.loaded && g_mm.panel ? (const online_mm_ext *)g_mm.panel(NULL) : NULL;
+}
+
+OL_COLD int online_psp_rooms_link(online_rooms_link *l, int list)
+{
+   const online_mm_ext *x = ol_ext();
+   if (list && (!x || x->size != sizeof(*x) || !x->gw))
+      return -1;
+   g_ui.rect = vid_rect;           /* as prx_load: this module may come first */
+   g_ui.text = vid_text;
+   g_ui.text_hd = vid_text_hd;
+   g_ui.text_w = vid_text_w;
+   g_ui.text_hd_w = vid_text_hd_w;
+#ifdef REWIND
+   g_ui.disc = vid_disc;
+#endif
+   g_ui.band_y = vid_band_y;
+#ifdef GPSP_PERF_RIG
+   g_ui.seen_band = vid_seen_band;
+#endif
+   memset(l, 0, sizeof(*l));
+   l->magic = OL_MAGIC_ROOMS;
+   l->version = OL_VERSION;
+   l->size = sizeof(*l);
+   l->host = &g_host;
+   l->ui = &g_ui;
+   l->ui2 = &s_ui2;
+   l->gw = list ? x->gw : NULL;
+   return 0;
+}
+
+/* The loading screen (ui_loading_update) of a game Open rooms launched:
+ * online_mm_api.loading. */
+OL_COLD int online_psp_mm_loading(int light, int shown, int draw)
+{
+   const online_mm_ext *x = ol_ext();
+   return x && x->loading ? x->loading(light, shown, draw) : 0;
+}
+#endif

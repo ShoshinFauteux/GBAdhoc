@@ -94,6 +94,13 @@ int  online_psp_mm_is_open(void);
 void online_psp_mm_close(void);
 void online_psp_mm_frame(const struct online_mm_in *in, struct online_mm_out *out);
 const char *online_psp_mm_panel(const struct online_mm_in *in);
+/* Open rooms (online_link.h, gbadhoc_rooms.prx, loaded by rooms_psp.c):
+ * its link, over an open list (online_psp_mm_open; list 1) or alone (its
+ * no-Wi-Fi screens; list 0); 0, or -1 when the list is not open. */
+struct online_rooms_link;
+int  online_psp_rooms_link(struct online_rooms_link *l, int list);
+/* the loading screen of a game Open rooms launched (online_mm_api.loading) */
+int  online_psp_mm_loading(int light, int shown, int draw);
 #else
 #define online_psp_configure(h, c) 0
 #define online_psp_set(r, c, w, m) ((void)0)

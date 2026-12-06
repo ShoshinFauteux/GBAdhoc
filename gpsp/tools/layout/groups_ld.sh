@@ -119,6 +119,13 @@ for g in "$@"; do
   done
 done
 if [ "$CHECK" = 1 ]; then
+  # Cold code that may not move what is pinned (docs/LAYOUT-PINNING.md "The
+  # frontend tail's cold section"): no group's .text.* pattern takes it, so it
+  # lands here, after the last group (the frontend tail), in the gap before
+  # pin core.  .fe_tail_cold_ro holds its constants (a section is code or
+  # data, not both).
+  echo '    /* .fe_tail_cold: cold code in the gap before pin core, in no group */'
+  echo '    *(.fe_tail_cold) *(.fe_tail_cold_ro)'
   echo '    /* an object outside every group: its text would land here */'
   echo '    __layout_ungrouped = .;'
   echo "    :[!/]*.o($IN)"
