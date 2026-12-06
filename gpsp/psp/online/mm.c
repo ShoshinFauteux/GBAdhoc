@@ -1100,6 +1100,10 @@ int mm_rooms_loading(int light, int shown, int draw)
       return 1;
    K = light ? &INK_DAY : &INK_NIGHT;
    snprintf(a, sizeof(a), "Joining %s " DOT " %s", M.r_code, M.r_host);
+   /* a long name (the wire allows 20 bytes) is cut with "...", so the chip
+    * stays within 250 px of text; the code is never cut */
+   for (k = (int)strlen(M.r_host) - 1; k >= 1 && UI.text_w(a) > 250; k--)
+      snprintf(a, sizeof(a), "Joining %s " DOT " %.*s...", M.r_code, k, M.r_host);
    w = 7 + 7 + 5 + UI.text_w(a) + 8;
    framed(UIP_ROUND3, UIP_ROUND3_LINE, 460 - w, 38, w, 20, K->panel, 240, K->line2, 255);
    UI2.piece(UIP_DOT7, 460 - w + 7, 45, K->wait, 255);

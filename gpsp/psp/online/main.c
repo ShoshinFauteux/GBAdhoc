@@ -563,6 +563,68 @@ static int ol_is_up(void) { return O.rt != NULL; }
 static const char *ol_room(void) { return O.rt ? relay_transport_code(O.rt) : ""; }
 static int ol_room_mode(void) { return O.rt ? relay_transport_mode(O.rt) : 0; }
 static char ol_text(char *out, unsigned cap);
+
+/* THE CHIP'S FIT.  The session chip (osd_psp.c) is the design's 190 px paper
+ * slip: 170 px of text, and its buffer holds 31 bytes; text past either is cut
+ * from the end, at a whole word -- so a 7-letter host lost the "ms" ("Linked
+ * · LABHOST · 19") and a longer one its whole name.  Here the parts that may
+ * give way do, in this order, until it fits: the USB suffix " · USB 1 ms"
+ * becomes " · USB"; the Open rooms host's name is cut with "..." (down to one
+ * letter); the name goes, with its dot; the USB suffix goes.  The status, the
+ * code and the ms are never touched.  (Text that still does not fit is the
+ * EBOOT's to cut, as before.) */
+#define OL_CHIP_W 170
+#define OL_CHIP_B 31
+static int chip_fits(const char *s)
+{
+   return strlen(s) <= OL_CHIP_B && (!g_ol_ui->text_w || g_ol_ui->text_w(s) <= OL_CHIP_W);
+}
+
+static void ol_chip_fit(char *s)
+{
+   static const char usb[] = " \x89 USB";
+   const char *host = mm_rooms_host();
+   char buf[64], *u, *h;
+   size_t n, k;
+   if (chip_fits(s))
+      return;
+   u = strstr(s, usb);
+   if (u && u[sizeof(usb) - 1] == ' ')
+   {
+      u[sizeof(usb) - 1] = 0;                         /* " · USB 1 ms" -> " · USB" */
+      if (chip_fits(s))
+         return;
+   }
+   /* the name is right after the first dot: "Linked · NAME · ..",
+    * "Joining ABCD · NAME" (ol_text) */
+   n = host ? strlen(host) : 0;
+   h = n ? strstr(s, " \x89 ") : NULL;
+   h = h && !strncmp(h + 3, host, n) ? h + 3 : NULL;
+   if (h && strlen(s) < sizeof(buf))
+   {
+      const char *rest = h + n;
+      for (k = n - 1; k >= 1; k--)                    /* "LABHOST" -> "LABHO..." .. "L..." */
+      {
+         snprintf(buf, sizeof(buf), "%.*s%.*s...%s", (int)(h - s), s, (int)k, host, rest);
+         if (chip_fits(buf))
+         {
+            snprintf(s, sizeof(O.chip), "%s", buf);
+            return;
+         }
+      }
+      /* no name: "Linked · NAME · 19 ms" -> "Linked · 19 ms",
+       * "Joining ABCD · NAME" -> "Joining ABCD" */
+      if (!strncmp(rest, " \x89 ", 3))
+         snprintf(buf, sizeof(buf), "%.*s%s", (int)(h - s), s, rest + 3);
+      else
+         snprintf(buf, sizeof(buf), "%.*s%s", (int)(h - s - 3), s, rest);
+      snprintf(s, sizeof(O.chip), "%s", buf);
+      if (chip_fits(s))
+         return;
+   }
+   if ((u = strstr(s, usb)) != NULL)
+      *u = 0;                                         /* the USB mark goes last */
+}
 static int ol_slot(void) { return O.rt ? relay_transport_slot(O.rt) : -1; }
 
 /* netdrv's recv, once per pump: the transport's, plus once a second the
@@ -609,6 +671,7 @@ static int ol_recv(void *ctx, uint8_t mac[6], void *buf, size_t cap)
       }
       if (k)
          O.shown = k;
+      ol_chip_fit(O.chip);
       g_ol_host->chip(O.chip);
    }
    return n;
