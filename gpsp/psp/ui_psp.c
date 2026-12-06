@@ -4668,7 +4668,7 @@ static ui_action screen_online(unsigned edges)
       return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
    }
 
-   ov_backdrop(OV_SCRIM);
+   ov_backdrop(OV_SCRIM_DENSE);         /* the design's dark page (matchmaking) */
    ov_head(NULL, s_ol_title);
    {
       const char *t = g_pcfg.console == FE_CONSOLE_GBA ? link_game_title(g_game_code) : NULL;
@@ -4749,7 +4749,7 @@ static ui_action screen_mm(unsigned edges)
    online_mm_out out;
    mgnet_config_label(g_pcfg.online_wifi, net, sizeof(net));
    ol_mm_in(&in, edges, net);
-   ov_backdrop(OV_SCRIM);
+   ov_backdrop(OV_SCRIM_DENSE);
    online_psp_mm_frame(&in, &out);
    ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
    footer(out.footer ? out.footer : VID_GLYPH_O " back");

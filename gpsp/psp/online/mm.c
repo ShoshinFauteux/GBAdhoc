@@ -697,7 +697,7 @@ static const char *s_foot_back = "\x80 back";
 static void draw_list(const online_mm_in *in, online_mm_out *out)
 {
    char a[64], b[64], g[48];
-   int i, y = 66, x;
+   int i, y = 66, x, lw;
    const mm_rooms *R = &M.rooms;
    out->footer = s_foot_list;
    /* the line under the header: how many, how many looking, Quick match */
@@ -712,12 +712,18 @@ static void draw_list(const online_mm_in *in, online_mm_out *out)
    UI.text(18, 46, a, in->sel);
    snprintf(b, sizeof(b), " can link with your %s", short_title(M.who.game, g, sizeof(g)));
    UI.text(18 + UI.text_w(a), 46, b, in->dim);
+   lw = 18 + UI.text_w(a) + UI.text_w(b);
    x = 460 - UI.text_w("\x7F Quick match") - 20;
    pill(x, 44, UI.text_w("\x7F Quick match") + 20, 20, in->dim, 255, 0);
    pill(x + 1, 45, UI.text_w("\x7F Quick match") + 18, 18, in->light ? 0xFFFF : 0x0000, 255, 0);
    UI.text(x + 10, 46, "\x7F Quick match", in->sel);
+   /* how many wait in quick match: on this line when it fits, else under
+    * the rows (the PSP's font is wider than the design's) */
    snprintf(a, sizeof(a), "%u looking now", R->looking);
-   UI.text(x - 10 - UI.text_w(a), 46, a, in->dim);
+   if (lw + UI.text_w(a) + 20 < x)
+      UI.text(x - 10 - UI.text_w(a), 46, a, in->dim);
+   else
+      UI.text(18, FOOT_Y - 18, a, in->dim);
    for (i = 0; i < R->n; i++, y += 32)
    {
       const mm_row *r = &R->row[i];
