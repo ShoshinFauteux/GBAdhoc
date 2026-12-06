@@ -330,6 +330,11 @@ CFLAGS += -DGBA_LINK
 ifneq ($(findstring -DGPSP_PERF_RIG,$(EXTRA_DEFS)),)
 FE_TAIL_OBJS += fe_autopilot_b.o
 endif
+# USB connection mode's EBOOT lines (docs/USB-LINK.md): LAST in the tail, so
+# no object before it moves.
+ifeq ($(ONLINE),1)
+FE_TAIL_OBJS += online_usb.o
+endif
 # (A player build's 2,636 B of it in the pinned warm tail are row pins since
 # code-health C3-5: `@pin apb_*` in psp/layout/hot_order.txt.)
 endif

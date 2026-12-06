@@ -340,8 +340,6 @@ static void list_wifi(void)
 
 /* the picker's USB choice is the module's (mgift_net.h, online_link.h) */
 typedef char online_usb_check[MGNET_USB == OL_NET_USB ? 1 : -1];
-static int ol_net_up(int wifi);       /* the end of the file */
-static int ol_net_is_up(void);
 
 /* Wi-Fi first (the net modules the module imports from), then the module,
  * then its session; every failure undoes exactly what was done. */
@@ -351,7 +349,7 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
    O.why[0] = 0;
    if (online_psp_is_up())
       return 0;
-   if (g_mm_open && O.loaded && ol_net_is_up())
+   if (g_mm_open && O.loaded && online_net_is_up(O.cfg.wifi))
    {
       /* matchmaking brought Wi-Fi and the module up already, and keeps
        * them on a failure: its screen says what happened */
@@ -376,7 +374,7 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
              O.cfg.wifi);
       return -1;
    }
-   rc = ol_net_up(O.cfg.wifi);
+   rc = online_net_up(O.cfg.wifi);
    if (rc == MGNET_ERR_CANCELLED)
    {
       snprintf(O.why, sizeof(O.why), "%s", s_cancelled);
@@ -539,9 +537,9 @@ int online_psp_mm_open(int wifi, int adapter)
       snprintf(O.why, sizeof(O.why), "%s", s_nowifi);
       return -1;
    }
-   if (!ol_net_is_up())
+   if (!online_net_is_up(wifi))
    {
-      rc = ol_net_up(wifi);
+      rc = online_net_up(wifi);
       if (rc != MGNET_OK)
       {
          if (rc == MGNET_ERR_CANCELLED)
@@ -665,48 +663,6 @@ static void cycle_test(int n)
    O.why[0] = 0;
 }
 #endif
-
-/* USB (via PC) (docs/USB-LINK.md): no radio, the module brings the cable up.
- * Out of line and here at the end, so the session's functions above keep
- * their places (tools/layout/frame_parity.py). */
-static __attribute__((noinline)) int ol_net_up(int wifi)
-{
-   return wifi == OL_NET_USB ? MGNET_OK : mgnet_wifi_up(wifi, 30000000u);
-}
-
-static __attribute__((noinline)) int ol_net_is_up(void)
-{
-   return mgnet_wifi_is_up() || O.cfg.wifi == OL_NET_USB;
-}
-
-/* THE NETWORK PICKER of an online build (mgift_net.h): the saved
- * connections, then USB (via PC), round again; with none saved, "none
- * saved" (0) and USB.  Here in the tail, not in mgift_net.o: its group is
- * pinned with little room. */
-int mgnet_pick_saved(int sel, int dir)
-{
-   int s;
-   if (sel == MGNET_USB)
-   {
-      s = mgnet_pick(0, 0);               /* re-read the slots on a visit */
-      if (!dir)
-         return MGNET_USB;
-      s = mgnet_pick(0, dir);             /* the first or the last saved */
-      return s ? s : MGNET_USB;
-   }
-   s = mgnet_pick(sel, dir);
-   if (!s && dir)
-      return MGNET_USB;                   /* past either end of the saved list */
-   return s ? s : mgnet_pick(0, 1);
-}
-
-/* in the tail with its function: not .rodata (see s_ui2), and not the cold
- * text, which sits in front of the import stubs (they would move) */
-static const char s_usb[] __attribute__((section(".text.mgnet_usb_label.s"))) = "USB (via PC)";
-void mgnet_usb_label(char *out, unsigned out_sz)
-{
-   snprintf(out, out_sz, "%s", s_usb);
-}
 
 #endif /* GBADHOC_ONLINE */
 
