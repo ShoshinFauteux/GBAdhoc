@@ -7994,17 +7994,23 @@ static struct {
  * one (the browser runs before a load, and loading ends before the first
  * frame), so the plate is read again at every browser entry.  The hero
  * texture cannot hold it: it is freed before fe_host_boot so the core's
- * start-up finds the heap whole, and the Shelf never allocates it. */
+ * start-up finds the heap whole, and the Shelf never allocates it.
+ *
+ * NO RAM EITHER.  The few words of state (wb_state) sit in the plate's
+ * unused texels, row 0 from x 480, which no draw samples: a new variable in
+ * this file's .data, .bss or .sbss would move every later object's, the
+ * GU's state and the core's tables among them, onto other D-cache sets.
+ * The inks, the path and the names are in this file's text, as set_label
+ * is, for the same reason (its .rodata sits in front of netpacket_iface).
+ * The state is cleared at every browser entry and at a launch that did not
+ * come through the browser, the only ways in. */
 #define WB_TEX_W   512
 #define WB_COVER   64          /* the cover's longer side, px             */
 #define WB_MOON_X  240         /* the moon's centre in the loading plate   */
 #define WB_MOON_Y  90
 enum { WB_LOAD = 1, WB_LIST = 2 };
 
-/* The inks and the names below are writable on purpose (see online_psp.c,
- * g_host): frontend .rodata, string literals included, lies before A's
- * tables (layout.lock `netpacket_iface`) and moves them; .data has room. */
-static ui_theme THM_WB_NIGHT = {
+static const ui_theme THM_WB_NIGHT __attribute__((section(".text.ui_tables"))) = {
    RGB565(0x0E, 0x0E, 0x13), RGB565(0x0E, 0x0E, 0x13),   /* the night ground */
    0x1082, 0x1082,
    RGB565(0xEC, 0xEB, 0xE4), RGB565(0x8A, 0x89, 0x96),   /* paper ink / dim  */
@@ -8014,7 +8020,7 @@ static ui_theme THM_WB_NIGHT = {
    RGB565(0x1C, 0x1C, 0x25), RGB565(0x05, 0x05, 0x0A)
 };
 
-static ui_theme THM_WB_DAY = {
+static const ui_theme THM_WB_DAY __attribute__((section(".text.ui_tables"))) = {
    RGB565(0xEB, 0xE2, 0xCB), RGB565(0xEB, 0xE2, 0xCB),   /* the paper        */
    0xE71C, 0xE71C,
    RGB565(0x25, 0x21, 0x3B), RGB565(0x62, 0x5D, 0x74),   /* indigo ink / dim */
@@ -8024,20 +8030,36 @@ static ui_theme THM_WB_DAY = {
    RGB565(0xF6, 0xF0, 0xE0), RGB565(0xB5, 0xA7, 0x82)
 };
 
-static uint16_t *g_wb_tex;     /* the plate in VRAM (uncached), NULL = none */
-static int g_wb_have;          /* kind * 2 + day it holds; 0 = nothing      */
-static int g_wb_tried;         /* the same for a file that did not load     */
-static int g_wb_shown;         /* loading: 1 the plate, 2 centred over it   */
-static int g_wb_rom = -1;      /* the browser's pick, for its cover         */
-static int g_wb_aw, g_wb_ah;   /* the copied cover's size, 0 = none         */
+typedef struct {
+   int have;                   /* kind * 2 + day of the plate held; 0 none  */
+   int tried;                  /* the same for a file that did not load     */
+   int shown;                  /* loading: 1 the plate, 2 centred over it   */
+   int pick;                   /* the browser's pick + 1, for its cover     */
+   int aw, ah;                 /* the cover copied beside it, 0 = none      */
+} wb_state;
+
+/* The plate's texture (uncached VRAM), or NULL with no VRAM room. */
+static uint16_t *wb_tex(void)
+{
+   uint16_t *shot = vid_shot_tex();
+   return shot ? shot - WB_TEX_W * VID_SCR_H : NULL;
+}
+
+static volatile wb_state *wb_st(void)
+{
+   uint16_t *t = wb_tex();
+   return t ? (volatile wb_state *)(t + VID_SCR_W) : NULL;
+}
 
 static const ui_theme *wb_theme(void)
 {
    return g_pcfg.theme == 1 ? &THM_WB_DAY : &THM_WB_NIGHT;
 }
 
-static char WB_PATH[] = "%s/woodblock/%s.565";
-static char WB_NAMES[4][12] = { "night", "day", "list-night", "list-day" };
+static const char WB_PATH[] __attribute__((section(".text.ui_tables"))) =
+   "%s/woodblock/%s.565";
+static const char WB_NAMES[4][12] __attribute__((section(".text.ui_tables"))) =
+   { "night", "day", "list-night", "list-day" };
 
 /* <base>/woodblock/<name>.565 into the plate: a 480-stride .565 (the hero
  * format, art_load_565) copied through the stack into the 512-wide VRAM
@@ -8077,20 +8099,19 @@ static int wb_read(const char *name, uint16_t *dst)
 static const uint16_t *wb_plate(int kind)
 {
    int want = kind * 2 + (g_pcfg.theme == 1);
-   if (g_wb_have == want)
-      return g_wb_tex;
-   if (g_wb_tried == want)
+   volatile wb_state *w = wb_st();
+   if (!w || w->tried == want)
       return NULL;
-   if (!g_wb_tex)
-      g_wb_tex = vid_shot_tex() ? vid_shot_tex() - WB_TEX_W * VID_SCR_H
-                                : NULL;
-   g_wb_have = 0;
-   g_wb_tried = want;
-   if (!g_wb_tex || wb_read(WB_NAMES[want - 2], g_wb_tex) != 0)
-      return NULL;
-   g_wb_have = want;
-   g_wb_tried = 0;
-   return g_wb_tex;
+   if (w->have != want)
+   {
+      w->have = 0;
+      w->tried = want;
+      if (wb_read(WB_NAMES[want - 2], wb_tex()) != 0)
+         return NULL;
+      w->have = want;
+      w->tried = 0;
+   }
+   return wb_tex();
 }
 
 /* At the launch, after the ambient bake: does the loading screen show the
@@ -8101,38 +8122,42 @@ static void wb_launch(void)
 {
    art_slot a;
    const uint16_t *src;
-   int rom = g_wb_rom;
-   g_wb_rom = -1;
-   g_wb_shown = 0;
-   g_wb_aw = 0;
+   volatile wb_state *w = wb_st();
+   int rom;
+   if (!w)
+      return;
+   if (!g_bl)                       /* not from the browser: nothing set */
+      w->have = w->tried = w->pick = 0;
+   rom = w->pick - 1;
+   w->pick = w->shown = w->aw = 0;
    if (!g_pcfg.ui_shell)
    {
       if (!wb_plate(WB_LOAD))
          return;
-      g_wb_shown = 2;
+      w->shown = 2;
       a.aw = ART_W; a.ah = ART_H;
       src = rom >= 0 ? art_get(NULL, rom, 1, &a) : NULL;
       if (src && a.aw > 0 && a.ah > 0)
       {
-         memcpy(g_wb_tex - ART_TEX_W * ART_TEX_H, src,
+         memcpy(wb_tex() - ART_TEX_W * ART_TEX_H, src,
                 ART_TEX_W * ART_TEX_H * 2);
-         g_wb_aw = a.aw;
-         g_wb_ah = a.ah < ART_TEX_H ? a.ah : ART_TEX_H;
+         w->aw = a.aw;
+         w->ah = a.ah < ART_TEX_H ? a.ah : ART_TEX_H;
       }
    }
    else if (vid_ambient_source() != 1 && wb_plate(WB_LOAD))
-      g_wb_shown = 1;
+      w->shown = 1;
 }
 
 /* The cover on the moon, WB_COVER on its longer side, over its shadow. */
-static void wb_cover_draw(void)
+static void wb_cover_draw(int aw, int ah)
 {
-   int big = g_wb_aw > g_wb_ah ? g_wb_aw : g_wb_ah;
-   int w = g_wb_aw * WB_COVER / big, h = g_wb_ah * WB_COVER / big;
+   int big = aw > ah ? aw : ah;
+   int w = aw * WB_COVER / big, h = ah * WB_COVER / big;
    int x = WB_MOON_X - w / 2, y = WB_MOON_Y - h / 2;
    vid_rect(x + 2, y + 3, w, h, C_SHADOW, 110);
-   vid_image(x, y, w, h, g_wb_tex - ART_TEX_W * ART_TEX_H, ART_TEX_W,
-             ART_TEX_H, g_wb_aw, g_wb_ah, 255);
+   vid_image(x, y, w, h, wb_tex() - ART_TEX_W * ART_TEX_H, ART_TEX_W,
+             ART_TEX_H, aw, ah, 255);
 }
 
 /* ---- LAUNCH ART (docs/DISPLAY-FEATURES.md) --------------------------------
@@ -8173,7 +8198,8 @@ static void launch_art_from_browser(int rom)
    int reused = (g_hero_idx == rom && g_hero_state > 0);
    FE_EVT_ONLY(t0);
    g_launch_taken = 1;
-   g_wb_rom = rom;
+   if (wb_st())
+      wb_st()->pick = rom + 1;
    if (!g_pcfg.loading_art)
       return;
    if (!reused)
@@ -8228,9 +8254,10 @@ static void clip_title_hd(char *t, int px)
 void ui_loading_update(const char *stage, unsigned done, unsigned total)
 {
    unsigned now = sceKernelGetSystemTimeLow();
-   int changed, ty = 74, sy = 102, by = 126;
+   int changed, ty = 74, sy = 102, by = 126, shown;
    char amount[48];
    const ui_skin *s;
+   volatile wb_state *w;
    if (!g_loading.active) return;
    changed = !g_loading.count ||
              strcmp(stage, g_loading.stage[g_loading.count - 1]) != 0;
@@ -8245,16 +8272,17 @@ void ui_loading_update(const char *stage, unsigned done, unsigned total)
    if (!changed && now - g_loading.drawn_at < 100000 && done != total)
       return;
    g_loading.drawn_at = now;
-   g_thm = g_wb_shown ? wb_theme()
-                      : (g_pcfg.theme == 1) ? &THM_LIGHT : &THM_DARK;
+   w = wb_st();
+   shown = w ? w->shown : 0;
+   g_thm = shown ? wb_theme() : (g_pcfg.theme == 1) ? &THM_LIGHT : &THM_DARK;
    s = skin_of(g_pcfg.console);
    vid_overlay_begin(1);
 
    /* Background. */
    vid_rect(0, 0, VID_SCR_W, VID_SCR_H,
             g_theme_black ? 0x0000 : C_BG_TOP, 255);
-   if (g_wb_shown)
-      vid_image_px(0, 0, VID_SCR_W, VID_SCR_H, g_wb_tex, WB_TEX_W, WB_TEX_W);
+   if (shown)
+      vid_image_px(0, 0, VID_SCR_W, VID_SCR_H, wb_tex(), WB_TEX_W, WB_TEX_W);
    else if (vid_ambient_image(0, 0, VID_SCR_W, VID_SCR_H, 255))
       vid_rect(0, 0, VID_SCR_W, VID_SCR_H, C_BG_TOP, LOAD_SCRIM);
    else
@@ -8264,7 +8292,7 @@ void ui_loading_update(const char *stage, unsigned done, unsigned total)
                                        : LOAD_PAL_RAMP_DARK, 0);
       browser_cart(240, 180, s);
    }
-   if (!g_wb_shown)
+   if (!shown)
       vid_gradient_a(0, 232, VID_SCR_W, 40, C_BG_TOP, 0, LOAD_FOOT_RAMP);
 
    /* Chrome: wordmark, console card, the busy ring -- the browser's header
@@ -8275,10 +8303,10 @@ void ui_loading_update(const char *stage, unsigned done, unsigned total)
    /* Title, stage, amount, progress in the console's colour.  On the
     * Shelf's plate (wb_launch) the title is centred under the moon's cover
     * and the rest follows it down. */
-   if (g_wb_shown == 2)
+   if (shown == 2)
    {
-      if (g_wb_aw)
-         wb_cover_draw();
+      if (w->aw)
+         wb_cover_draw(w->aw, w->ah);
       ty = 130; sy = 156; by = 180;
       vid_text_hd((VID_SCR_W - vid_text_hd_w(g_loading.title)) / 2, ty,
                   g_loading.title, C_SEL);
@@ -10292,7 +10320,8 @@ int ui_browser(const char *rom_dir, char *out, size_t out_sz,
                int *out_state_slot, fe_console_t *console_out)
 {
    int rc;
-   g_wb_have = g_wb_tried = 0;    /* a game may have drawn over the plate */
+   if (wb_st())                   /* a game may have drawn over the plate */
+      wb_st()->have = wb_st()->tried = 0;
    g_bl = (browser_lists *)calloc(1, sizeof(*g_bl));
    if (!g_bl)
    {
