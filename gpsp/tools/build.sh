@@ -713,6 +713,8 @@ if [ "$ONLINE" = 1 ]; then
   # Open rooms, the multiplayer game list (psp/rooms/, docs/OPEN-ROOMS.md)
   ROOMS_PRX_SHA=$(sha256sum "$ROOT/psp/rooms/gbadhoc_rooms.prx" 2>/dev/null | cut -d' ' -f1)
   [ -n "$ROOMS_PRX_SHA" ] || die "psp/rooms/gbadhoc_rooms.prx missing (ONLINE=1 Open rooms module)"
+  [ -f "$ROOT/psp/usb/gbadhoc_usb.prx" ] || die "psp/usb/gbadhoc_usb.prx missing (ONLINE=1 USB connection module)"
+  [ -f "$ROOT/psp/usbnet/gbadhoc_usbnet.prx" ] || die "psp/usbnet/gbadhoc_usbnet.prx missing (ONLINE=1 USB connection module)"
 fi
 IMG_ID=$(docker image inspect --format '{{index .RepoDigests 0}}' "$DOCKER_IMAGE" 2>/dev/null \
          || docker image inspect --format '{{.Id}}' "$DOCKER_IMAGE" 2>/dev/null)
@@ -755,6 +757,7 @@ if [ -n "$OUTDIR" ]; then
   cp "$ROOT/psp/home/gbadhoc_home.prx" "$OUTDIR/" 2>/dev/null
   [ "$ONLINE" = 1 ] && cp "$ROOT/psp/online/gbadhoc_online.prx" "$OUTDIR/" 2>/dev/null
   [ "$ONLINE" = 1 ] && cp "$ROOT/psp/rooms/gbadhoc_rooms.prx" "$OUTDIR/" 2>/dev/null
+  [ "$ONLINE" = 1 ] && cp "$ROOT/psp/usbnet/gbadhoc_usbnet.prx" "$ROOT/psp/usb/gbadhoc_usb.prx" "$OUTDIR/" 2>/dev/null
   note "staged to $OUTDIR"
 fi
 

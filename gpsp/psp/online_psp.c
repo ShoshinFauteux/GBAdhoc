@@ -142,7 +142,8 @@ static int prx_load(void)
    if (O.loaded)
       return 0;
    mem_evt("load_begin", 0);
-   snprintf(path, sizeof(path), s_prx_fmt, g_dir_base);
+   /* the module file: the USB build for USB (via PC) (online_usb.c) */
+   online_prx_path(path, s_prx_fmt, O.cfg.wifi);
    O.mod = sceKernelLoadModule(path, 0, NULL);
    if (O.mod < 0)
    {
@@ -173,6 +174,7 @@ static int prx_load(void)
    link.api = &O.api;
    link.ui = &g_ui; link.ui2 = ol_ui2();   /* v8: the baked UI (end of file) */
    link.mm = &g_mm;
+   link.dir = g_dir_base;                  /* v9: gbadhoc_usb.prx lives there */
    arg[0] = &link;
    rc = sceKernelStartModule(O.mod, sizeof(arg), arg, &st, sm_opt());
    if (rc < 0 || st < 0 || O.api.magic != OL_MAGIC_API ||
@@ -337,6 +339,9 @@ static void list_wifi(void)
 #define list_wifi() ((void)0)
 #endif
 
+/* the picker's USB choice is the module's (mgift_net.h, online_link.h) */
+typedef char online_usb_check[MGNET_USB == OL_NET_USB ? 1 : -1];
+
 /* Wi-Fi first (the net modules the module imports from), then the module,
  * then its session; every failure undoes exactly what was done. */
 int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
@@ -345,7 +350,7 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
    O.why[0] = 0;
    if (online_psp_is_up())
       return 0;
-   if (g_mm_open && O.loaded && mgnet_wifi_is_up())
+   if (g_mm_open && O.loaded && online_net_is_up(O.cfg.wifi))
    {
       /* matchmaking brought Wi-Fi and the module up already, and keeps
        * them on a failure: its screen says what happened */
@@ -370,7 +375,7 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
              O.cfg.wifi);
       return -1;
    }
-   rc = mgnet_wifi_up(O.cfg.wifi, 30000000u);
+   rc = online_net_up(O.cfg.wifi);
    if (rc == MGNET_ERR_CANCELLED)
    {
       snprintf(O.why, sizeof(O.why), "%s", s_cancelled);
@@ -533,9 +538,9 @@ int online_psp_mm_open(int wifi, int adapter)
       snprintf(O.why, sizeof(O.why), "%s", s_nowifi);
       return -1;
    }
-   if (!mgnet_wifi_is_up())
+   if (!online_net_is_up(wifi))
    {
-      rc = mgnet_wifi_up(wifi, 30000000u);
+      rc = online_net_up(wifi);
       if (rc != MGNET_OK)
       {
          if (rc == MGNET_ERR_CANCELLED)

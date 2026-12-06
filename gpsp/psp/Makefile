@@ -284,7 +284,7 @@ ifeq ($(ONLINE),1)
 # the session code is gbadhoc_online.prx (online/), loaded on demand: only
 # the loader and the configuration are in the EBOOT (online_psp.c)
 FE_TAIL_OBJS += online_psp.o
-ONLINE_PRX = online/gbadhoc_online.prx rooms/gbadhoc_rooms.prx
+ONLINE_PRX = online/gbadhoc_online.prx rooms/gbadhoc_rooms.prx usbnet/gbadhoc_usbnet.prx usb/gbadhoc_usb.prx
 CFLAGS += -DGBADHOC_ONLINE
 endif
 # MGIFT (default 1; MGIFT=0 compiles it out): Mystery Gift, the Wonder Card
@@ -333,10 +333,16 @@ endif
 # (A player build's 2,636 B of it in the pinned warm tail are row pins since
 # code-health C3-5: `@pin apb_*` in psp/layout/hot_order.txt.)
 endif
-# Open rooms, the EBOOT's part (rooms_psp.c): LAST in the frontend's tail, so
+# Open rooms, the EBOOT's part (rooms_psp.c): last but online_usb.o in the tail, so
 # its code sits in the gap before `pin core` and moves nothing.
 ifeq ($(ONLINE),1)
 FE_TAIL_OBJS += rooms_psp.o
+endif
+# USB connection mode's EBOOT lines (docs/USB-LINK.md, online_usb.c): after
+# rooms_psp.o, the very last of the tail (claude/release-next), so neither Open
+# rooms' objects nor any before them move.
+ifeq ($(ONLINE),1)
+FE_TAIL_OBJS += online_usb.o
 endif
 # NOTE: deliberately NO -lpspnet / -lpsputility here.  build.mak's default
 # tail links -lpspnet, and gcc's implicit spec closure links libpsputility
@@ -594,7 +600,7 @@ DEPS := $(OBJS:.o=.d) $(GB_CORE_OBJS:.o=.d)
 # `clean` is build.mak's; the .d files are ours, so sweep them too or a
 # stale one outlives the object it describes.  The GB core's objects are
 # not in OBJS (only their linked product is), so they are ours as well.
-clean: clean-deps clean-me clean-home clean-online clean-rooms clean-gbcore
+clean: clean-deps clean-me clean-home clean-online clean-rooms clean-usbnet clean-usb clean-gbcore
 clean-deps:
 	-@rm -f $(DEPS) gbadhoc.ld gbadhoc.ld.default groups.ld ro.ld pins.ld
 clean-gbcore:
@@ -642,6 +648,18 @@ rooms/gbadhoc_rooms.prx:
 	$(MAKE) -C rooms
 clean-rooms:
 	-$(MAKE) -C rooms clean
+# USB connection mode (docs/USB-LINK.md): the kernel module that makes the
+# PSP a USB device for GBAdhoc Link; the online PRX loads it for a USB session.
+.PHONY: usbnet/gbadhoc_usbnet.prx clean-usbnet
+usbnet/gbadhoc_usbnet.prx:
+	$(MAKE) -C usbnet
+clean-usbnet:
+	-$(MAKE) -C usbnet clean
+.PHONY: usb/gbadhoc_usb.prx clean-usb
+usb/gbadhoc_usb.prx:
+	$(MAKE) -C usb
+clean-usb:
+	-$(MAKE) -C usb clean
 .PHONY: home/gbadhoc_home.prx clean-home
 home/gbadhoc_home.prx:
 	$(MAKE) -C home

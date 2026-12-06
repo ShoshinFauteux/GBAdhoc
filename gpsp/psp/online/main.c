@@ -7,6 +7,14 @@
  * on this LAN that is the configured one is used at its LAN address (routers
  * without NAT hairpin).  No answer: exactly as before.  Wi-Fi association stays in the EBOOT (mgift_net.c, shared with
  * Mystery Gift) and is reached through the host table.
+ *
+ * USB MODE (docs/USB-LINK.md): these same sources, built with -DOL_USB, are
+ * gbadhoc_usbnet.prx, which the EBOOT loads instead of this module when the
+ * Network choice is USB (via PC) (online_link.h OL_NET_USB).  There ol_net.h,
+ * force-included here and into mm.c, sends every sceNetInet call over the USB
+ * cable (psp/usbnet/), and the OL_USB blocks below take the name lookup, the
+ * private address, "is the link up" and the chip from it.  The Wi-Fi build
+ * has none of it.
  */
 #include <pspsdk.h>
 #include <pspkernel.h>
@@ -26,6 +34,10 @@ PSP_MODULE_INFO("gbadhoc_online", 0, 1, 0);
 const online_host *g_ol_host;
 const online_ui *g_ol_ui;                /* v7 */
 const online_ui2 *g_ol_ui2;              /* v8: the baked UI */
+#ifdef OL_USB
+static const char *g_ol_dir;             /* v9: the app's folder */
+static int g_mm_live;                    /* matchmaking holds the USB link too */
+#endif
 
 
 #define ONLINE_PORT 27500
@@ -227,6 +239,10 @@ static int resolve(uint32_t *ip, uint16_t *port)
       if (parse_ip(tmp, &p2))
          *port = p2;
    }
+#ifdef OL_USB
+   if (g_oln)
+      return g_oln->resolve(host, ip);
+#endif
    if (!O.resolver_up)
    {
       rc = sceNetResolverInit();
@@ -286,7 +302,22 @@ static void ol_down(void)
       sceNetResolverTerm();
       O.resolver_up = 0;
    }
+#ifdef OL_USB
+   if (!g_mm_live)
+      oln_usb_down();
+#endif
 }
+
+#ifdef OL_USB
+/* USB mode up (gbadhoc_usb.prx, GBAdhoc Link), as the EBOOT brings Wi-Fi up */
+static int usb_up(const online_cfg *cfg, const char *build, char *why, unsigned why_cap)
+{
+   (void)cfg;                   /* this build is loaded only for USB (via PC) */
+   return oln_usb_up(g_ol_dir, build ? build : "", why, why_cap) != 0;
+}
+#else
+#define usb_up(cfg, build, why, cap) 0
+#endif
 
 static int ol_up(const online_cfg *cfg, int is_host, const char *build,
                  unsigned timeout_ms, char *why, unsigned why_cap)
@@ -307,6 +338,8 @@ static int ol_up(const online_cfg *cfg, int is_host, const char *build,
    O.bcast[0] = O.bcast[1] = 0;
    memset(&D, 0, sizeof(D));     /* an invite skips to have_server */
    O.port = 0;
+   if (usb_up(cfg, build, why, why_cap))
+      return -1;
    {
       int nsym = inv_count(cfg->room);
       if (nsym == INV_SHORT || nsym == INV_LONG)
@@ -442,7 +475,11 @@ have_server:
    {
       uint16_t dummy;
       char ipb[24];
+#ifdef OL_USB
+      snprintf(ipb, sizeof(ipb), "%s:1", g_oln ? g_oln->ip() : g_ol_host->local_ip());
+#else
       snprintf(ipb, sizeof(ipb), "%s:1", g_ol_host->local_ip());
+#endif
       rc_cfg.priv_ip_be = parse_ip(ipb, &dummy);
    }
    /* HOME RELAY DISCOVERY: 255.255.255.255 and this LAN's /24 broadcast
@@ -589,6 +626,10 @@ static void ol_iface(nd_transport *out)
  * dead room. */
 static int ol_connected(void)
 {
+#ifdef OL_USB
+   return O.rt != NULL && (g_oln ? g_oln->ok() : g_ol_host->wifi_is_up()) &&
+          relay_transport_server_silent_us(O.rt) < 30000000ull;
+#endif
    return O.rt != NULL && g_ol_host->wifi_is_up() &&
           relay_transport_server_silent_us(O.rt) < 30000000ull;
 }
@@ -651,6 +692,19 @@ static char ol_text(char *out, unsigned cap)
    return 'R';
 }
 
+#ifdef OL_USB
+/* the path, then the cable's own round trip (" \x89 USB 1 ms"), or
+ * "Online CODE  USB lost" when GBAdhoc Link stops answering */
+static char ol_text_usb(char *out, unsigned cap)
+{
+   char k = ol_text(out, cap);
+   if (g_oln && O.rt && cap && g_oln->chip(out, cap, relay_transport_code(O.rt)))
+      return 'U';
+   return k;
+}
+#define ol_text ol_text_usb
+#endif
+
 static void ol_status(char *out, unsigned cap) { (void)ol_text(out, cap); }
 
 /* v6: the side lane.  Sent with the transport's own send_to, so it takes the
@@ -711,6 +765,10 @@ static void ol_stats_evt(const char *at)
        (unsigned)s.bursts, (unsigned)s.directs, (unsigned)s.stalls,
        (unsigned)s.located, O.invite, (unsigned)s.lan_relay, (unsigned)s.side_rx,
        (unsigned)s.side_drop, D.tx_fail);
+#ifdef OL_USB
+   if (g_oln)
+      g_oln->stats_evt(at);
+#endif
 }
 
 /* v7: matchmaking.  The gateway lives beside the relay: the same name,
@@ -723,18 +781,31 @@ static int ol_mm_open(const online_cfg *cfg, int quick, char *why, unsigned why_
    why[0] = 0;
    if (!O.rt)
       O.cfg = *cfg;
+   if (usb_up(cfg, "gbadhoc-mm", why, why_cap))
+      return -1;
    rc = resolve(&ip, &port);
    if (rc != 0)
    {
       snprintf(why, why_cap, "server name not found 0x%08X", (unsigned)rc);
       return -1;
    }
+#ifdef OL_USB
+   rc = mm_open_at(ip, port, quick, why, why_cap);
+   g_mm_live = rc == 0 && g_oln;
+   if (rc != 0 && !O.rt)
+      ol_down();                /* a USB link brought up for this list */
+   return rc;
+#else
    return mm_open_at(ip, port, quick, why, why_cap);
+#endif
 }
 
 static void ol_mm_close(void)
 {
    mm_close();
+#ifdef OL_USB
+   g_mm_live = 0;
+#endif
    if (!O.rt)
       ol_down();                /* the resolver up() may have left */
 }
@@ -749,6 +820,11 @@ int module_start(SceSize args, void *argp)
        l->host->version != OL_VERSION || l->host->size != sizeof(online_host) || !l->api ||
        !l->ui || !l->mm || !l->ui2 || l->ui2->size != sizeof(online_ui2))
       return OL_ERR_ABI;
+#ifdef OL_USB
+   if (!l->dir)
+      return OL_ERR_ABI;
+   g_ol_dir = l->dir;
+#endif
    g_ol_host = l->host;
    g_ol_ui = l->ui;
    g_ol_ui2 = l->ui2;
@@ -788,7 +864,13 @@ int module_stop(SceSize args, void *argp)
 {
    (void)args;
    (void)argp;
+#ifdef OL_USB
+   mm_close();
+   g_mm_live = 0;
+   ol_down();               /* never leave a socket or the USB link behind */
+#else
    ol_down();               /* never leave Wi-Fi or a socket behind */
    mm_close();
+#endif
    return 0;
 }

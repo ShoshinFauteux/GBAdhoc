@@ -31,7 +31,7 @@
 #define OL_MAGIC_HOST 0x474F4C48u   /* 'GOLH' */
 #define OL_MAGIC_API  0x474F4C41u   /* 'GOLA' */
 /* Bump on ANY change to either table or to the semantics of a call. */
-#define OL_VERSION    9u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
+#define OL_VERSION    10u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
                               5: host.cancel (HW-1 r4-L3: the LINKING screen's O cancel).
                               6: api.side_* (the link session's side lane online).
                               7: matchmaking: link.ui, link.mm (the v6 tables keep
@@ -39,8 +39,20 @@
                               8: link.ui2, the baked UI (pieces, pictures, covers)
                               9: Open rooms (gbadhoc_rooms.prx): mm.panel(NULL)
                                  = online_mm_ext, ui2.logo, ui2.picture 3/4,
-                                 ui2.cover_ram; mm out act OL_MM_RESUME, crumb "" */
+                                 ui2.cover_ram; mm out act OL_MM_RESUME, crumb ""
+                                 (claude/server-browser); separately, link.dir and
+                                 online_cfg.wifi == OL_NET_USB: USB mode
+                                 (claude/usb-link).  Both branches took 9.
+                              10: both 9s together (claude/release-next): the
+                                 Open rooms tables and link.dir/USB mode in one
+                                 EBOOT and its three user modules */
 #define OL_ERR_ABI    (-0x4F4C)
+
+/* v9: online_cfg.wifi's value for Network: USB (via PC), above the XMB's ten
+ * connection slots.  The module then reaches the network through
+ * gbadhoc_usb.prx and GBAdhoc Link on a PC (docs/USB-LINK.md); the EBOOT
+ * leaves Wi-Fi off.  CONFIG.INI online_wifi = 11. */
+#define OL_NET_USB    11
 
 /* v7: the EBOOT's overlay drawing (video_psp.h), for the matchmaking screens
  * the module draws (online_mm_api frame, panel).  Called only inside the
@@ -309,6 +321,7 @@ typedef struct online_link
    const online_ui *ui;         /* v7: the EBOOT's drawing */
    online_mm_api *mm;           /* v7: filled by module_start */
    const online_ui2 *ui2;       /* v8: the baked UI */
+   const char *dir;             /* v9: the app's folder (gbadhoc_usb.prx is there) */
 } online_link;
 
 #endif

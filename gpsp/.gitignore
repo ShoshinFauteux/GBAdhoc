@@ -58,6 +58,10 @@ psp/me/gbadhoc_me.prx
 psp/home/gbadhoc_home.prx
 psp/online/gbadhoc_online.prx
 psp/rooms/gbadhoc_rooms.prx
+psp/usb/gbadhoc_usb.prx
+psp/usbnet/gbadhoc_usbnet.prx
+psp/usbnet/gbadhoc_usbnet.elf
+psp/usb/gbadhoc_usb.elf
 psp/home/gbadhoc_home.elf
 .build-elf.nm
 

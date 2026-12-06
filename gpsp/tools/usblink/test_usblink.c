@@ -1,0 +1,346 @@
+/* test_usblink.c -- USB connection mode's host tests (docs/USB-LINK.md):
+ *   wire    records and batches round-trip; the PAD rule; malformed input
+ *   ring    the SPSC ring against a model, 200k random steps
+ *   batch   the module's two jobs (tx -> transfer, transfer -> rx)
+ *   sockets two PSP sockets through the fake cable and the real helper core
+ *           to two local UDP echo sockets: demux, ports, broadcast flag,
+ *           a lookup of "localhost", a helper restart (sockets re-opened)
+ * Exit 0 = all PASS.  The relay session over the cable is run_e2e.sh. */
+#define _DEFAULT_SOURCE
+#include "usbfake.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int g_fail;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d ", __FILE__, __LINE__); \
+   printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
+
+static uint32_t rnd_state = 12345;
+static uint32_t rnd(void)
+{
+   rnd_state ^= rnd_state << 13;
+   rnd_state ^= rnd_state >> 17;
+   rnd_state ^= rnd_state << 5;
+   return rnd_state;
+}
+
+/* ---- wire ------------------------------------------------------------------- */
+static void test_wire(void)
+{
+   uint8_t b[GLW_XFER_MAX], pay[GLW_PLEN_MAX];
+   uint32_t len, pos, i, k, plen[64], nrec;
+   glw_rec r;
+   int iter, bad = 0, pads = 0;
+   for (iter = 0; iter < 20000; iter++)
+   {
+      len = GLW_BATCH_HDR;
+      nrec = 0;
+      for (;;)
+      {
+         uint32_t p = rnd() % 5 == 0 ? rnd() % (GLW_PLEN_MAX + 1) : rnd() % 80;
+         if (len + glw_rec_size(p) > GLW_FILL_MAX || nrec == 64)
+            break;
+         for (i = 0; i < p; i++)
+            pay[i] = (uint8_t)(i * 7 + nrec);
+         len += glw_rec_write(b + len, GLW_DGRAM, (uint8_t)(nrec & 3), (const uint8_t *)"\x7f\0\0\1",
+                              (uint16_t)(1000 + nrec), (uint16_t)nrec, pay, (uint16_t)p);
+         plen[nrec++] = p;
+      }
+      glw_batch_begin(b, (uint16_t)iter);
+      k = glw_batch_end(b, len);
+      if ((k & 63u) == 0 || k > GLW_XFER_MAX)
+         bad++;
+      if (k != len)
+         pads++;
+      CHECK(glw_batch_check(b, k) == k, "batch_check %u", k);
+      pos = GLW_BATCH_HDR;
+      for (i = 0; i < nrec; i++)
+      {
+         if (glw_next(b, k, &pos, &r) != 1 || r.type != GLW_DGRAM || r.plen != plen[i] ||
+             r.port != 1000 + i || r.aux != i || r.sock != (i & 3) || memcmp(r.ip, "\x7f\0\0\1", 4))
+         {
+            bad++;
+            break;
+         }
+         for (len = 0; len < r.plen; len++)
+            if (r.payload[len] != (uint8_t)(len * 7 + i))
+            {
+               bad++;
+               break;
+            }
+      }
+      if (k != pos)                              /* the PAD record is last */
+      {
+         if (glw_next(b, k, &pos, &r) != 1 || r.type != GLW_PAD)
+            bad++;
+      }
+      if (glw_next(b, k, &pos, &r) != 0)
+         bad++;
+   }
+   CHECK(bad == 0, "wire: %d bad batches", bad);
+   CHECK(pads > 0, "wire: the PAD rule never fired");
+   /* malformed input never reads out of bounds (ASan watches) and is refused */
+   for (iter = 0; iter < 50000; iter++)
+   {
+      uint32_t n = rnd() % (GLW_XFER_MAX + 8), m;
+      uint8_t *g = malloc(n ? n : 1);
+      for (i = 0; i < n; i++)
+         g[i] = (uint8_t)rnd();
+      if (n >= 8 && rnd() % 2)
+      {
+         glw_put32(g, GLW_MAGIC);
+         glw_put16(g + 4, (uint16_t)(n & ~3u));
+      }
+      m = glw_batch_check(g, n);
+      pos = GLW_BATCH_HDR;
+      while (m && glw_next(g, m, &pos, &r) == 1)
+         CHECK(r.payload + r.plen <= g + m, "record past the batch");
+      free(g);
+   }
+   printf("%s wire\n", g_fail ? "FAIL" : "PASS");
+}
+
+/* ---- ring ------------------------------------------------------------------- */
+static void test_ring(void)
+{
+   static union { gl_link L; uint8_t b[16384]; } blk;
+   uint8_t data[700], *p;
+   /* the model: a FIFO of (len, first byte) */
+   static uint32_t mlen[100000];
+   static uint8_t mfirst[100000];
+   uint32_t mh = 0, mt = 0, i, step, puts = 0, fulls = 0;
+   int f0 = g_fail;
+   gl_link_layout(&blk.L, sizeof(blk.b), 1024, 4096 + 1020);
+   for (step = 0; step < 200000; step++)
+   {
+      if (rnd() % 2)
+      {
+         uint32_t n = rnd() % (rnd() % 8 == 0 ? 600 : 40), a = n ? rnd() % (n + 1) : 0;
+         memset(data, (int)(step & 0xFF), n);
+         if (gl_ring_put2(&blk.L.rx, &blk.L, data, a, data + a, n - a) == 0)
+         {
+            mlen[mh % 100000] = n;
+            mfirst[mh % 100000] = (uint8_t)step;
+            mh++;
+            puts++;
+         }
+         else
+            fulls++;
+      }
+      else
+      {
+         int32_t n = gl_ring_peek(&blk.L.rx, &blk.L, &p);
+         if (mh == mt)
+            CHECK(n < 0, "ring: item in an empty ring");
+         else
+         {
+            CHECK(n == (int32_t)mlen[mt % 100000], "ring: len %d vs %u", n, mlen[mt % 100000]);
+            for (i = 0; n > 0 && i < (uint32_t)n; i++)
+               if (p[i] != mfirst[mt % 100000])
+               {
+                  CHECK(0, "ring: byte");
+                  break;
+               }
+            if (n >= 0)
+               gl_ring_pop(&blk.L.rx, (uint32_t)n);
+            mt++;
+         }
+      }
+      if (g_fail > f0 + 3)
+         break;
+   }
+   CHECK(fulls > 100 && puts > 50000, "ring: not exercised (puts %u fulls %u)", puts, fulls);
+   printf("%s ring puts=%u fulls=%u\n", g_fail > f0 ? "FAIL" : "PASS", puts, fulls);
+}
+
+/* ---- the module's jobs ------------------------------------------------------ */
+static void test_batch(void)
+{
+   static union { gl_link L; uint8_t b[32768]; } blk;
+   uint8_t rec[GLW_REC_HDR + GLW_PLEN_MAX], out[GLW_XFER_MAX], pay[GLW_PLEN_MAX];
+   uint32_t sent = 0, got = 0, n, xfers = 0, maxlen = 0;
+   int f0 = g_fail;
+   int round;
+   gl_link_layout(&blk.L, sizeof(blk.b), 8192, 16384);
+   for (round = 0; round < 2000; round++)
+   {
+      int k = (int)(rnd() % 12);
+      while (k-- > 0)
+      {
+         uint16_t p = (uint16_t)(rnd() % 3 == 0 ? 584 : rnd() % 90);
+         uint32_t sz = glw_rec_write(rec, GLW_DGRAM, 1, NULL, 9, (uint16_t)sent, pay, p);
+         (void)sz;
+         if (gl_ring_put2(&blk.L.tx, &blk.L, rec, GLW_REC_HDR, pay, p) != 0)
+            break;
+         sent++;
+      }
+      while ((n = gl_batch_from_tx(&blk.L, &blk.L, out, (uint16_t)xfers)) != 0)
+      {
+         uint32_t pos = GLW_BATCH_HDR;
+         glw_rec r;
+         xfers++;
+         CHECK((n & 63u) != 0 && n <= GLW_XFER_MAX, "transfer length %u", n);
+         if (n > maxlen)
+            maxlen = n;
+         CHECK(glw_batch_check(out, n) == n, "batch from tx");
+         while (glw_next(out, n, &pos, &r) == 1)
+            if (r.type == GLW_DGRAM)
+            {
+               CHECK(r.aux == (uint16_t)got, "order: %u vs %u", r.aux, got);
+               got++;
+            }
+         CHECK(gl_rx_store(&blk.L, &blk.L, out, n, 7) == 0, "rx store");
+         {
+            uint8_t *p;
+            int32_t m = gl_ring_peek(&blk.L.rx, &blk.L, &p);
+            CHECK(m == (int32_t)(n + 4) && glw_get32(p) == 7 && !memcmp(p + 4, out, n), "rx item");
+            gl_ring_pop(&blk.L.rx, (uint32_t)m);
+         }
+      }
+   }
+   CHECK(got == sent && sent > 5000, "batch: sent %u got %u", sent, got);
+   printf("%s batch records=%u transfers=%u largest=%u\n", g_fail > f0 ? "FAIL" : "PASS", sent,
+          xfers, maxlen);
+}
+
+/* ---- sockets through the fake cable and the real helper -------------------------- */
+static glh_sock echo_open(uint16_t *port)
+{
+   struct sockaddr_in a;
+   socklen_t al = sizeof(a);
+   glh_sock s = socket(AF_INET, SOCK_DGRAM, 0);
+   memset(&a, 0, sizeof(a));
+   a.sin_family = AF_INET;
+   a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+   bind(s, (struct sockaddr *)&a, sizeof(a));
+   getsockname(s, (struct sockaddr *)&a, &al);
+   *port = ntohs(a.sin_port);
+   glh_set_nonblock(s);
+   return s;
+}
+
+/* answer every datagram with "<tag>" + the datagram */
+static void echo_serve(glh_sock s, char tag)
+{
+   uint8_t b[1600];
+   struct sockaddr_in a;
+   socklen_t al = sizeof(a);
+   int n;
+   while ((n = (int)recvfrom(s, b + 1, sizeof(b) - 1, 0, (struct sockaddr *)&a, &al)) > 0)
+   {
+      b[0] = (uint8_t)tag;
+      sendto(s, b, (size_t)n + 1, 0, (struct sockaddr *)&a, al);
+      al = sizeof(a);
+   }
+}
+
+static void test_sockets(void)
+{
+   un_core *c = usbfake_core();
+   uint16_t pa, pb;
+   glh_sock ea = echo_open(&pa), eb = echo_open(&pb);
+   int fa, fb, i, got_a = 0, got_b = 0, wrong = 0, f0 = g_fail;
+   uint32_t lo = htonl(INADDR_LOOPBACK), ip;
+   uint8_t buf[1600];
+   uint64_t t0;
+   char st[400];
+   CHECK(usbfake_up(3000) == 0, "link up");
+   fa = un_socket(c);
+   fb = un_socket(c);
+   CHECK(un_set_broadcast(c, fa, 1) == 0, "broadcast flag");
+   CHECK(un_bind(c, fa, 0) == 0 && un_port(c, fa) != 0, "bind a");
+   CHECK(un_bind(c, fb, 0) == 0 && un_port(c, fb) != 0, "bind b");
+   {
+      /* a port the PC already uses is refused with EADDRINUSE */
+      int fc = un_socket(c);
+      CHECK(un_bind(c, fc, pa) != 0 && c->err == UN_EADDRINUSE, "bind in use: err %d", c->err);
+      un_close(c, fc);
+   }
+   /* ten datagrams per socket per "frame", drained every frame: a busy
+    * session is ~2 per frame */
+   t0 = glh_now_us();
+   i = 0;
+   while ((got_a < 300 || got_b < 300) && glh_now_us() - t0 < 3000000u)
+   {
+      uint16_t port;
+      int n, k;
+      for (k = 0; k < 10 && i < 300; k++, i++)
+      {
+         uint8_t m[64];
+         memset(m, i & 0xFF, sizeof(m));
+         CHECK(un_sendto(c, fa, lo, pa, m, 20 + (size_t)(i % 40)) > 0, "send a");
+         CHECK(un_sendto(c, fb, lo, pb, m, 1 + (size_t)(i % 7)) > 0, "send b");
+      }
+      usbfake_pump();
+      echo_serve(ea, 'A');
+      echo_serve(eb, 'B');
+      usbfake_pump();
+      while ((n = un_recvfrom(c, fa, &ip, &port, buf, sizeof(buf))) > 0)
+      {
+         got_a++;
+         wrong += buf[0] != 'A' || port != pa || ip != lo;
+      }
+      while ((n = un_recvfrom(c, fb, &ip, &port, buf, sizeof(buf))) > 0)
+      {
+         got_b++;
+         wrong += buf[0] != 'B' || port != pb || ip != lo;
+      }
+   }
+   CHECK(got_a == 300 && got_b == 300 && !wrong, "echo a=%d b=%d wrong=%d", got_a, got_b, wrong);
+   CHECK(un_resolve(c, "localhost", &ip, 3000) == 0 && ip == lo, "resolve localhost");
+   CHECK(un_resolve(c, "no-such-host.invalid", &ip, 5000) != 0, "resolve .invalid");
+   /* the PING/PONG round trip was measured */
+   t0 = glh_now_us();
+   while (!c->pongs && glh_now_us() - t0 < 2500000u)
+   {
+      usbfake_pump();
+      un_service(c);
+   }
+   CHECK(c->pongs > 0, "no PONG");
+   /* a new helper instance: the PSP side opens its sockets again */
+   {
+      uint32_t r0 = c->reopens;
+      glh *g = usbfake_helper();
+      glh_close_all(g);
+      g->nonce ^= 0x5A5A5A5Au;
+      g->have_psp = 0;
+      t0 = glh_now_us();
+      while (c->reopens == r0 && glh_now_us() - t0 < 4000000u)
+      {
+         usbfake_pump();
+         un_service(c);
+      }
+      for (i = 0; i < 20; i++)
+         usbfake_pump();
+      CHECK(c->reopens > r0 && glh_sockets(g) == 2, "helper restart: reopens %u sockets %d",
+            c->reopens - r0, glh_sockets(g));
+   }
+   /* unplugged: the state says so within UN_LOST_US */
+   g_usbfake.unplugged = 1;
+   usbfake_pump();
+   CHECK(un_state(c) == UN_NO_CABLE, "unplugged state %d", un_state(c));
+   g_usbfake.unplugged = 0;
+   usbfake_pump();
+   un_close(c, fa);
+   un_close(c, fb);
+   for (i = 0; i < 5; i++)
+      usbfake_pump();
+   CHECK(glh_sockets(usbfake_helper()) == 0, "close: helper sockets %d",
+         glh_sockets(usbfake_helper()));
+   usbfake_stats(st, sizeof(st));
+   printf("%s sockets rtt_us=%u (%s)\n", g_fail > f0 ? "FAIL" : "PASS", c->rtt_us, st);
+   glh_closesock(ea);
+   glh_closesock(eb);
+}
+
+int main(void)
+{
+   test_wire();
+   test_ring();
+   test_batch();
+   test_sockets();
+   printf("%s usblink (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
+   return g_fail ? 1 : 0;
+}

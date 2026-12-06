@@ -126,16 +126,27 @@ int mgnet_pick(int sel, int dir)
    return Cslot[i < 0 ? Cn - 1 : i < Cn ? i : 0];
 }
 
+#ifndef GBADHOC_ONLINE
+/* (an online build has its own, with USB (via PC): online_psp.c, in the
+ * cold tail, so this group's pinned layout does not grow) */
 int mgnet_pick_saved(int sel, int dir)
 {
    int s = mgnet_pick(sel, dir);
    return s ? s : mgnet_pick(0, dir ? dir : 1);
 }
+#endif
 
 void mgnet_config_label(int sel, char *out, unsigned out_sz)
 {
    netData d;
 
+#ifdef GBADHOC_ONLINE
+   if (sel == MGNET_USB)
+   {
+      mgnet_usb_label(out, out_sz);       /* online_psp.c */
+      return;
+   }
+#endif
    if (sel > 0 && sceUtilityGetNetParam(sel, PSP_NETPARAM_NAME, &d) >= 0 &&
        d.asString[0])
       /* netData.asString is not promised to be NUL-terminated. */

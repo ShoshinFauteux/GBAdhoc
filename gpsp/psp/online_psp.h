@@ -54,6 +54,16 @@ const char *online_psp_room(void);     /* the 4 letters, once up */
 int  online_psp_room_mode(void);       /* RL_MODE_* the server reported */
 void online_psp_iface(nd_transport *out);
 void online_psp_down(void);
+/* USB (via PC) (online_usb.c, docs/USB-LINK.md): bring the network up for
+ * the Online choice `wifi` (Wi-Fi, or nothing for USB: MGNET_OK), and
+ * whether it is up. */
+int  online_net_up(int wifi);
+int  online_net_is_up(int wifi);
+/* prx_load's path (192 bytes) for the choice `wifi`: wifi_fmt
+ * ("%s/gbadhoc_online.prx"), or the USB build "%s/gbadhoc_usbnet.prx" for
+ * USB (via PC).  Out of line, so prx_load keeps its size and the session
+ * code after it its addresses. */
+void online_prx_path(char *path, const char *wifi_fmt, int wifi);
 int  online_psp_connected(void);
 /* EVT online_stats (heartbeat); nothing when no online session */
 void online_psp_stats_evt(const char *at);

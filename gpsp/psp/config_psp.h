@@ -251,7 +251,7 @@ typedef struct
     * (slots can have gaps).  0 is no connection: online play never uses
     * Mystery Gift's Automatic hotspot profile (mgnet_pick_saved, which turns
     * a 0 from an older config into the first saved slot; online_psp_up
-    * refuses 0). */
+    * refuses 0).  11 is USB (via PC) (MGNET_USB, docs/USB-LINK.md). */
    int  online_play;
    int  online_wifi;
    /* Screenshots (GitHub issue #13; Settings > Captures).
