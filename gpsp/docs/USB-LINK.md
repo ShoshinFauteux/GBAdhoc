@@ -12,9 +12,10 @@ so it is also the way to tell whether the radio is what makes a session slow.
 | piece | where | runs |
 |---|---|---|
 | the choice | `psp/online_usb.c` (`mgnet_pick_saved`, the label; last in the tail group so nothing moves) | the Online screen's Network row: saved Wi-Fi connections, then **USB (via PC)** (`online_wifi = 11`, `MGNET_USB` = `OL_NET_USB`) |
-| the EBOOT | `psp/online_psp.c`, `psp/online_usb.c` | skips Wi-Fi for USB (`online_net_up`); passes the app folder (`online_link.dir`, ABI v9) |
-| the socket seam | `psp/online/ol_net.{h,c}` | force-included into the online PRX's `main.c` and `mm.c`: every `sceNetInet*` call goes to the radio, or in USB mode to `usbnet_core.c` |
-| the PSP side of the link | `psp/online/usbnet_core.{h,c}` | sockets as wire records, the HELLO/PING handshake; portable, the host tests run it |
+| the EBOOT | `psp/online_psp.c`, `psp/online_usb.c` | skips Wi-Fi for USB (`online_net_up`); loads the online module's USB build instead of the Wi-Fi one (`online_prx_path`); passes the app folder (`online_link.dir`, ABI v9) |
+| the USB build of the online module | `psp/usbnet/` (`gbadhoc_usbnet.prx`) | the online sources (`psp/online/`) built with `-DOL_USB` plus `usbnet.c` and `usbnet_core.c`; loaded only for USB, so `gbadhoc_online.prx` (Wi-Fi) has no USB code and the same load size as before |
+| the socket seam | `psp/online/ol_net.h` | force-included into `main.c` and `mm.c` of the USB build only: every `sceNetInet*` call goes to `usbnet.c`, whose functions have sceNetInet's shapes |
+| the PSP side of the link | `psp/usbnet/usbnet_core.{h,c}` | sockets as wire records, the HELLO/PING handshake; portable, the host tests run it |
 | the kernel module | `psp/usb/` (`gbadhoc_usb.prx`) | registers a vendor USB device (054C:01CF, two bulk endpoints) and moves bytes between the endpoints and two rings; loaded with `kuKernelLoadModule` only for a USB session |
 | the contract | `psp/usb/usblink.h` (shared block, rings), `psp/usb/usblink_wire.h` (the bytes) | |
 | GBAdhoc Link | `tools/usblink/` | a library (`glh_link.h`: start, stop, status and log callbacks, its own threads, no globals) and the `gbadhoc-link` command line over it (`glh_main.c`); libusb-1.0; `build.sh` (Linux), `build-win.sh` (Windows: the static `.exe` and `libgbadhoc_link.a`) |
@@ -35,13 +36,18 @@ transfer ends with a short packet and no zero-length packets are needed.
 
 ## Memory
 
-No heap.  The online PRX takes a 48 KiB block from the user partition only
-while USB mode is up (Wi-Fi takes ~605 KiB of the same partition).  The kernel
+No heap.  A Wi-Fi session's online module is unchanged (load size 50,892 B).
+A USB session loads the USB build instead (60,664 B) plus a 48 KiB block from
+the user partition (Wi-Fi takes ~605 KiB of the same partition).  The kernel
 module is ~7.5 KiB on disk with 4 KiB of DMA bounce buffers and a 4 KiB
 thread stack in the kernel partition; it records the kernel partition's free
 size before and after it starts (`kfree0`, `kfree1`, `kmax1` in the
-`online_usb` event).  The USB code adds ~9.4 KiB to the online PRX's load
-size in every mode.
+`online_usb` event).
+
+`module_start` and the thread run with `$k1` = 0: the module is started on
+behalf of a user module, and the USB stack checks pointers against `$k1`
+(otherwise `sceUsbStart` answers 0x80243002, SCE_ERROR_USB_INVALID_ARGUMENT).
+A failed start shows both codes: "USB: bus X drv Y".
 
 ## Driver (Windows)
 
