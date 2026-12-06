@@ -48,7 +48,7 @@
 #ifdef GPSP_PERF_RIG
 #define RS_DRAW
 #else
-#define RS_DRAW __attribute__((section(".text.fe_cold")))
+#define RS_DRAW __attribute__((section(".text.fe_cold2")))
 #endif
 
 extern char g_dir_base[];

@@ -136,7 +136,7 @@ int osd_toast_up(void)
 
 /* Every toast queued goes (Open rooms' card over the game says it all:
  * online_link.h online_ui2.toast_drop). */
-__attribute__((section(".text.fe_cold"), noinline))
+__attribute__((section(".text.fe_cold2"), noinline))
 void osd_toast_drop(void)
 {
    toast_count = 0;

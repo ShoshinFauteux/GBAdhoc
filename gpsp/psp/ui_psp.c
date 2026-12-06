@@ -4997,6 +4997,46 @@ static ui_action screen_online(unsigned edges)
 
 /* FIND A MATCH / QUICK MATCH: the module draws the body (online_link.h,
  * api.mm_frame); a picked room or a match is today's Join / Create. */
+/* The screen's header, footer and the module's act.  Out of screen_mm, in
+ * the frontend tail's cold section: screen_mm keeps its footprint (with
+ * ui_mm_pad after it), so the functions after it -- ui_active, ui_capturing
+ * and ui_demo_start, which run every frame -- keep their addresses. */
+__attribute__((section(".fe_tail_cold"), noinline))
+static ui_action mm_act(const online_mm_out *out)
+{
+   if (!out->crumb || out->crumb[0])     /* "": a card over the game, no header */
+      ov_head(NULL, out->crumb ? out->crumb : s_ol_title);
+   footer(out->footer ? out->footer : VID_GLYPH_O " Back");
+   if (out->act == OL_MM_BACK)
+   {
+      screen_to(SCR_ONLINE);
+      g_cursor = OL_FIND;
+   }
+   else if (out->act == OL_MM_RESUME)
+   {
+      screen_to(SCR_MENU);           /* a card over the game: back to it */
+      return UI_ACT_RESUME;
+   }
+   else if (out->act == OL_MM_JOIN || out->act == OL_MM_HOST)
+   {
+      g_ol_req = out->act == OL_MM_HOST ? 1 : 2;
+      if (out->act == OL_MM_JOIN)
+      {
+         memcpy(g_ol_pick, out->code, 4);
+         g_ol_pick[4] = 0;
+      }
+      else
+         g_ol_random = 1;
+      online_psp_mm_ticket(out->ticket);
+      g_host_cable = ui_online_cable();
+      snprintf(g_join_group, sizeof(g_join_group), "%s", g_pcfg.group);
+      screen_to(SCR_MENU);
+      return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
+   }
+   return UI_ACT_NONE;
+}
+
+#define UI_MM_PAD 224
 static ui_action screen_mm(unsigned edges)
 {
    char net[48];
@@ -5007,36 +5047,10 @@ static ui_action screen_mm(unsigned edges)
    ov_backdrop(OV_SCRIM_DENSE);
    g_thm = wb_theme();               /* the module draws the ground */
    online_psp_mm_frame(&in, &out);
-   if (!out.crumb || out.crumb[0])
-      ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
-   footer(out.footer ? out.footer : VID_GLYPH_O " Back");
-   if (out.act == OL_MM_BACK)
-   {
-      screen_to(SCR_ONLINE);
-      g_cursor = OL_FIND;
-   }
-   else if (out.act == OL_MM_RESUME)
-   {
-      screen_to(SCR_MENU);           /* a card over the game: back to it */
-      return UI_ACT_RESUME;
-   }
-   else if (out.act == OL_MM_JOIN || out.act == OL_MM_HOST)
-   {
-      g_ol_req = out.act == OL_MM_HOST ? 1 : 2;
-      if (out.act == OL_MM_JOIN)
-      {
-         memcpy(g_ol_pick, out.code, 4);
-         g_ol_pick[4] = 0;
-      }
-      else
-         g_ol_random = 1;
-      online_psp_mm_ticket(out.ticket);
-      g_host_cable = ui_online_cable();
-      snprintf(g_join_group, sizeof(g_join_group), "%s", g_pcfg.group);
-      screen_to(SCR_MENU);
-      return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
-   }
-   return UI_ACT_NONE;
+   /* LAYOUT PAD: the bytes mm_act took (above), never run (no act is it) */
+   if (out.act == 0x4D4D)
+      __asm__ __volatile__(".space %0" : : "i"(UI_MM_PAD));
+   return mm_act(&out);
 }
 #endif
 
@@ -10998,9 +11012,9 @@ int ui_browser(const char *rom_dir, char *out, size_t out_sz,
  * called.  tools/layout/layout_lock.py does not see them: the build's
  * address check against the parent (docs/OPEN-ROOMS.md) does. */
 #ifdef GPSP_PERF_RIG
-#define UI_LAYOUT_PAD 136     /* a rig build's ui_browser is 24 B longer */
+#define UI_LAYOUT_PAD 172     /* a rig build's ui_browser is 24 B longer */
 #else
-#define UI_LAYOUT_PAD 112
+#define UI_LAYOUT_PAD 148
 #endif
 __attribute__((used, noinline)) static void ui_layout_pad(void)
 {

@@ -23,3 +23,17 @@ SECTIONS
   }
 }
 INSERT AFTER .text;
+
+/* .text.fe_cold2 (and its constants): cold code linked AFTER the syscall
+ * stubs (.sceStub.text), which per-frame code calls: code added here, unlike
+ * in the cold tail above, moves no stub (docs/LAYOUT-PINNING.md "The frontend
+ * tail's cold section").  It spends the gap before `pin ro` all the same. */
+SECTIONS
+{
+  .text.cold_tail2 :
+  {
+    *(.text.fe_cold2)
+    *(.text.fe_cold2_ro)
+  }
+}
+INSERT AFTER .sceStub.text;

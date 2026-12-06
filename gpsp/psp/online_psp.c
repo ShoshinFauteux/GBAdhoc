@@ -667,8 +667,8 @@ static void cycle_test(int n)
  * at the end so the harness reads above keep their lines
  * (tools/refactor/generated/harness_keys.tsv).  v9: the logo, the game
  * list's plates (ui_rooms_picture) and a cover cache in RAM, for Open rooms. */
-#define OL_RO   __attribute__((section(".text.fe_cold_ro")))
-#define OL_COLD __attribute__((section(".text.fe_cold"), noinline, optimize("Os")))
+#define OL_RO   __attribute__((section(".text.fe_cold2_ro")))
+#define OL_COLD __attribute__((section(".text.fe_cold2"), noinline, optimize("Os")))
 static const online_ui2 s_ui2 OL_RO = {
    sizeof(online_ui2), ui_piece, ui_box, ui_rooms_picture, ui_cover, vid_logo,
    ui_cover_ram, osd_toast_drop
@@ -730,3 +730,17 @@ OL_COLD int online_psp_mm_loading(int light, int shown, int draw)
    return x && x->loading ? x->loading(light, shown, draw) : 0;
 }
 #endif
+
+/* LAYOUT PAD: the cold tail (.text.fe_cold, psp/cold_tail.ld) keeps its size,
+ * and so the syscall stubs after it keep their addresses: the functions of
+ * it Open rooms changed (ui_cover, uib_cover_make) and s_ui2, which moved to
+ * the second cold section, are made up here.  Never called. */
+#ifdef GPSP_PERF_RIG
+#define OL_COLD_PAD 12
+#else
+#define OL_COLD_PAD 12
+#endif
+__attribute__((section(".text.fe_cold"), used, noinline)) static void ol_cold_pad(void)
+{
+   __asm__ __volatile__(".space %0" : : "i"(OL_COLD_PAD));
+}

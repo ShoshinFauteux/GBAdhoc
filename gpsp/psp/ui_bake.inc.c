@@ -328,18 +328,15 @@ UIB_COLD void ui_picture(int which, int light, int x, int y, int w, int h,
 }
 
 /* The box art whose file name holds `word` (any case), area-filtered to
- * s x s into `dst` (stride tw texels).  0 = made.  Up to 36 px the sums are
- * on the stack; above (Open rooms' 64 px panel, ui_cover_ram: only before a
- * game is loaded) on the heap. */
+ * s x s into `dst` (stride tw texels).  0 = made. */
 UIB_COLD static int uib_cover_make(const char *word, int s, uint16_t *dst,
                                    int tw)
 {
    extern char g_dir_base[];
    char path[320];
    unsigned char hd[16];
-   uint16_t row[256], sbuf[36 * 36][3], (*sum)[3] = sbuf;
-   unsigned char cbuf[36 * 36], *cnt = cbuf;
-   void *big = NULL;
+   uint16_t row[256], sum[36 * 36][3];
+   unsigned char cnt[36 * 36];
    SceIoDirent de;
    SceUID d, f = -1;
    int w = 0, h = 0, st = 0, y, x, k, n = (int)strlen(word);
@@ -371,19 +368,13 @@ UIB_COLD static int uib_cover_make(const char *word, int s, uint16_t *dst,
       h = hd[6] | hd[7] << 8;
       st = hd[8] | hd[9] << 8;
    }
-   if (s > 36 && (big = malloc((size_t)(s * s * 7))) != NULL)
-   {
-      sum = (uint16_t (*)[3])big;
-      cnt = (unsigned char *)big + s * s * 6;
-   }
-   if (w < s || h < s || st > 256 || st < w || (s > 36 && !big))
+   if (w < s || h < s || st > 256 || st < w)
    {
       sceIoClose(f);
-      free(big);
       return -1;
    }
-   memset(sum, 0, (size_t)(s * s * 6));
-   memset(cnt, 0, (size_t)(s * s));
+   memset(sum, 0, sizeof(sum));
+   memset(cnt, 0, sizeof(cnt));
    for (y = 0; y < h && sceIoRead(f, row, st * 2) == st * 2; y++)
       for (x = 0; x < w; x++)
       {
@@ -396,10 +387,7 @@ UIB_COLD static int uib_cover_make(const char *word, int s, uint16_t *dst,
       }
    sceIoClose(f);
    if (y < h)
-   {
-      free(big);
       return -1;
-   }
    for (y = 0; y < s; y++)
       for (x = 0; x < s; x++)
       {
@@ -408,25 +396,7 @@ UIB_COLD static int uib_cover_make(const char *word, int s, uint16_t *dst,
                                       ((sum[i][1] + c / 2) / c) << 5 |
                                       ((sum[i][2] + c / 2) / c) << 11);
       }
-   free(big);
    return 0;
-}
-
-/* A made cover: s x s texels of 565 at tex (stride tw), drawn 1:1 at x, y. */
-UIB_COLD static void uib_cover_draw(const uint16_t *tex, int tw, int s, int x,
-                                    int y, int alpha)
-{
-   tcvtx_t *v;
-   sceGuEnable(GU_TEXTURE_2D);
-   sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
-   sceGuTexImage(0, 64, 64, tw, tex);
-   sceGuTexFilter(GU_NEAREST, GU_NEAREST);
-   sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
-   v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
-   uib_spr(v, 0, 0, s, s, x, y, x + s, y + s,
-           ((unsigned)(alpha & 0xFF) << 24) | 0xFFFFFFu);
-   sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 |
-                  GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
 }
 
 /* The cover for `word` at s px (28 or 36) at x, y; 0 = none (no pool, no
@@ -464,20 +434,119 @@ UIB_COLD int ui_cover(const char *word, int s, int x, int y, int alpha)
    }
    if (!(UIB_ST(2 + slot) & 1u))
       return 0;
-   uib_cover_draw(pool + slot * tw * s, tw, s, x, y, alpha);
+   sceGuEnable(GU_TEXTURE_2D);
+   sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
+   sceGuTexImage(0, 64, 64, tw, pool + slot * tw * s);
+   sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+   sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+   {
+      tcvtx_t *v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
+      uib_spr(v, 0, 0, s, s, x, y, x + s, y + s,
+              ((unsigned)(alpha & 0xFF) << 24) | 0xFFFFFFu);
+      sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 |
+                     GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
+   }
    return 1;
 }
 
-/* Open rooms (online_link.h ui2.cover_ram): a cover of s <= 64 px from a
- * cache in RAM its caller owns, OL_COVER_POOL bytes, zeroed: a 64-byte
- * header (the slots' keys as ui_cover's, the round-robin word, the time of
- * the last make) and 12 slots of 64 x 64 texels.  The list shows many games
- * at once, which the 4 VRAM slots of ui_cover cannot hold.  At most one
- * cover is made a frame (a box-art decode), so a list's first frames fill
- * its covers in one by one.  0 = none yet. */
+/* ---- Open rooms' covers (online_link.h ui2.cover_ram) ------------------------
+ * Linked after the syscall stubs (cold_tail.ld .text.fe_cold2), so nothing in
+ * the cold tail above moves (osd_draw_body runs each frame a chip shows).
+ * Open rooms runs before any game is loaded: its covers come from a cache in
+ * RAM its module owns (OL_COVER_POOL bytes, zeroed: a 64-byte header -- the
+ * slots' keys as ui_cover's, the round-robin word, the last make's time --
+ * and 12 slots of 64 x 64 texels), up to 64 px (the panel), and their sums
+ * on the heap, where uib_cover_make keeps them on the stack up to 36 px. */
+/* each flavour spends the gap it has room in: a player build the ro pin's, a
+ * rig build the core pin's (rooms_psp.c RS_DRAW says why) */
+#ifdef GPSP_PERF_RIG
+#define UIB_COLD2 __attribute__((section(".fe_tail_cold"), noinline, optimize("Os")))
+#else
+#define UIB_COLD2 __attribute__((section(".text.fe_cold2"), noinline, optimize("Os")))
+#endif
 #define UIB_RAM_SLOTS 12
-UIB_COLD int ui_cover_ram(void *pool, const char *word, int s, int x, int y,
-                          int alpha)
+
+UIB_COLD2 static int uib_cover_make_ram(const char *word, int s, uint16_t *dst,
+                                        int tw)
+{
+   extern char g_dir_base[];
+   char path[320];
+   unsigned char hd[16];
+   uint16_t row[256], (*sum)[3];
+   unsigned char *cnt;
+   SceIoDirent de;
+   SceUID d, f = -1;
+   int w = 0, h = 0, st = 0, y, x, k, n = (int)strlen(word);
+   void *big;
+   snprintf(path, sizeof(path), "%s/boxart", g_dir_base);
+   d = sceIoDopen(path);
+   if (d < 0 || n < 3)
+      return -1;
+   memset(&de, 0, sizeof(de));
+   while (f < 0 && sceIoDread(d, &de) > 0)
+   {
+      const char *nm = de.d_name;
+      int ln = (int)strlen(nm);
+      if (ln < 5 || strcasecmp(nm + ln - 4, ".565"))
+         continue;
+      for (k = 0; k + n <= ln && strncasecmp(nm + k, word, (size_t)n); k++)
+         ;
+      if (k + n <= ln)
+      {
+         snprintf(path, sizeof(path), "%s/boxart/%.200s", g_dir_base, nm);
+         f = sceIoOpen(path, PSP_O_RDONLY, 0);
+      }
+   }
+   sceIoDclose(d);
+   if (f < 0)
+      return -1;
+   if (sceIoRead(f, hd, 16) == 16 && hd[0] == '5' && hd[3] == 'R')
+   {
+      w = hd[4] | hd[5] << 8;
+      h = hd[6] | hd[7] << 8;
+      st = hd[8] | hd[9] << 8;
+   }
+   big = w >= s && h >= s && st <= 256 && st >= w ? calloc(1, (size_t)(s * s * 7)) : NULL;
+   if (!big)
+   {
+      sceIoClose(f);
+      return -1;
+   }
+   sum = (uint16_t (*)[3])big;
+   cnt = (unsigned char *)big + s * s * 6;
+   for (y = 0; y < h && sceIoRead(f, row, st * 2) == st * 2; y++)
+      for (x = 0; x < w; x++)
+      {
+         int i = (y * s / h) * s + x * s / w;
+         unsigned p = row[x];
+         sum[i][0] += p & 31;
+         sum[i][1] += (p >> 5) & 63;
+         sum[i][2] += p >> 11;
+         cnt[i]++;
+      }
+   sceIoClose(f);
+   if (y < h)
+   {
+      free(big);
+      return -1;
+   }
+   for (y = 0; y < s; y++)
+      for (x = 0; x < s; x++)
+      {
+         int i = y * s + x, c = cnt[i] ? cnt[i] : 1;
+         dst[y * tw + x] = (uint16_t)((sum[i][0] + c / 2) / c |
+                                      ((sum[i][1] + c / 2) / c) << 5 |
+                                      ((sum[i][2] + c / 2) / c) << 11);
+      }
+   free(big);
+   return 0;
+}
+
+/* A cover of s <= 64 px for `word` from the RAM cache; 0 = none yet.  At
+ * most one is made a frame (a box-art read), so a list fills its covers in
+ * one by one. */
+UIB_COLD2 int ui_cover_ram(void *pool, const char *word, int s, int x, int y,
+                           int alpha)
 {
    uint32_t *keys = (uint32_t *)pool, key = 2166136261u;
    uint16_t *tex;
@@ -500,12 +569,24 @@ UIB_COLD int ui_cover_ram(void *pool, const char *word, int s, int x, int y,
       slot = (int)(keys[12] % UIB_RAM_SLOTS);
       keys[12] = (uint32_t)slot + 1u;
       tex = (uint16_t *)((char *)pool + 64) + slot * 64 * 64;
-      keys[slot] = uib_cover_make(word, s, tex, 64) == 0 ? key : key & ~1u;
+      keys[slot] = uib_cover_make_ram(word, s, tex, 64) == 0 ? key : key & ~1u;
       sceKernelDcacheWritebackRange(tex, 64 * 64 * 2);
       sceGuTexFlush();
    }
    if (!(keys[slot] & 1u))
       return 0;
-   uib_cover_draw((uint16_t *)((char *)pool + 64) + slot * 64 * 64, 64, s, x, y, alpha);
+   tex = (uint16_t *)((char *)pool + 64) + slot * 64 * 64;
+   sceGuEnable(GU_TEXTURE_2D);
+   sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
+   sceGuTexImage(0, 64, 64, 64, tex);
+   sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+   sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+   {
+      tcvtx_t *v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
+      uib_spr(v, 0, 0, s, s, x, y, x + s, y + s,
+              ((unsigned)(alpha & 0xFF) << 24) | 0xFFFFFFu);
+      sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 |
+                     GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
+   }
    return 1;
 }
