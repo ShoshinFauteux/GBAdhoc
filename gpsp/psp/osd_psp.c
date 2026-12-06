@@ -6,6 +6,7 @@
 #include "osd_psp.h"
 #include "video_psp.h"
 #include "font_8x16.h"
+#include "ui_pak.h"
 
 #define TOAST_MAX     4
 #define TOAST_FRAMES  150   /* ~2.5 s per toast */
@@ -13,8 +14,17 @@
 
 #define COL_TEXT   0xFFFF   /* white          */
 #define COL_PANEL  0x0000   /* black          */
-#define COL_ACCENT 0x65BF   /* soft blue      */
 #define COL_FF     0xFEA0   /* warm yellow    */
+/* The paper slip (the design's chip and toast, night palette in play and in
+ * menus alike): round3 in panel at 240, its round3-line hairline in line2,
+ * ink text; the chip's 7 px status dot after a 7 px pad, 5 px before the
+ * words; 20 px tall.  Top right for the chip, top centre for a toast. */
+#define SLIP_PANEL 0x10A3   /* #16161d        */
+#define SLIP_LINE  0x39E9   /* #3d3c4c        */
+#define SLIP_INK   0xEF5C   /* #ecebe4        */
+#define SLIP_OK    0x9DE1   /* #9bbc0f        */
+#define SLIP_BAD   0xEAE8   /* #ea5c44        */
+#define SLIP_H     20
 
 static char     toast_q[TOAST_MAX][TOAST_LEN];
 static unsigned toast_head, toast_count;
@@ -88,24 +98,31 @@ void osd_chip_wait(const char *text)
    chip_wait_txt = text && text[0] ? text : NULL;
 }
 
-void osd_draw(void)
+/* A slip w wide at x, y; with a dot of `dot` colour when dot != 0.
+ * Returns the text's x. */
+static int osd_slip(int x, int y, int w, uint16_t dot)
 {
-   int any = toast_count || chip_session_txt[0] || chip_ff_txt[0] ||
-             chip_fps_txt[0] || chip_wait_txt;
-   if (!any)
-      return;
+   ui_box(UIP_ROUND3, x, y, w, SLIP_H, SLIP_PANEL, 240);
+   ui_box(UIP_ROUND3_LINE, x, y, w, SLIP_H, SLIP_LINE, 255);
+   if (!dot)
+      return x + 8;
+   ui_piece(UIP_DOT7, x + 7, y + (SLIP_H - 7) / 2, dot, 255);
+   return x + 7 + 7 + 5;
+}
 
+/* The drawing, out of the hot order: it runs only while something is shown. */
+__attribute__((section(".text.fe_cold"), noinline))
+static void osd_draw_body(void)
+{
    vid_overlay_begin(0);
 
    if (toast_count)
    {
       const char *msg = toast_q[toast_head];
       int tw = vid_text_w(msg);
-      int px = (VID_SCR_W - tw) / 2 - 8;
-      int pw = tw + 16;
-      vid_rect(px, 6, pw, FE_FONT_H + 8, COL_PANEL, 200);
-      vid_rect(px, 6, pw, 2, COL_ACCENT, 255);
-      vid_text_center(10, msg, COL_TEXT);
+      int y = chip_session_txt[0] ? 32 : 8;
+      vid_text(osd_slip((VID_SCR_W - tw - 16) / 2, y, tw + 16, 0),
+               vid_text_y_in(y, SLIP_H), msg, SLIP_INK);
 
       if (--toast_timer <= 0)
       {
@@ -127,18 +144,17 @@ void osd_draw(void)
    if (chip_ff_txt[0])
    {
       int tw = vid_text_w(chip_ff_txt);
-      int px = VID_SCR_W - tw - 14;
-      vid_rect(px - 4, 6, tw + 12, FE_FONT_H + 4, COL_PANEL, 180);
-      vid_text(px + 2, 8, chip_ff_txt, COL_FF);
+      int px = VID_SCR_W - tw - 14, py = chip_session_txt[0] ? 32 : 6;
+      vid_rect(px - 4, py, tw + 12, FE_FONT_H + 4, COL_PANEL, 180);
+      vid_text(px + 2, py + 2, chip_ff_txt, COL_FF);
    }
 
    if (chip_session_txt[0])
    {
-      int tw = vid_text_w(chip_session_txt);
-      int px = VID_SCR_W - tw - 14;
-      int py = VID_SCR_H - FE_FONT_H - 8;
-      vid_rect(px - 4, py - 2, tw + 12, FE_FONT_H + 4, COL_PANEL, 180);
-      vid_text(px + 2, py, chip_session_txt, COL_ACCENT);
+      int w = 7 + 7 + 5 + vid_text_w(chip_session_txt) + 8;
+      vid_text(osd_slip(470 - w, 8, w,
+                        strstr(chip_session_txt, "OFF") ? SLIP_BAD : SLIP_OK),
+               vid_text_y_in(8, SLIP_H), chip_session_txt, SLIP_INK);
    }
 
    if (chip_wait_txt)
@@ -152,4 +168,22 @@ void osd_draw(void)
    }
 
    vid_overlay_end();
+}
+
+/* PER FRAME (psp/layout/hot.ord): every presented frame calls this, so it
+ * keeps its place and its size in the hot order -- the early-out, then the
+ * drawing, which is cold (osd_draw_body), then OSD_PAD_WORDS words that are
+ * branched over, so the functions after it stay on their I-cache sets.  The
+ * pad is never executed: nothing shown costs what it always did. */
+#define OSD_PAD_WORDS 157
+void osd_draw(void)
+{
+   int any = toast_count || chip_session_txt[0] || chip_ff_txt[0] ||
+             chip_fps_txt[0] || chip_wait_txt;
+   if (!any)
+      return;
+   osd_draw_body();
+   __asm__ __volatile__(".set push\n.set noreorder\nb 1f\nnop\n"
+                        ".rept %0\nnop\n.endr\n1:\n.set pop"
+                        : : "i"(OSD_PAD_WORDS));
 }

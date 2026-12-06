@@ -29,6 +29,7 @@
 #include "ui_psp.h"
 #include "mgift_net.h"
 #include "video_psp.h"
+#include "ui_pak.h"          /* the baked pieces (UIP_*) */
 #include "stb_image.h"
 #include "osd_psp.h"
 #include "config_psp.h"
@@ -90,24 +91,29 @@ typedef struct {
  *
  * So the darks are written as exact neutrals (g6 = 2 * r5) rather than as the
  * closest encoding of a hex triple.  Black, dark grey, white accents. */
+#define RGB565(r, g, b) \
+   ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+
 static const ui_theme THM_DARK = {
-   0x0000, 0x0000,           /* pure black field                          */
+   0x0000, 0x0000,           /* pure black field (the in-game backdrop)   */
    0x1082, 0x1082,           /* #101010 header bar   (r5 2, g6 4, b5 2)   */
-   0xFFFF, 0x8C51,           /* white accent / #8B8B8B dim accent         */
-   0xFFFF, 0xFFFF,           /* header title / selected text: white       */
-   0xCE59, 0x6B4D, 0xEF5D,   /* #C9C9C9 item / #6B6B6B dim / #E8E8E8 value*/
-   0xFFFF,                   /* warn: white -- the words carry the alarm  */
-   0x18C3, 0x0000            /* #181818 card body / black shadow          */
+   RGB565(0xEC, 0xEB, 0xE4), RGB565(0x8A, 0x89, 0x96),   /* night ink / ink3 */
+   RGB565(0xEC, 0xEB, 0xE4), RGB565(0xEC, 0xEB, 0xE4),   /* title / selected */
+   RGB565(0xC2, 0xC1, 0xC9), RGB565(0x8A, 0x89, 0x96),   /* item ink2 / dim  */
+   RGB565(0xEC, 0xEB, 0xE4),                             /* value            */
+   RGB565(0xEC, 0xEB, 0xE4),                             /* warn: the words  */
+   RGB565(0x1C, 0x1C, 0x25), RGB565(0x05, 0x05, 0x0A)    /* card / shadow    */
 };
 
 static const ui_theme THM_LIGHT = {
-   0xF79E, 0xF79E,           /* #F2F2F0 flat off-white                    */
+   RGB565(0xEB, 0xE2, 0xCB), RGB565(0xEB, 0xE2, 0xCB),   /* the day paper    */
    0xE71C, 0xE71C,           /* #E3E3E1 header bar                        */
-   0x0000, 0x6B4D,           /* black accent / #6B6B6B dim accent         */
-   0x0000, 0x0000,           /* header title / selected text: black       */
-   0x2945, 0x8C71, 0x1082,   /* #2B2B2B item / #8C8C8C dim / #101010 value*/
-   0x0000,                   /* warn                                      */
-   0xFFFF, 0xAD55            /* white card body / #A8A8A8 shadow (neutral)*/
+   RGB565(0x25, 0x21, 0x3B), RGB565(0x62, 0x5D, 0x74),   /* indigo ink / ink3*/
+   RGB565(0x25, 0x21, 0x3B), RGB565(0x25, 0x21, 0x3B),   /* title / selected */
+   RGB565(0x45, 0x3F, 0x5E), RGB565(0x62, 0x5D, 0x74),   /* item ink2 / dim  */
+   RGB565(0x25, 0x21, 0x3B),                             /* value            */
+   RGB565(0x25, 0x21, 0x3B),                             /* warn             */
+   RGB565(0xF6, 0xF0, 0xE0), RGB565(0xB5, 0xA7, 0x82)    /* card / shadow    */
 };
 
 static const ui_theme *g_thm = &THM_DARK;
@@ -139,9 +145,6 @@ static const ui_theme *g_thm = &THM_DARK;
  *
  * Each has a light-theme accent: the dark ones vanish on the off-white page.
  * Indexed by fe_console_t: GBA, GB, GBC. */
-#define RGB565(r, g, b) \
-   ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
-
 typedef struct {
    const char *id;          /* "GBA" -- the badge and the flare caption    */
    const char *full;        /* "Game Boy Advance" -- the flare caption     */
@@ -153,13 +156,13 @@ typedef struct {
 } ui_skin;
 
 static const ui_skin SKIN_DARK[FE_CONSOLE_COUNT] = {
-   { "GBA", "Game Boy Advance", "gba", RGB565(0x8F, 0x80, 0xFF),
+   { "GBA", "Game Boy Advance", "gba", RGB565(0xEC, 0xEB, 0xE4),
      { RGB565(0x2E, 0x24, 0x72), RGB565(0x5B, 0x4B, 0xC4),
        RGB565(0x8F, 0x80, 0xFF), 0, 0 }, 3, 1 },
-   { "GB",  "Game Boy",         "gb",  RGB565(0x9B, 0xBC, 0x0F),
+   { "GB",  "Game Boy",         "gb",  RGB565(0xEC, 0xEB, 0xE4),
      { RGB565(0x0F, 0x38, 0x0F), RGB565(0x30, 0x62, 0x30),
        RGB565(0x8B, 0xAC, 0x0F), RGB565(0x9B, 0xBC, 0x0F), 0 }, 4, 0 },
-   { "GBC", "Game Boy Color",   "gbc", RGB565(0x2F, 0xD6, 0xC8),
+   { "GBC", "Game Boy Color",   "gbc", RGB565(0xEC, 0xEB, 0xE4),
      { RGB565(0xE8, 0x38, 0x6D), RGB565(0xF5, 0xC5, 0x18),
        RGB565(0x7D, 0xCB, 0x2F), RGB565(0x1F, 0xB8, 0xB0),
        RGB565(0x7B, 0x4F, 0xD8) }, 5, 0 },
@@ -168,13 +171,13 @@ static const ui_skin SKIN_DARK[FE_CONSOLE_COUNT] = {
 /* Light accents are DARK: they are read as text on the badge's pale plate
  * (~#DDDAF4 for GBA), and 4.5:1 there needs a colour around L* 30. */
 static const ui_skin SKIN_LIGHT[FE_CONSOLE_COUNT] = {
-   { "GBA", "Game Boy Advance", "gba", RGB565(0x3B, 0x2D, 0xA4),
+   { "GBA", "Game Boy Advance", "gba", RGB565(0x25, 0x21, 0x3B),
      { RGB565(0x2E, 0x24, 0x72), RGB565(0x5B, 0x4B, 0xC4),
        RGB565(0x8F, 0x80, 0xFF), 0, 0 }, 3, 1 },
-   { "GB",  "Game Boy",         "gb",  RGB565(0x2E, 0x56, 0x12),
+   { "GB",  "Game Boy",         "gb",  RGB565(0x25, 0x21, 0x3B),
      { RGB565(0x0F, 0x38, 0x0F), RGB565(0x30, 0x62, 0x30),
        RGB565(0x8B, 0xAC, 0x0F), RGB565(0x9B, 0xBC, 0x0F), 0 }, 4, 0 },
-   { "GBC", "Game Boy Color",   "gbc", RGB565(0x0A, 0x6C, 0x66),
+   { "GBC", "Game Boy Color",   "gbc", RGB565(0x25, 0x21, 0x3B),
      { RGB565(0xE8, 0x38, 0x6D), RGB565(0xF5, 0xC5, 0x18),
        RGB565(0x7D, 0xCB, 0x2F), RGB565(0x1F, 0xB8, 0xB0),
        RGB565(0x7B, 0x4F, 0xD8) }, 5, 0 },
@@ -198,11 +201,11 @@ static const ui_skin *skin_of(int console)
  * screen keeps its busy ring in that place.
  * The wordmark's 24 rows are centred on the card's 20: 7 + 12 = 9 + 10. */
 #define HDR_LOGO_X   20
-#define HDR_LOGO_Y   7
+#define HDR_LOGO_Y   3
 #define HDR_CARD_R   460     /* the card's right edge                      */
-#define HDR_CARD_Y   9
+#define HDR_CARD_Y   12
 #define HDR_CARD_H   20
-#define HDR_TEXT_Y   11      /* a line of vid_text in the header row       */
+#define HDR_TEXT_Y   14      /* a line of vid_text in the header row       */
 #define HDR_RING_DX  13      /* ring centre, left of the card's left edge  */
 
 static int hdr_card_w(const ui_skin *s)
@@ -219,12 +222,12 @@ static int hdr_card(const ui_skin *s, int scale)
    int bw = hdr_card_w(s), x = HDR_CARD_R - bw, k;
    int sw = (bw * scale) >> 8, sh = (HDR_CARD_H * scale) >> 8;
    int bx = x + bw / 2 - sw / 2, by = HDR_CARD_Y + HDR_CARD_H / 2 - sh / 2;
-   vid_rect(bx, by, sw, sh, s->accent, g_pcfg.theme == 1 ? 36 : 48);
+   ui_box(UIP_ROUND3, bx, by, sw, sh, s->accent, g_pcfg.theme == 1 ? 20 : 26);
    for (k = 0; k < s->pal_n; k++)
       vid_rect(bx + (k * sw) / s->pal_n, by + sh - 2,
                ((k + 1) * sw) / s->pal_n - (k * sw) / s->pal_n, 2,
                s->pal[k], 255);
-   vid_text(x + 8, HDR_TEXT_Y, s->id, s->accent);
+   vid_text(x + 8, HDR_TEXT_Y, s->id, C_ITEM);
    return x;
 }
 
@@ -381,6 +384,7 @@ int ui_state_slot(void)
 /* scan results */
 static char g_scan_groups[8][9];
 static int  g_scan_count = -1;   /* -1 = not scanned yet */
+static void scan_open(void);      /* the room list, from the top (below) */
 
 /* ---- link mode (docs/GBA-LINK-UI.md) -------------------------------------
  * The running game as the Wireless menus need it (ui_set_game), the
@@ -1006,7 +1010,7 @@ int ui_wake_menu(const uint16_t *frame, int frame_w, int frame_h,
 {
    int shot_frames = 0, inj_frames = 0;
    (void)inj_frames;
-   static const char *lbl[2] = { "Continue", "Quit to game list" };
+   static const char *lbl[2] = { "Continue", "Quit Game" };
    const int LX = 20;                 /* wordmark + title margin */
    int sel = 0, first = 1;
    unsigned prev = 0;
@@ -1090,7 +1094,7 @@ int ui_wake_menu(const uint16_t *frame, int frame_w, int frame_h,
 
       /* 3. Identity, hard into the top-left corner.  y 17: the 151x24
        *    wordmark keeps the 130x22 one's centre row (29). */
-      vid_logo(LX, 17, C_TITLE, 255);
+      vid_logo(LX, 6, C_TITLE, 255);
       if (title[0])
          vid_text(LX + 2, 48, title, C_DIM);
 
@@ -1115,8 +1119,8 @@ int ui_wake_menu(const uint16_t *frame, int frame_w, int frame_h,
 
       /* 5. Hints on the screen's own bottom edge, in the same footer the
        *    rest of the UI uses -- not floating under a box. */
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move     " VID_GLYPH_X
-             " select     " VID_GLYPH_O " resume");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move     " VID_GLYPH_X
+             " Select     " VID_GLYPH_O " Resume");
 
       vid_overlay_end();
       if (g_wake_shot && ++shot_frames == 3)
@@ -1403,7 +1407,7 @@ void ui_backdrop_inject(const char *rel)
 
 static void ov_theme(void)
 {
-   g_thm = (g_pcfg.theme == 1) ? &THM_LIGHT : &THM_DARK;
+   g_thm = (g_ov_browse && g_pcfg.theme == 1) ? &THM_LIGHT : &THM_DARK;
 }
 
 /* The game's name from the ROM it was booted from (the state base is the
@@ -1632,12 +1636,12 @@ static int ov_cluster_text(const char *room)
       vid_text(room_x, y + 2, room, C_DIM);
       g_ov_room2_w = 0;
    }
-   vid_rect(x, y, bw, 20, C_CON, g_pcfg.theme == 1 ? 36 : 48);
+   ui_box(UIP_ROUND3, x, y, bw, 20, C_CON, g_thm == &THM_LIGHT ? 20 : 26);
    for (k = 0; k < s->pal_n; k++)
       vid_rect(x + (k * bw) / s->pal_n, y + 18,
                ((k + 1) * bw) / s->pal_n - (k * bw) / s->pal_n, 2,
                s->pal[k], 255);
-   vid_text(x + 8, y + 2, s->id, C_CON);
+   vid_text(x + 8, y + 2, s->id, C_ITEM);
    return x;
 }
 
@@ -1659,13 +1663,13 @@ static void ov_head(const char *sub, const char *title)
 {
    /* y 17: the 151x24 wordmark centred where the 130x22 one was (row 29,
     * the cluster's centre); the title follows its width. */
-   vid_logo(20, 17, C_TITLE, 255);
+   vid_logo(20, 6, C_TITLE, 255);
    if (title)
-      vid_text_hd(20 + VID_LOGO_W + 14, 16, title, C_SEL);
-   g_ov_room_show = title && (!strcmp(title, "WIRELESS") ||
-                              !strcmp(title, "HOST") ||
-                              !strcmp(title, "JOIN") ||
-                              !strcmp(title, "MYSTERY GIFT"));
+      vid_text_hd(20 + vid_logo_w() + 12, 16, title, C_SEL);
+   g_ov_room_show = title && (!strcmp(title, "Wireless") ||
+                              !strcmp(title, "Host") ||
+                              !strcmp(title, "Join") ||
+                              !strcmp(title, "Mystery gift"));
    ov_cluster();               /* first: line 2 is shared with the room */
    ov_sub(sub);
 }
@@ -1711,8 +1715,8 @@ void ui_linking_draw(const ui_linking_view *v)
    vid_overlay_begin(1);
    g_ov_browse = 0;
    ov_backdrop(OV_SCRIM);
-   vid_logo(20, 17, C_TITLE, 255);
-   vid_text_hd(20 + VID_LOGO_W + 14, 16, "LINKING", C_SEL);
+   vid_logo(20, 6, C_TITLE, 255);
+   vid_text_hd(20 + vid_logo_w() + 12, 16, "Linking", C_SEL);
    snprintf(sub, sizeof(sub), "%s", v->game ? v->game : g_ov_title);
    g_ov_room_show = 1;         /* LINKING names the room */
    bx = ov_cluster_text(v->room && v->room[0]
@@ -1727,7 +1731,7 @@ void ui_linking_draw(const ui_linking_view *v)
          vid_text(22, 72, v->l1, C_VALUE);
       if (v->l2)
          vid_text(22, 72 + FE_FONT_H + 2, v->l2, C_DIM);
-      footer(v->footer ? v->footer : VID_GLYPH_O " back");
+      footer(v->footer ? v->footer : VID_GLYPH_O " Back");
    }
    else
    {
@@ -1746,7 +1750,7 @@ void ui_linking_draw(const ui_linking_view *v)
       }
       if (v->l3)
          vid_text(22, 130, v->l3, C_DIM);
-      footer(v->footer ? v->footer : VID_GLYPH_O " cancel");
+      footer(v->footer ? v->footer : VID_GLYPH_O " Cancel");
    }
    vid_overlay_end();
 }
@@ -1760,7 +1764,7 @@ void ui_linking_draw(const ui_linking_view *v)
 static void ov_band(int y, int w, int h)
 {
    int by = vid_band_y(y, h);
-   vid_rect(0, by, w, h, C_ACCENT, 40);
+   ui_box(UIP_BAND, 0, by, w, h, C_ACCENT, 40);
    vid_rect(0, by, 4, h, C_ACCENT, 255);
 #ifdef GPSP_PERF_RIG
    vid_seen_band(by, h);
@@ -1930,6 +1934,9 @@ enum { SET_SCALE, SET_FILTER, SET_EFFECT, SET_GBPAL, SET_AMBIENT,
        SET_ONLINE,
 #endif
        SET_LINKMODE, SET_CHANNEL, SET_ROOM, SET_OSD, SET_FASTLINK,
+       /* last, so no switch over the ids grows a .rodata table (one sits
+        * in front of layout.lock's netpacket_iface) */
+       SET_SHARE, SET_JOIN,
        SET_COUNT };
 enum { SC_DISPLAY, SC_SYSTEM, SC_FEATURES, SC_CAPTURES, SC_CONTROLS,
        SC_WIRELESS, SC_COUNT };
@@ -1965,7 +1972,7 @@ static const char *const set_cat_info[SC_COUNT]
    "Rewind and fast-forward.",
    "What, how and where.",
    "Buttons, stick, turbo, quick save and load prompts.",
-   "Online, host link, channel, room, overlay, fast link."
+   "Online, host link, channel, room, sharing, overlay, fast link."
 };
 
 #ifdef GBADHOC_ONLINE
@@ -1991,7 +1998,7 @@ static const char *const set_label[SET_COUNT]
    /* The per-game Link Cable / Wireless Adapter override
     * (docs/GBA-LINK-UI.md).  Online's own choice is "Link type". */
    "Default host link", "Ad hoc channel", "Room", "Session overlay",
-   "Fast link"
+   "Fast link", "Share game data", "Join: scan for rooms"
 };
 
 /* "Fast link" (docs/GBA-LINK-UI.md): two frames of buttons per packet in a
@@ -2025,6 +2032,8 @@ static int set_row_enabled(int id)
       return linkmode_row_enabled();
    if (id == SET_ROOM || id == SET_CHANNEL)
       return !set_wl_fixed();
+   if (id == SET_SHARE || id == SET_JOIN)       /* the game list's, as before */
+      return g_ov_browse;
    if (id == SET_FASTLINK)
       return !set_wl_fixed() && fastlink_row_enabled();
    if (id == SET_FILTER)
@@ -2037,7 +2046,8 @@ static int set_row_enabled(int id)
 }
 
 /* Rows that open a page instead of holding a value. */
-#define SET_IS_LINK(id) ((id) == SET_CONTROLS || (id) == SET_TURBO)
+#define SET_IS_LINK(id) ((id) == SET_CONTROLS || (id) == SET_TURBO || \
+                         (id) == SET_SHARE || (id) == SET_JOIN)
 
 /* Open category page `id` is on, with the cursor on it. */
 static void set_open(int id)
@@ -2775,6 +2785,8 @@ static const char *set_value(int id, char *v, size_t n)
              FE_CONSOLE_GBA ? "Link Cable only" : "GBA only";
       break;
    }
+   if (id == SET_SHARE)
+      s = "saves and states";
    return cap1(v, n, s);
 }
 
@@ -3053,7 +3065,14 @@ static ui_action screen_settings(unsigned edges)
          g_set_turn = 0;
          return screen_settings(0);
       }
-      if (en && SET_IS_LINK(id) && (edges & PSP_CTRL_CROSS))
+      if (en && id == SET_SHARE && (edges & PSP_CTRL_CROSS))
+         g_share_req = 1;      /* the game list's loop hosts it (browser_overlay) */
+      else if (en && id == SET_JOIN && (edges & PSP_CTRL_CROSS))
+      {
+         scan_open();
+         return UI_ACT_NONE;
+      }
+      else if (en && SET_IS_LINK(id) && (edges & PSP_CTRL_CROSS))
       {
          screen_to(SCR_CONTROLS);
          if (id == SET_TURBO)
@@ -3073,7 +3092,7 @@ static ui_action screen_settings(unsigned edges)
    ov_backdrop(OV_SCRIM_DENSE);
    if (g_set_cat < 0)
    {
-      ov_head(build_line(), "SETTINGS");   /* the build on line 2, read-only */
+      ov_head(build_line(), "Settings");   /* the build on line 2, read-only */
       for (i = 0; i < SC_COUNT; i++)
       {
          set_summary(i, v, sizeof(v));
@@ -3081,12 +3100,12 @@ static ui_action screen_settings(unsigned edges)
                   v, 2);
       }
       info_line(set_cat_info[g_cursor], NULL);
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " open   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Open   "
+             VID_GLYPH_O " Back");
       return UI_ACT_NONE;
    }
 
-   ov_head(NULL, "SETTINGS");
+   ov_head(NULL, "Settings");
    if (g_set_turn)
    {
       /* ease out, in 1/1024ths: 1 - (1 - t)^3 (no float constants: they
@@ -3104,18 +3123,18 @@ static ui_action screen_settings(unsigned edges)
    else
       set_page(g_set_cat, g_cursor);
    if (!en)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   L/R category   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   L/R Category   "
+             VID_GLYPH_O " Back");
    else if (SET_IS_LINK(id))
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " open   "
-             "L/R category   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Open   "
+             "L/R Category   " VID_GLYPH_O " Back");
    else if (id == SET_ROOM)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
-             VID_GLYPH_RIGHT " change room   L/R category   " VID_GLYPH_O
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " Change room   L/R Category   " VID_GLYPH_O
              " back");
    else
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
-             VID_GLYPH_RIGHT " change   L/R category   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " Change   L/R Category   " VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -3765,7 +3784,7 @@ static ui_action screen_turbo(unsigned edges)
    }
 
    ov_backdrop(OV_SCRIM_DENSE);
-   ov_head(NULL, "CONTROLS");
+   ov_head(NULL, "Controls");
    {
       int lx = 20 + vid_text_w("TURBO BUTTONS") + FE_FONT_W;
       vid_text(20, CTL_COL_Y, "TURBO BUTTONS", C_ACCENT);
@@ -3831,12 +3850,12 @@ static ui_action screen_turbo(unsigned edges)
    else if (g_turbo_locked)
       ov_plate(TURBO_LOCK_MSG);
    else if (g_tp.col == 0)
-      footer(VID_GLYPH_X " rebind   " VID_GLYPH_SQ " none   "
-             VID_GLYPH_TRI " default   " VID_GLYPH_O " back      "
+      footer(VID_GLYPH_X " Rebind   " VID_GLYPH_SQ " None   "
+             VID_GLYPH_TRI " Default   " VID_GLYPH_O " Back      "
              "blank = disabled");
    else
-      footer(VID_GLYPH_X " change   " VID_GLYPH_TRI " default   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_X " Change   " VID_GLYPH_TRI " Default   "
+             VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -3932,7 +3951,7 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
       {
          g_ctl_reset_armed = 1;
          snprintf(g_ctl_note, sizeof(g_ctl_note),
-                  "Press " VID_GLYPH_X " again to reset every control");
+                  "Press " VID_GLYPH_X " Again to reset every control");
       }
       else
       {
@@ -3946,7 +3965,7 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
    }
 
    ov_backdrop(OV_SCRIM_DENSE);
-   ov_head(NULL, "CONTROLS");
+   ov_head(NULL, "Controls");
    pitch = ctl_pitch();
    for (c = 0; c < 2; c++)
    {
@@ -4020,19 +4039,19 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
    else if (r->kind == CR_TURBO && g_turbo_locked)
       ov_plate(TURBO_LOCK_MSG);
    else if (r->kind == CR_TURBO)
-      footer(VID_GLYPH_X " open   " VID_GLYPH_O " back      "
+      footer(VID_GLYPH_X " Open   " VID_GLYPH_O " Back      "
              "auto-fire for A and B");
    else if (r->kind == CR_RESET)
-      footer(VID_GLYPH_X " reset   " VID_GLYPH_O " back      blank = disabled");
+      footer(VID_GLYPH_X " Reset   " VID_GLYPH_O " Back      blank = disabled");
    else if (r->kind == CR_MENU)
-      footer(VID_GLYPH_X " change   " VID_GLYPH_TRI " default   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_X " Change   " VID_GLYPH_TRI " Default   "
+             VID_GLYPH_O " Back");
    else if (r->kind == CR_ACT && r->act < CTL_GAME_COUNT)
-      footer(VID_GLYPH_X " rebind   SELECT add 2nd   " VID_GLYPH_SQ " none   "
-             VID_GLYPH_TRI " default   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_X " Rebind   SELECT add 2nd   " VID_GLYPH_SQ " None   "
+             VID_GLYPH_TRI " Default   " VID_GLYPH_O " Back");
    else
-      footer(VID_GLYPH_X " rebind   " VID_GLYPH_SQ " none   "
-             VID_GLYPH_TRI " default   " VID_GLYPH_O " back      "
+      footer(VID_GLYPH_X " Rebind   " VID_GLYPH_SQ " None   "
+             VID_GLYPH_TRI " Default   " VID_GLYPH_O " Back      "
              "blank = disabled");
    return UI_ACT_NONE;
 }
@@ -4251,6 +4270,15 @@ static void wl_explain(char *l1, size_t c1, char *l2, size_t c2,
  * found = join it, both = ask (owner, 2026-10-03), none = not found. */
 static int g_scan_room = -1;
 
+/* The room list, from the top: Wireless's Join row and Settings' (the game
+ * list's Join: scan for rooms). */
+static void scan_open(void)
+{
+   g_scan_count = -1;
+   g_scan_room = -1;
+   screen_to(SCR_SCAN);
+}
+
 static ui_action wl_join_room(void)
 {
    char grp[9];
@@ -4391,7 +4419,7 @@ static ui_action wl_session(unsigned edges, const char *session_info)
                session_info && session_info[0] ? session_info
                                                : "session active");
    ov_backdrop(OV_SCRIM);
-   ov_head(NULL, "WIRELESS");
+   ov_head(NULL, "Wireless");
    vid_text(22, 72, "Status", C_DIM);
    vid_text(22, 72 + FE_FONT_H + 2, l2, C_VALUE);
    if (l3[0])
@@ -4416,10 +4444,10 @@ static ui_action wl_session(unsigned edges, const char *session_info)
              : "Fixed until the session ends.",
              NULL);
    if (ids[g_cursor] == WS_STOP)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " select   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Select   "
+             VID_GLYPH_O " Back");
    else
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -4542,7 +4570,7 @@ static ui_action screen_wireless(unsigned edges, int session_active,
       break;                       /* WL_HOST: the explainer */
    }
    ov_backdrop(OV_SCRIM);
-   ov_head(NULL, "WIRELESS");
+   ov_head(NULL, "Wireless");
    for (i = 0; i < n; i++)
    {
       int y = WL_HUB_Y0 + i * WL_HUB_PITCH, sel = g_cursor == i,
@@ -4588,16 +4616,16 @@ static ui_action screen_wireless(unsigned edges, int session_active,
    }
    info_line(i1, i2);
    if (id == WL_ROOM)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
-             VID_GLYPH_RIGHT " change room   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " Change room   " VID_GLYPH_O " Back");
    else if (id == WL_CHANNEL || (id == WL_FAST && en))
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
-             VID_GLYPH_RIGHT " change   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " Change   " VID_GLYPH_O " Back");
    else if (!en)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_O " Back");
    else
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " select   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Select   "
+             VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -4627,7 +4655,7 @@ static int  g_ol_typed;                /* the player set the code: a host asks f
 
 /* Writable on purpose (see online_psp.c, g_host): .rodata growth costs a
  * whole 8 KiB of boot heap, .data has room. */
-static char s_ol_title[] = "ONLINE";
+static char s_ol_title[] = "Online";
 static char s_ol_line[] = "Online play is experimental";
 static char s_ol_net[] = "Network";
 static char s_ol_mode[] = "Link type";   /* same size as "Link mode": .data held */
@@ -4646,8 +4674,8 @@ static const char s_ol_nonet[] = "none saved";
  * to 0x1ef0 and the release link fails.  Remove it only together with an
  * equal .rodata gain here, or a `layout_lock.py write` and a hardware ABBA. */
 static const char s_ol_hold[8] __attribute__((used)) = "random";
-static char s_ol_edit[] = VID_GLYPH_UP VID_GLYPH_DOWN " change   " VID_GLYPH_LEFT
-                          VID_GLYPH_RIGHT " move   " VID_GLYPH_X " done";
+static char s_ol_edit[] = VID_GLYPH_UP VID_GLYPH_DOWN " Change   " VID_GLYPH_LEFT
+                          VID_GLYPH_RIGHT " Move   " VID_GLYPH_X " Done";
 
 /* Find a match (docs/ONLINE-MATCHMAKING.md): 1 = the Connecting frame is on
  * screen, the next one asks the main loop to connect; g_ol_note = why the
@@ -4942,13 +4970,13 @@ static ui_action screen_online(unsigned edges)
    if (g_ol_pos >= 0)
       footer(s_ol_edit);
    else if (g_cursor == OL_NET || (g_cursor == OL_MODE && ask))
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
-             VID_GLYPH_RIGHT " change   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " Change   " VID_GLYPH_O " Back");
    else if (g_cursor == OL_MODE)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_O " Back");
    else
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " select   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Select   "
+             VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -4964,7 +4992,7 @@ static ui_action screen_mm(unsigned edges)
    ov_backdrop(OV_SCRIM_DENSE);
    online_psp_mm_frame(&in, &out);
    ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
-   footer(out.footer ? out.footer : VID_GLYPH_O " back");
+   footer(out.footer ? out.footer : VID_GLYPH_O " Back");
    if (out.act == OL_MM_BACK)
    {
       screen_to(SCR_ONLINE);
@@ -5011,7 +5039,7 @@ static ui_action screen_host(unsigned edges)
       return UI_ACT_NET_HOST;
    }
    ov_backdrop(OV_SCRIM);
-   ov_head(g_ov_title, "HOST");
+   ov_head(g_ov_title, "Host");
    vid_text(22, 72, "How will the other PSP connect?", C_ITEM);
    /* 460 wide, not the Wireless rows' 300: "Wireless Adapter" and its note
     * do not both fit in 300 px (the design's own render overlapped them). */
@@ -5019,8 +5047,8 @@ static ui_action screen_host(unsigned edges)
                "both PSPs need this game");
    wl_row_at_w(126, 460, g_cursor == HC_ADAPTER, 1, "Wireless Adapter",
                "the game's wireless mode");
-   footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " host   "
-          VID_GLYPH_O " back");
+   footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Host   "
+          VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -5049,14 +5077,14 @@ static ui_action screen_joinask(unsigned edges)
    room_label(g_ask_group[0], lbl, sizeof(lbl));
    snprintf(q, sizeof(q), "%s is open two ways. Which one?", lbl);
    ov_backdrop(OV_SCRIM);
-   ov_head(g_ov_title, "JOIN");
+   ov_head(g_ov_title, "Join");
    vid_text(22, 72, q, C_ITEM);
    wl_row_at_w(104, 460, g_cursor == JA_CABLE, 1, "Link Cable",
                own_game_name());
    wl_row_at_w(126, 460, g_cursor == JA_ADAPTER, 1, "Wireless Adapter",
                "the game's wireless mode");
-   footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " join   "
-          VID_GLYPH_O " back");
+   footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Join   "
+          VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -5130,7 +5158,7 @@ static ui_action screen_mgift(unsigned edges)
    }
 
    ov_backdrop(OV_SCRIM);
-   ov_head(NULL, "MYSTERY GIFT");
+   ov_head(NULL, "Mystery gift");
    ov_status_right(running ? "LISTENING" : "OFF");
    /* The station's two lines where the wireless explainer sits. */
    vid_text(22, 72, l1 && l1[0] ? l1 : "Station not started", C_VALUE);
@@ -5169,17 +5197,17 @@ static ui_action screen_mgift(unsigned edges)
       info_line(f, NULL);
    }
    if (g_cursor == MGF_START && running)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " stop   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Stop   "
+             VID_GLYPH_O " Back");
    else if (g_cursor == MGF_START)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " start   "
-             VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Start   "
+             VID_GLYPH_O " Back");
    else if (running)
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_O
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_O
              " back (keeps listening)");
    else
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
-             VID_GLYPH_RIGHT " network   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " Network   " VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 #endif /* GBADHOC_MGIFT */
@@ -5236,7 +5264,7 @@ static ui_action screen_scan(unsigned edges)
        * frame so the message is visible during the wait. */
       static int drew_notice;
       ov_backdrop(OV_SCRIM);
-      ov_head(NULL, "WIRELESS");
+      ov_head(NULL, "Wireless");
       ov_status_right("SCANNING");
       if (g_scan_room >= 0)
       {
@@ -5307,7 +5335,7 @@ static ui_action screen_scan(unsigned edges)
       return UI_ACT_NONE;
 
    ov_backdrop(OV_SCRIM);
-   ov_head(NULL, "WIRELESS");
+   ov_head(NULL, "Wireless");
    ov_status_right(g_scan_count ? "ROOMS FOUND" : "NO ROOMS");
    if (g_scan_count > 0)
    {
@@ -5353,7 +5381,7 @@ static ui_action screen_scan(unsigned edges)
    if (g_scan_note[0])
       ov_plate(g_scan_note);
    else
-      footer(VID_GLYPH_X " join   " VID_GLYPH_O " back");
+      footer(VID_GLYPH_X " Join   " VID_GLYPH_O " Back");
    return UI_ACT_NONE;
 }
 
@@ -5676,15 +5704,15 @@ static int screen_cheats(unsigned edges, const char *game)
    ov_backdrop(OV_SCRIM_DENSE);
    if (n <= 0)
    {
-      ov_head(game, "CHEATS");
+      ov_head(game, "Cheats");
       cht_empty();
-      footer(VID_GLYPH_O " back");
+      footer(VID_GLYPH_O " Back");
       return leave;
    }
    /* Line 2: the game's name, clipped short of the count ("3 of 12 on") and
     * of the room when a session has put it there.  Locked, the plate says
     * why, so the count gives its place back to the name. */
-   ov_head(NULL, "CHEATS");
+   ov_head(NULL, "Cheats");
    {
       char t[100];
       int right = g_ov_room2_w ? 460 - g_ov_room2_w - 14 : 460;
@@ -5712,20 +5740,20 @@ static int screen_cheats(unsigned edges, const char *game)
       char q[72];
       unsigned on = fe_cheats_enabled_count();
       if (on == 1)
-         snprintf(q, sizeof(q), VID_GLYPH_X " switch it off     "
-                  VID_GLYPH_O " keep it on");
+         snprintf(q, sizeof(q), VID_GLYPH_X " Switch it off     "
+                  VID_GLYPH_O " Keep it on");
       else
-         snprintf(q, sizeof(q), VID_GLYPH_X " switch all %u off     "
-                  VID_GLYPH_O " keep them on", on);
+         snprintf(q, sizeof(q), VID_GLYPH_X " Switch all %u off     "
+                  VID_GLYPH_O " Keep them on", on);
       ov_plate(q);
    }
    else if (g_cht_note[0])
       ov_plate(g_cht_note);
    else
       footer(fe_cheats_enabled_count()
-                ? VID_GLYPH_X " on/off     " VID_GLYPH_SQ " all off     "
-                  VID_GLYPH_O " back"
-                : VID_GLYPH_X " on/off     " VID_GLYPH_O " back");
+                ? VID_GLYPH_X " On/off     " VID_GLYPH_SQ " All off     "
+                  VID_GLYPH_O " Back"
+                : VID_GLYPH_X " On/off     " VID_GLYPH_O " Back");
    return leave;
 }
 #endif /* GPSP_CHEATS */
@@ -5772,7 +5800,7 @@ static ui_action screen_menu(unsigned edges, int session_active)
 #ifdef GPSP_CHEATS
       "Cheats",
 #endif
-      "Reset game", "Quit to game list", "Exit"
+      "Reset game", "Quit Game", "Exit"
    };
    int i, k, fade, dy, en;
 
@@ -5890,14 +5918,14 @@ static ui_action screen_menu(unsigned edges, int session_active)
                    ? "Reset is off during link play."
                    : m_info[g_cursor], NULL);
    if (g_reset_ask)
-      ov_plate("Reset? Unsaved progress is lost.     " VID_GLYPH_X " reset     "
-               VID_GLYPH_O " keep playing");
+      ov_plate("Reset? Unsaved progress is lost.     " VID_GLYPH_X " Reset     "
+               VID_GLYPH_O " Keep playing");
    else if (!(g_cursor == M_SAVESTATES && session_active) &&
             !(g_cursor == M_RESET && g_turbo_locked))
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move     " VID_GLYPH_X
-             " select     " VID_GLYPH_O " resume");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move     " VID_GLYPH_X
+             " Select     " VID_GLYPH_O " Resume");
    else
-      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move     " VID_GLYPH_O " resume");
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move     " VID_GLYPH_O " Resume");
    return UI_ACT_NONE;
 }
 
@@ -6279,7 +6307,7 @@ static void ss_panel(int i)
    if (!g_ov_slot[i])
    {
       static const char l1[] = "Nothing saved here";
-      static const char l2[] = VID_GLYPH_X " save";
+      static const char l2[] = VID_GLYPH_X " Save";
       vid_rect(x, y, w, h, C_CARD, 230);
       ov_outline(x, y, w, h, C_ACCENT_DK, 120);
       vid_text(x + (w - vid_text_w(l1)) / 2, y + h / 2 - 18, l1, C_DIM);
@@ -6468,7 +6496,7 @@ static ui_action screen_state_slots(unsigned edges)
    }
 
    ov_backdrop(OV_SCRIM);
-   ov_head(g_ov_title, "SAVE STATES");
+   ov_head(g_ov_title, "Save states");
    for (i = 0; i < PSP_STATE_SLOT_COUNT; i++)
    {
       int y = SS_ROW_Y(i), by = y + 1, sel = (i == cur);
@@ -6512,28 +6540,28 @@ static ui_action screen_state_slots(unsigned edges)
       if (g_slot_ask == SLOT_ASK_LOAD && g_slot_ask_back)
          /* The quick load's question, which browses (above). */
          snprintf(q, sizeof(q), "Load Slot %d?      " VID_GLYPH_UP
-                  VID_GLYPH_DOWN " choose     " VID_GLYPH_X " load     "
-                  VID_GLYPH_O " back", g_slot_ask_n);
+                  VID_GLYPH_DOWN " Choose     " VID_GLYPH_X " Load     "
+                  VID_GLYPH_O " Back", g_slot_ask_n);
       else if (g_slot_ask == SLOT_ASK_DELETE)
          snprintf(q, sizeof(q), "Delete Slot %d?      " VID_GLYPH_X
-                  " delete     " VID_GLYPH_O " keep", g_slot_ask_n);
+                  " Delete     " VID_GLYPH_O " Keep", g_slot_ask_n);
       else if (g_slot_ask == SLOT_ASK_LOAD)
          /* The reset question's words: a load, like a reset, ends the
           * game in front of the player. */
          snprintf(q, sizeof(q), "Load Slot %d? Unsaved progress is lost.     "
-                  VID_GLYPH_X " load     " VID_GLYPH_O " cancel", g_slot_ask_n);
+                  VID_GLYPH_X " Load     " VID_GLYPH_O " Cancel", g_slot_ask_n);
       else
          snprintf(q, sizeof(q), "Overwrite Slot %d?      " VID_GLYPH_X
-                  " overwrite     " VID_GLYPH_O " keep", g_slot_ask_n);
+                  " Overwrite     " VID_GLYPH_O " Keep", g_slot_ask_n);
       ov_plate(q);
    }
    else if (g_slot_note[0])
       ov_plate(g_slot_note);
    else if (g_ov_slot[cur])
-      footer(VID_GLYPH_X " save     " VID_GLYPH_SQ " load     " VID_GLYPH_TRI
-             " delete     " VID_GLYPH_O " back");
+      footer(VID_GLYPH_X " Save     " VID_GLYPH_SQ " Load     " VID_GLYPH_TRI
+             " Delete     " VID_GLYPH_O " Back");
    else
-      footer(VID_GLYPH_X " save     " VID_GLYPH_O " back");
+      footer(VID_GLYPH_X " Save     " VID_GLYPH_O " Back");
    return act;
 }
 
@@ -7114,14 +7142,14 @@ static void browser_footer(int n_view, int cur_is_fav)
       return;
    if (n_view <= 0)
    {
-      hint[count++] = g_browser_favs ? "SELECT all games"
-                                     : VID_GLYPH_O " exit";
-      hint[count++] = "R wireless";
-      hint[count++] = "START settings";
+      hint[count++] = g_browser_favs ? "SELECT All games"
+                                     : VID_GLYPH_O " Exit";
+      hint[count++] = "R Online";
+      hint[count++] = "START Settings";
    }
    else
    {
-      hint[count++] = VID_GLYPH_X " play";
+      hint[count++] = VID_GLYPH_X " Play";
 #ifdef GPSP_CHEATS
       /* "L/R page" gave its place to the cheats hint: the row is full (the
        * shoulder buttons still page the list). */
@@ -7131,20 +7159,20 @@ static void browser_footer(int n_view, int cur_is_fav)
        * has what the arrow opens (issue #31). */
       if (g_mark_states > 0)
          col[count] = C_VALUE;
-      hint[count++] = VID_GLYPH_LEFT " states";
+      hint[count++] = VID_GLYPH_LEFT " States";
       if (g_mark_cheats > 0)
          col[count] = C_VALUE;
-      hint[count++] = VID_GLYPH_RIGHT " cheats";
+      hint[count++] = VID_GLYPH_RIGHT " Cheats";
 #else
       hint[count++] = "L page";
       if (g_mark_states > 0)
          col[count] = C_VALUE;
-      hint[count++] = VID_GLYPH_LEFT " states";
+      hint[count++] = VID_GLYPH_LEFT " States";
 #endif
-      hint[count++] = cur_is_fav ? VID_GLYPH_SQ " unstar" : VID_GLYPH_SQ " star";
+      hint[count++] = cur_is_fav ? VID_GLYPH_SQ " Unstar" : VID_GLYPH_SQ " Star";
       /* R opens Wireless (it paged the list down; L still pages up). */
-      hint[count++] = "R wireless";
-      hint[count++] = "START settings";
+      hint[count++] = "R Online";
+      hint[count++] = "START Settings";
    }
    /* Seven hints fit the row from x 14 on a 9 px gap (it was 20 and 18 for
     * six). */
@@ -8926,8 +8954,9 @@ static void shell_shelf(const char *rom_dir, int cur, int n, int n_scan,
     * console colour: one of the three places that colour is spent. */
    /* Cap height centred on the selected row's text (vid_band_y): 7 px of
     * card above the capitals and 7 below.  It was `- 4`: 8 above, 6 below. */
-   vid_rect(0, vid_band_y(SHELF_TOP + SHELF_SEL * SHELF_ROW_H, SHELF_ROW_H),
-            300, SHELF_ROW_H, C_CARD, 255);
+   ui_box(UIP_BAND, 0,
+          vid_band_y(SHELF_TOP + SHELF_SEL * SHELF_ROW_H, SHELF_ROW_H),
+          300, SHELF_ROW_H, C_CARD, 255);
    vid_rect(0, vid_band_y(SHELF_TOP + SHELF_SEL * SHELF_ROW_H, SHELF_ROW_H),
             3, SHELF_ROW_H, C_CON, 255);
 
@@ -9345,23 +9374,23 @@ static void browser_state_panel(const char *rom_dir, int cur, int n)
       snprintf(q, sizeof(q), "Delete Slot %d?", g_shelf_del);
       vid_rect(x + 2, 239, 480 - x - 2, 33, C_ACCENT, 40);
       vid_text(x + 14, 241, q, C_SEL);
-      vid_text(x + 14, 254, VID_GLYPH_X " delete   " VID_GLYPH_O " keep",
+      vid_text(x + 14, 254, VID_GLYPH_X " Delete   " VID_GLYPH_O " Keep",
                C_SEL);
    }
    else if (g_shelf_note[0])
    {
       vid_rect(x + 2, 239, 480 - x - 2, 33, C_ACCENT, 40);
       vid_text(x + 14, 241, g_shelf_note, C_SEL);
-      vid_text(x + 14, 254, VID_GLYPH_X " load   " VID_GLYPH_O " close",
+      vid_text(x + 14, 254, VID_GLYPH_X " Load   " VID_GLYPH_O " Close",
                C_DIM);
    }
    else
    {
       vid_text(x + 14, 241, g_browser_state_exists[g_browser_state_slot - 1]
-                  ? VID_GLYPH_UP VID_GLYPH_DOWN " slot   " VID_GLYPH_TRI
+                  ? VID_GLYPH_UP VID_GLYPH_DOWN " Slot   " VID_GLYPH_TRI
                     " delete"
-                  : VID_GLYPH_UP VID_GLYPH_DOWN " slot", C_DIM);
-      vid_text(x + 14, 254, VID_GLYPH_X " load   " VID_GLYPH_O " close",
+                  : VID_GLYPH_UP VID_GLYPH_DOWN " Slot", C_DIM);
+      vid_text(x + 14, 254, VID_GLYPH_X " Load   " VID_GLYPH_O " Close",
                C_DIM);
    }
    (void)n;
@@ -9540,7 +9569,7 @@ static void browser_empty(const char *rom_dir, int n_scan)
                   VID_GLYPH_STAR_O, mix565(C_CON, C_BG_TOP, g_fx_fade));
       snprintf(msg, sizeof(msg), "No %s favourites yet", s->id);
       vid_text_hd((480 - vid_text_hd_w(msg)) / 2, 126, msg, sel);
-      vid_text_center(160, "Press " VID_GLYPH_SQ " on a game to star it", item);
+      vid_text_center(160, "Press " VID_GLYPH_SQ " On a game to star it", item);
       vid_text_center(182, "SELECT: all games", dim);
    }
    else
@@ -9559,7 +9588,7 @@ static void browser_empty(const char *rom_dir, int n_scan)
          vid_text_center(180, rom_dir, item);
       }
       vid_text_center(vid_text_w(msg) <= 440 ? 186 : 204,
-                      VID_GLYPH_TRI " change console", dim);
+                      VID_GLYPH_TRI " Change console", dim);
    }
    browser_footer(0, 0);
 }
@@ -9702,7 +9731,7 @@ static void browser_overlay(int scr)
          if (screen_scan(edges) == UI_ACT_NET_JOIN)
             join = 1;
          else if (g_screen == SCR_WIRELESS)
-            g_cursor = wl_find(WL_SCAN);
+            { screen_to(SCR_SETTINGS); set_open(SET_JOIN); }
       }
       else if (g_screen == SCR_WIRELESS)
          screen_wireless(edges, 0, NULL);
@@ -9716,8 +9745,8 @@ static void browser_overlay(int scr)
       {
          g_share_req = 0;
          share_host_run(g_bpage.rom_dir);
-         screen_to(SCR_WIRELESS);
-         g_cursor = wl_find(WL_SHARE);
+         screen_to(SCR_SETTINGS);
+         set_open(SET_SHARE);
       }
       if (join)
       {
@@ -10600,20 +10629,21 @@ static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
          { cur = (cur + 1) % n; idle = 0; }
       else if (edges & PSP_CTRL_LTRIGGER)
          { cur = (cur + n - SHELF_ROWS % n) % n; idle = 0; }
-      /* START opens Settings, R the Wireless screen (the room, Share game
-       * data, the room list).  R only on its own: L+R+SELECT is the
-       * screenshot chord above. */
-      if ((edges & PSP_CTRL_START) ||
-          ((edges & PSP_CTRL_RTRIGGER) &&
-           !(pd.Buttons & (PSP_CTRL_LTRIGGER | PSP_CTRL_SELECT))))
+      /* START opens Settings (Wireless is its last category: the room,
+       * Share game data, the room list).  R is Open rooms, the online front
+       * door; until it exists, a toast.  R only on its own: L+R+SELECT is
+       * the screenshot chord above. */
+      if ((edges & PSP_CTRL_RTRIGGER) &&
+          !(pd.Buttons & (PSP_CTRL_LTRIGGER | PSP_CTRL_SELECT)))
+         osd_toast("Open rooms " UI_GLYPH_DOT " coming soon");
+      if (edges & PSP_CTRL_START)
       {
          g_bpage.rom_dir = rom_dir;
          g_bpage.cur = cur;
          g_bpage.n = n;
          g_bpage.n_scan = n_scan;
          g_bpage.idle = idle;
-         browser_overlay((edges & PSP_CTRL_START) ? SCR_SETTINGS
-                                                  : SCR_WIRELESS);
+         browser_overlay(SCR_SETTINGS);
          if (g_sh_quit)
             break;                    /* the harness script ended in there */
          if (g_sh_rescan)
@@ -10709,6 +10739,7 @@ static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
       ret_fade_layer();
 
       vid_overlay_end();
+      osd_draw();                 /* a toast (R: Open rooms) */
       ret_dump_frame();
       /* THE MARKS PUMP (list_marks.h): the stick is asked only here -- the
        * frame drawn, nothing pressed this frame, nothing moving, the shelf

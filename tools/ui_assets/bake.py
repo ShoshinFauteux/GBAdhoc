@@ -174,6 +174,13 @@ def main():
     inter = ImageFont.truetype(os.path.join(FONTS, 'Inter-Regular.ttf'), 15)
     serif = ImageFont.truetype(os.path.join(FONTS, 'ShipporiMincho-ExtraBold-latin.ttf'), 19)
     body = list(today['ui']) + [ft(inter, ch, 15, 15) for ch in EXTRA]
+    # The face buttons in the body face ARE the design's round button pieces (btn-triangle, -circle, -cross,
+    # -square at 0x7F..0x82), so every hint string ("\x81 select") draws them with no new code: one row lower
+    # than the line top (the specs: text y 254, piece y 255) and 16 px of advance, so with the space after it
+    # the word starts 20 px after the piece's left edge (btn_x + 15 + 5).
+    for i, name in enumerate(('btn-triangle', 'btn-circle', 'btn-cross', 'btn-square')):
+        a = np.asarray(Image.open(os.path.join(SNAP, 'pieces', name + '.png')).convert('RGBA'))[..., 3]
+        body[0x7F - FIRST + i] = (a, 0, 1, 16)
     title = ([ft(serif, chr(c), 19, 19) for c in range(FIRST, 0x7F)] + list(today['hd'][0x7F - FIRST:])
              + [ft(serif, ch, 19, 19) for ch in EXTRA])
     assert len(body) == len(title) == LAST - FIRST + 1
