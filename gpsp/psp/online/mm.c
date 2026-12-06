@@ -1055,6 +1055,8 @@ void mm_frame(const online_mm_in *in, online_mm_out *out)
       }
    }
    /* ---- drawing ---- */
+   /* the design's dark page over the game (the menu's scrim lets it show) */
+   UI.rect(0, 0, 480, 272, in->light ? 0xF79Eu : 0x0841u, 220);
    out->crumb = M.scr == S_LIST ? "FIND A MATCH" : "QUICK MATCH";
    if (M.scr == S_SEARCH)
       draw_search(in, out);
@@ -1092,8 +1094,10 @@ const char *mm_panel(const online_mm_in *in)
    hd_center(402, 102, a, in->sel);
    text_center(402, 128, around == 1 ? "player around" : "players around", in->sel);
    text_center(402, 144, "for your game", in->sel);
-   snprintf(a, sizeof(a), "%u hosting - %u in quick match", M.rooms.total, M.rooms.looking);
-   text_center(402, 200, a, in->dim);
+   snprintf(a, sizeof(a), "%u hosting", M.rooms.total);
+   text_center(402, 194, a, in->dim);
+   snprintf(a, sizeof(a), "%u in quick match", M.rooms.looking);
+   text_center(402, 210, a, in->dim);
    snprintf(v, sizeof(v), "%u room%s open", M.rooms.total, M.rooms.total == 1 ? "" : "s");
    return v;
 }

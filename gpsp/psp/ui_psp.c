@@ -4448,6 +4448,7 @@ static int  ui_online_cable(void);
 static ui_action screen_mm(unsigned edges);
 static int  g_ol_find;
 static int  g_ol_random;               /* this Create: a random code (the list's) */
+static char g_ol_pick[5];              /* this Join: the list's room, not the typed code */
 static const char *g_ol_note;
 /* .data, as the Online screen's other texts: the EBOOT's .rodata must not
  * grow (netpacket_iface, layout.lock), and the frontend's .data has 48 B
@@ -4494,7 +4495,9 @@ int ui_online_take(int *is_host, char code[16], int *cable, int *wifi)
    *is_host = r == 1;
    *cable = g_ol_cable;
    *wifi = g_pcfg.online_wifi;       /* 0 = none saved; screen_to checked it */
-   online_room_request(r == 1, g_ol_typed && !g_ol_random, g_ol_code, code);
+   online_room_request(r == 1, g_ol_typed && !g_ol_random,
+                       r == 2 && g_ol_pick[0] ? g_ol_pick : g_ol_code, code);
+   g_ol_pick[0] = 0;
    g_ol_random = 0;
    if (r == 1)
       ol_ident();                    /* the room is listed (online_psp_set) */
@@ -4763,8 +4766,8 @@ static ui_action screen_mm(unsigned edges)
       g_ol_req = out.act == OL_MM_HOST ? 1 : 2;
       if (out.act == OL_MM_JOIN)
       {
-         snprintf(g_ol_code, sizeof(g_ol_code), "%.4s", out.code);
-         g_ol_typed = 1;
+         memcpy(g_ol_pick, out.code, 4);
+         g_ol_pick[4] = 0;
       }
       else
          g_ol_random = 1;
