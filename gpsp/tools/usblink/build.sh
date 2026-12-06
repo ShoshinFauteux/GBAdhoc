@@ -12,7 +12,7 @@ RL="$HERE/../relay"
 mkdir -p "$OUT"
 CF=(-std=gnu11 -O1 -g -Wall -Wextra -I"$ND")
 SAN=(-fsanitize=address,undefined)
-CORE=("$HERE/glh_core.c" "$HERE/usbfake.c" "$ON/usbnet_core.c")
+CORE=("$HERE/glh_core.c" "$HERE/usbfake.c" "$HERE/../../psp/usbnet/usbnet_core.c")
 gcc "${CF[@]}" "${SAN[@]}" -o "$OUT/test_usblink" "$HERE/test_usblink.c" "${CORE[@]}" -lpthread
 # the unmodified relay client, its sockets on the fake cable (usbfake_rename.h)
 gcc "${CF[@]}" "${SAN[@]}" -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -c -o "$OUT/relay_client_usb.o" \

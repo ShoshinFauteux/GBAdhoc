@@ -1,5 +1,6 @@
 /* online_usb.c -- USB connection mode's few EBOOT lines (docs/USB-LINK.md):
- * the Online picker's USB (via PC) choice and "no radio for USB".  An object
+ * the Online picker's USB (via PC) choice, "no radio for USB" and the USB
+ * build of the online module (gbadhoc_usbnet.prx).  An object
  * of its own, LAST in the frontend's tail group (psp/Makefile), so nothing
  * that runs every frame moves: online_psp.o and every tail object after it
  * keep their addresses. */
@@ -20,6 +21,14 @@ int online_net_up(int wifi)
 int online_net_is_up(int wifi)
 {
    return mgnet_wifi_is_up() || wifi == OL_NET_USB;
+}
+
+/* in the tail beside its function: not .rodata (see online_psp.c, s_ui2) */
+static const char s_usb_prx[] __attribute__((section(".text.online_prx_fmt.s"))) =
+   "%s/gbadhoc_usbnet.prx";
+const char *online_prx_fmt(int wifi, const char *wifi_fmt)
+{
+   return wifi == OL_NET_USB ? s_usb_prx : wifi_fmt;
 }
 
 /* THE NETWORK PICKER of an online build (mgift_net.h): the saved

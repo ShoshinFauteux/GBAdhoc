@@ -142,7 +142,8 @@ static int prx_load(void)
    if (O.loaded)
       return 0;
    mem_evt("load_begin", 0);
-   snprintf(path, sizeof(path), s_prx_fmt, g_dir_base);
+   /* USB (via PC): the module's USB build (online_usb.c) */
+   snprintf(path, sizeof(path), online_prx_fmt(O.cfg.wifi, s_prx_fmt), g_dir_base);
    O.mod = sceKernelLoadModule(path, 0, NULL);
    if (O.mod < 0)
    {

@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 #include "glh_core.h"
-#include "../../psp/online/usbnet_core.h"
+#include "../../psp/usbnet/usbnet_core.h"
 
 typedef struct usbfake_knobs
 {

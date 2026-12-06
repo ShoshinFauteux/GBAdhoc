@@ -79,6 +79,8 @@ HOME_PRX="$EBOOT_DIR/gbadhoc_home.prx"
 # section 8).  Required when the build manifest says ONLINE=1 (checked below).
 ONLINE_PRX="$EBOOT_DIR/gbadhoc_online.prx"
 [ -f "$ONLINE_PRX" ] || ONLINE_PRX="$REPO/psp/online/gbadhoc_online.prx"
+USBNET_PRX="$EBOOT_DIR/gbadhoc_usbnet.prx"
+[ -f "$USBNET_PRX" ] || USBNET_PRX="$REPO/psp/usbnet/gbadhoc_usbnet.prx"
 USB_PRX="$EBOOT_DIR/gbadhoc_usb.prx"
 [ -f "$USB_PRX" ] || USB_PRX="$REPO/psp/usb/gbadhoc_usb.prx"
 WANT_ONLINE=0
@@ -152,6 +154,7 @@ cp "$ME_PRX" "$APP/gbadhoc_me.prx"
 cp "$HOME_PRX" "$APP/gbadhoc_home.prx"
 [ "$WANT_ONLINE" = 1 ] && cp "$ONLINE_PRX" "$APP/gbadhoc_online.prx"
 [ "$WANT_ONLINE" = 1 ] && { [ -f "$USB_PRX" ] || die "no USB connection module at '$USB_PRX'"; cp "$USB_PRX" "$APP/gbadhoc_usb.prx"; }
+[ "$WANT_ONLINE" = 1 ] && { [ -f "$USBNET_PRX" ] || die "no USB connection module at '$USBNET_PRX'"; cp "$USBNET_PRX" "$APP/gbadhoc_usbnet.prx"; }
 # Keep the empty folders alive through zip/unzip on every extractor.
 : > "$APP/roms/.keep"; : > "$APP/saves/.keep"; : > "$APP/states/.keep"; : > "$APP/log/.keep"
 # cheats/: where a player's own per-game cheat files go (docs/CHEATS.md).
@@ -231,7 +234,7 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         gbadhoc_me.prx  Media Engine renderer module
         gbadhoc_home.prx  HOME-as-menu-button module (Settings > Controls)
         gbadhoc_online.prx  online play module (experimental; loaded only online)
-        gbadhoc_usb.prx  online over USB via a PC (loaded only for Network: USB)
+        gbadhoc_usb.prx, gbadhoc_usbnet.prx  online over USB via a PC (loaded only for Network: USB)
         roms/         <- put your own .gba, .gb and .gbc files here
         cheats/       your own per-game cheat files (see cheats/README.txt)
         boxart/       optional game covers (see boxart/README.txt)

@@ -30,6 +30,8 @@ PSP_MODULE_INFO("gbadhoc_usb", 0x1006, 1, 0);
 PSP_MAIN_THREAD_ATTR(0);
 
 #define THREAD_PRIO 0x12                  /* above the emulation thread (0x20-0x2B) */
+/* uOFW (src/kd/usbacc): the USB stack's own codes */
+#define USB_ALREADY_DONE   0x80243001       /* sceUsbStart: that driver runs already */
 #define USER_LO     0x08800000u
 #define USER_HI     0x0C000000u
 
@@ -185,6 +187,7 @@ static int post_tx(uint32_t n)
 static int thread(SceSize args, void *argp)
 {
    gl_link *L = g_L;
+   pspSdkSetK1(0);
    int rx_posted = 0, tx_busy = 0;
    uint16_t seq = 0;
    uint32_t tx_len = 0;
@@ -280,6 +283,7 @@ static int fail(int stage, int rc)
 
 static void teardown(void)
 {
+   unsigned k1 = pspSdkSetK1(0);
    g_stop = 1;
    if (g_thid >= 0)
    {
@@ -301,16 +305,28 @@ static void teardown(void)
    g_activated = g_driver_started = g_bus_ours = g_registered = 0;
    if (g_L && g_L->state != GLS_FAILED)
       g_L->state = GLS_DOWN;
+   pspSdkSetK1(k1);
 }
+
+/* module_start runs on behalf of the online PRX, a USER caller: $k1 says so,
+ * and the USB stack checks every pointer against it, so our driver's name
+ * (kernel memory) read as a bad argument (0x80243002 SCE_ERROR_USB_INVALID_
+ * ARGUMENT on the Go, usblink-test1).  PSPLink and gbadhoc_home.prx clear
+ * $k1 around such calls for the same reason. */
+static int start_usb(gl_link *L);
 
 int module_start(SceSize args, void *argp)
 {
-   gl_link *L;
+   unsigned k1 = pspSdkSetK1(0);
+   int rc = start_usb(args >= sizeof(void *) && argp ? *(gl_link **)argp : NULL);
+   pspSdkSetK1(k1);
+   return rc;
+}
+
+static int start_usb(gl_link *L)
+{
    int rc;
-   if (args < sizeof(void *) || !argp)
-      return -1;
-   L = *(gl_link **)argp;
-   if ((uint32_t)L < USER_LO || (uint32_t)L + sizeof(*L) > USER_HI || ((uint32_t)L & 63u))
+   if (!L || (uint32_t)L < USER_LO || (uint32_t)L + sizeof(*L) > USER_HI || ((uint32_t)L & 63u))
       return -1;
    if (L->magic != GL_LINK_MAGIC || L->version != GL_LINK_VERSION || L->size < sizeof(*L) ||
        (uint32_t)L + L->size > USER_HI || L->tx.off + L->tx.size > L->size ||
@@ -332,16 +348,24 @@ int module_start(SceSize args, void *argp)
    L->state = GLS_WAITING;
    sceKernelStartThread(g_thid, 0, NULL);
    /* the bus: someone else may have started it (charging, a plugin); then it
-    * is theirs to stop */
+    * is theirs to stop.  Any other refusal is the bus's failure. */
    rc = sceUsbStart(PSP_USBBUS_DRIVERNAME, 0, 0);
+   L->bus_rc = rc;
    if (rc >= 0)
       g_bus_ours = 1;
+   else if ((unsigned)rc == USB_ALREADY_DONE)
+      L->bus_was_up = 1;
    else
-      L->bus_was_up = (uint32_t)rc;
-   if ((rc = sceUsbStart(GL_DRIVER_NAME, 0, 0)) < 0)
    {
       teardown();
-      return fail(g_bus_ours ? GLF_DRIVER : GLF_BUS, rc);
+      return fail(GLF_BUS, rc);
+   }
+   rc = sceUsbStart(GL_DRIVER_NAME, 0, 0);
+   L->drv_rc = rc;
+   if (rc < 0)
+   {
+      teardown();
+      return fail(GLF_DRIVER, rc);
    }
    g_driver_started = 1;
    if ((rc = sceUsbActivate(L->pid)) < 0)
@@ -358,7 +382,7 @@ int module_start(SceSize args, void *argp)
 int module_stop(SceSize args, void *argp)
 {
    (void)args; (void)argp;
-   teardown();
+   teardown();                      /* clears $k1 itself */
    g_L = NULL;
    return 0;
 }

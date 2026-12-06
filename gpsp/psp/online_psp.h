@@ -59,6 +59,9 @@ void online_psp_down(void);
  * whether it is up. */
 int  online_net_up(int wifi);
 int  online_net_is_up(int wifi);
+/* the module file for the choice `wifi`: wifi_fmt ("%s/gbadhoc_online.prx"),
+ * or the USB build "%s/gbadhoc_usbnet.prx" for USB (via PC) */
+const char *online_prx_fmt(int wifi, const char *wifi_fmt);
 int  online_psp_connected(void);
 /* EVT online_stats (heartbeat); nothing when no online session */
 void online_psp_stats_evt(const char *at);
