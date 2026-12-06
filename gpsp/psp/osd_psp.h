@@ -19,6 +19,10 @@ void osd_chip_fps(const char *text);      /* top-left; NULL/"" hides */
  * NULL hides the chip. */
 void osd_chip_wait(const char *text);
 void osd_draw(void);
+/* The game list's: a toast on the header row where a screen name would
+ * stand (tokens toast.place.list: x 146, y 12).  osd_toast_up: one shows. */
+void osd_draw_list(void);
+int  osd_toast_up(void);
 /* Forget every toast and chip: the in-process return to the game list
  * starts the next game with the OSD a fresh boot has. */
 void osd_reset(void);

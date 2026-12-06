@@ -7130,7 +7130,7 @@ static void browser_header(int n_scan)
    vid_text(x, HDR_TEXT_Y, "SELECT", C_DIM);
 
    /* The shelf used to put "24 games" here; it keeps it when it fits. */
-   if (!g_ui_shell && n_scan > 0)
+   if (!g_ui_shell && n_scan > 0 && !osd_toast_up())   /* a toast stands there */
    {
       char buf[24];
       snprintf(buf, sizeof(buf), "%d games", n_scan);
@@ -10760,7 +10760,7 @@ static int ui_browser_run(const char *rom_dir, char *out, size_t out_sz,
       ret_fade_layer();
 
       vid_overlay_end();
-      osd_draw();                 /* a toast (R: Open rooms) */
+      osd_draw_list();            /* a toast (R: Open rooms) */
       ret_dump_frame();
       /* THE MARKS PUMP (list_marks.h): the stick is asked only here -- the
        * frame drawn, nothing pressed this frame, nothing moving, the shelf

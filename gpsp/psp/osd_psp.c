@@ -111,17 +111,34 @@ static int osd_slip(int x, int y, int w, uint16_t dot)
 }
 
 /* The drawing, out of the hot order: it runs only while something is shown. */
+/* Cut `s` in place to `max` px (the slip's own width rule): toasts 300,
+ * the chip 190, padding included. */
 __attribute__((section(".text.fe_cold"), noinline))
-static void osd_draw_body(void)
+static int osd_fit(char *s, int max)
+{
+   size_t n = strlen(s);
+   while (n > 1 && vid_text_w(s) > max)
+      s[--n] = '\0';
+   return vid_text_w(s);
+}
+
+__attribute__((section(".text.fe_cold"), noinline))
+int osd_toast_up(void)
+{
+   return toast_count != 0;
+}
+
+__attribute__((section(".text.fe_cold"), noinline))
+static void osd_draw_body(int list)
 {
    vid_overlay_begin(0);
 
    if (toast_count)
    {
-      const char *msg = toast_q[toast_head];
-      int tw = vid_text_w(msg);
-      int y = chip_session_txt[0] ? 32 : 8;
-      vid_text(osd_slip((VID_SCR_W - tw - 16) / 2, y, tw + 16, 0),
+      char *msg = toast_q[toast_head];
+      int tw = osd_fit(msg, 300 - 16);
+      int y = list ? 12 : chip_session_txt[0] ? 32 : 8;
+      vid_text(osd_slip(list ? 146 : (VID_SCR_W - tw - 16) / 2, y, tw + 16, 0),
                vid_text_y_in(y, SLIP_H), msg, SLIP_INK);
 
       if (--toast_timer <= 0)
@@ -151,7 +168,7 @@ static void osd_draw_body(void)
 
    if (chip_session_txt[0])
    {
-      int w = 7 + 7 + 5 + vid_text_w(chip_session_txt) + 8;
+      int w = 7 + 7 + 5 + osd_fit(chip_session_txt, 190 - 20) + 8;
       vid_text(osd_slip(470 - w, 8, w,
                         strstr(chip_session_txt, "OFF") ? SLIP_BAD : SLIP_OK),
                vid_text_y_in(8, SLIP_H), chip_session_txt, SLIP_INK);
@@ -182,8 +199,15 @@ void osd_draw(void)
              chip_fps_txt[0] || chip_wait_txt;
    if (!any)
       return;
-   osd_draw_body();
+   osd_draw_body(0);
    __asm__ __volatile__(".set push\n.set noreorder\nb 1f\nnop\n"
                         ".rept %0\nnop\n.endr\n1:\n.set pop"
                         : : "i"(OSD_PAD_WORDS));
+}
+
+__attribute__((section(".text.fe_cold"), noinline))
+void osd_draw_list(void)
+{
+   if (toast_count)
+      osd_draw_body(1);
 }
