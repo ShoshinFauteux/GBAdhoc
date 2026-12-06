@@ -129,5 +129,6 @@ void mgnet_config_label(int sel, char *out, unsigned out_sz);
  * online play over the USB cable and GBAdhoc Link on a PC (docs/USB-LINK.md).
  * Above the ten XMB slots; online_link.h OL_NET_USB is the same number. */
 #define MGNET_USB 11
+void mgnet_usb_label(char *out, unsigned out_sz);   /* online_psp.c */
 
 #endif /* MGIFT_NET_H */

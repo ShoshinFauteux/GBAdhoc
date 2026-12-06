@@ -412,6 +412,34 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
    return !is_host && O.api.slot() == 0;
 }
 
+/* THE NETWORK PICKER of an online build (mgift_net.h): the saved
+ * connections, then USB (via PC), round again; with none saved, "none
+ * saved" (0) and USB.  Here in the tail, not in mgift_net.o: its group is
+ * pinned with little room. */
+int mgnet_pick_saved(int sel, int dir)
+{
+   int s;
+   if (sel == MGNET_USB)
+   {
+      s = mgnet_pick(0, 0);               /* re-read the slots on a visit */
+      if (!dir)
+         return MGNET_USB;
+      s = mgnet_pick(0, dir);             /* the first or the last saved */
+      return s ? s : MGNET_USB;
+   }
+   s = mgnet_pick(sel, dir);
+   if (!s && dir)
+      return MGNET_USB;                   /* past either end of the saved list */
+   return s ? s : mgnet_pick(0, 1);
+}
+
+/* in the cold text, not .rodata (see s_ui2) */
+static const char s_usb[] __attribute__((section(".text.fe_cold"))) = "USB (via PC)";
+void mgnet_usb_label(char *out, unsigned out_sz)
+{
+   snprintf(out, out_sz, "%s", s_usb);
+}
+
 void online_psp_cancel_hook(int (*cancel)(void))
 {
    g_host.cancel = cancel;
