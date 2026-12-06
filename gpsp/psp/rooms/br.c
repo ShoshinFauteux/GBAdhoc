@@ -1294,11 +1294,17 @@ void br_screen(const online_br_in *in, int which, const char *why, online_br_out
 {
    const char *t = which == OL_BR_NOWIFI ? "No Wi-Fi connection on this PSP"
                                          : "Wi-Fi did not connect";
+   /* the bring-up's reason in plain words (online_psp.c s_wifi_fmt: the
+    * stage first): the switch, the access point, else the reason as it is */
+   int sw = why && strstr(why, "wlan_switch"), ap = why && strstr(why, "apctl");
    const char *l1 = which == OL_BR_NOWIFI
                        ? "Add one in the PSP menu: Settings, Network Settings,"
+                       : sw ? "The PSP's WLAN switch is off."
+                       : ap ? "The PSP could not join its saved network."
                        : why && why[0] ? why : "The connection did not come up.";
    const char *l2 = which == OL_BR_NOWIFI ? "Infrastructure Mode. Then open this again."
-                                          : "Check the WLAN switch, then try again.";
+                  : sw ? "Turn it on, then try again."
+                       : "Check that the network is in range, then try again.";
    int w = UI.text_hd_w(t), x = 240 - (w + 14) / 2;
    memset(out, 0, sizeof(*out));
    K = in->light ? &INK_DAY : &INK_NIGHT;

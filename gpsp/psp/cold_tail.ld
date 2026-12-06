@@ -26,8 +26,8 @@ INSERT AFTER .text;
 
 /* .text.fe_cold2 (and its constants): cold code linked AFTER the syscall
  * stubs (.sceStub.text), which per-frame code calls: code added here, unlike
- * in the cold tail above, moves no stub (docs/LAYOUT-PINNING.md "The frontend
- * tail's cold section").  It spends the gap before `pin ro` all the same. */
+ * in the cold tail above, moves no stub (docs/LAYOUT-PINNING.md section 10,
+ * "Cold code that moves nothing").  It spends the gap before `pin ro` all the same. */
 SECTIONS
 {
   .text.cold_tail2 :

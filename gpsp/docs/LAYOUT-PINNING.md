@@ -770,3 +770,34 @@ with different rules.
    32) before it is heap-free.
 - `LAYOUT_PAD_STR` now builds with a text pad of 0 and a `.rodata` pad > 0
   (it was defined only inside the text pad's #if).
+
+## 10. Cold code that moves nothing (Open rooms, 2026-12-06)
+
+A feature whose code runs from menus only can still move per-frame code: through its object's size
+(everything after it in the group), through the cold tail (the syscall stubs, `.sceStub.text`, come
+right after it, and per-frame code calls them; `osd_draw_body` is in it and runs every frame a chip
+shows), and through inlining (a third caller of a static function can make GCC take it out of line
+in the first two). Open rooms (`docs/OPEN-ROOMS.md`) added about 5 KB of EBOOT code and moved none
+of it, by these means:
+
+* **The frontend tail's cold section**, `.fe_tail_cold` (and `.fe_tail_cold_ro` for its constants):
+  no group's `.text.*` pattern takes it (`tools/layout/groups_ld.sh`), so it lands after the last
+  group, the frontend tail, in the gap before `pin core`. Any object's cold code can go there.
+* **The second cold section**, `.text.fe_cold2` (`psp/cold_tail.ld`, `.text.cold_tail2`), linked
+  after the syscall stubs: it spends the gap before `pin ro`, as the cold tail does, without moving
+  the stubs.
+* **Pads where an object's or a function's size must not change.** `ui_layout_pad` (ui_psp.c: the
+  object keeps its size after its hooks grew it and `ui_browser` went to `.fe_tail_cold`),
+  `UI_MM_PAD` inside `screen_mm` (it keeps its 464 B, so `ui_active`, `ui_capturing`,
+  `ui_demo_start` after it keep their places), `ol_cold_pad` (the cold tail keeps its size). Each
+  is calibrated by measurement, per flavour where the flavours differ, and never runs.
+* **No new `.data`, `.bss` or `.rodata`**: constants are in the cold sections, state on the stack
+  or in the modules.
+* **Each flavour spends the gap it has room in**: a player build's cold code goes after the stubs
+  (its `ro` gap is the larger), a rig build's to the frontend tail (its `core` gap is). Cold code
+  either way, so no per-frame byte differs between them.
+
+The check is not layout.lock alone (it holds anchors, not every function): compare every text
+symbol of the release and lab ELFs with the parent's, up to the end of the stubs, and run
+`frame_parity.py check --ref-rel --ref-lab`. For Open rooms the only moved symbols were 21
+game-list and loading functions inside `ui_psp.o`.
