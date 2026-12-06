@@ -26,6 +26,8 @@ extern const online_host *g_ol_host;      /* the online module's (main.c) */
 static struct
 {
    int on;
+   int stuck;                    /* the kernel module would not stop: its block, event
+                                  * flag and itself stay until the relaunch */
    SceUID mod, blk, evf;
    gl_link *L;
    un_core c;
@@ -55,6 +57,7 @@ static const char *stage_name(unsigned s)
 }
 
 static void u_stats_evt(const char *at);
+static void evt(const char *fmt, ...);
 
 static void u_down(void)
 {
@@ -72,8 +75,26 @@ static void u_down(void)
    U.on = 0;
    if (U.mod >= 0)
    {
-      sceKernelStopModule(U.mod, 0, NULL, &st, NULL);
-      sceKernelUnloadModule(U.mod);
+      /* The kernel module's thread and the USB stack use the block and the
+       * event flag until its module_stop has returned 0.  If it did not
+       * (a USB request it could not get back, gbadhoc_usb.prx teardown),
+       * everything stays as it is: a leak until the relaunch (this process
+       * used USB, so Quit Game relaunches), never a free under them. */
+      int rc = sceKernelStopModule(U.mod, 0, NULL, &st, NULL);
+      if (rc < 0 || st < 0)
+      {
+         evt("online_usb at=stop_failed rc=0x%08X st=%d leak=%u", (unsigned)rc, st,
+             U.L ? (unsigned)U.L->leak : 0u);
+         U.stuck = 1;
+         U.mod = -1;
+         U.evf = -1;
+         U.blk = -1;
+         U.L = NULL;
+         return;
+      }
+      rc = sceKernelUnloadModule(U.mod);
+      if (rc < 0)
+         evt("online_usb at=unload_failed rc=0x%08X", (unsigned)rc);   /* stopped: safe */
       U.mod = -1;
    }
    if (U.evf >= 0)
@@ -114,6 +135,11 @@ static int u_wait_up(unsigned timeout_ms, char *why, unsigned why_cap)
    if (U.on)
       return 0;
    why[0] = 0;
+   if (U.stuck)
+   {
+      snprintf(why, why_cap, "USB: restart GBAdhoc (the last link did not stop)");
+      return -1;
+   }
    U.blk = sceKernelAllocPartitionMemory(2, "gbadhoc_usb", PSP_SMEM_Low, BLOCK_SIZE + 64, NULL);
    if (U.blk < 0)
    {

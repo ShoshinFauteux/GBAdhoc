@@ -41,6 +41,11 @@ static volatile int g_stop;
 static volatile int g_ev_attach, g_ev_detach, g_rx_done, g_tx_done;
 static volatile int g_speed;
 static int g_registered, g_bus_ours, g_driver_started, g_activated;
+/* A request the USB stack holds: set when one is posted, cleared by its
+ * completion callback (done or cancelled).  The stack keeps a pointer to
+ * g_rx_req/g_tx_req and DMAs into g_rx_buf: this module must not go while
+ * either is set (teardown). */
+static volatile int g_rx_out, g_tx_out;
 
 static unsigned char g_rx_buf[GLW_XFER_MAX] __attribute__((aligned(64)));
 static unsigned char g_tx_buf[GLW_XFER_MAX] __attribute__((aligned(64)));
@@ -113,6 +118,7 @@ static int cb_detach(int a1, int a2, int a3)
 static int cb_rx(struct UsbdDeviceReq *req, int a2, int a3)
 {
    (void)req; (void)a2; (void)a3;
+   g_rx_out = 0;
    g_rx_done = 1;
    wake(GLE_RX);
    return 0;
@@ -120,6 +126,7 @@ static int cb_rx(struct UsbdDeviceReq *req, int a2, int a3)
 static int cb_tx(struct UsbdDeviceReq *req, int a2, int a3)
 {
    (void)req; (void)a2; (void)a3;
+   g_tx_out = 0;
    g_tx_done = 1;
    wake(GLE_TX);
    return 0;
@@ -149,7 +156,14 @@ static int start_func(int size, void *p)
    }
    return 0;
 }
-static int stop_func(int size, void *p) { (void)size; (void)p; return 0; }
+/* sceUsbStop(this driver): nothing of ours may stay queued in the stack */
+static int stop_func(int size, void *p)
+{
+   (void)size; (void)p;
+   sceUsbbdReqCancelAll(&endp[1]);
+   sceUsbbdReqCancelAll(&endp[2]);
+   return 0;
+}
 
 static struct UsbDriver g_driver = {
    GL_DRIVER_NAME, 3, endp, &intp,
@@ -169,7 +183,13 @@ static int post_rx(void)
    g_rx_req.size = sizeof(g_rx_buf);
    g_rx_req.func = cb_rx;
    g_rx_done = 0;
-   return sceUsbbdReqRecv(&g_rx_req);
+   g_rx_out = 1;
+   if (sceUsbbdReqRecv(&g_rx_req) < 0)
+   {
+      g_rx_out = 0;
+      return -1;
+   }
+   return 0;
 }
 
 static int post_tx(uint32_t n)
@@ -181,7 +201,13 @@ static int post_tx(uint32_t n)
    g_tx_req.size = (int)n;
    g_tx_req.func = cb_tx;
    g_tx_done = 0;
-   return sceUsbbdReqSend(&g_tx_req);
+   g_tx_out = 1;
+   if (sceUsbbdReqSend(&g_tx_req) < 0)
+   {
+      g_tx_out = 0;
+      return -1;
+   }
+   return 0;
 }
 
 static int thread(SceSize args, void *argp)
@@ -281,6 +307,23 @@ static int fail(int stage, int rc)
    return rc < 0 ? rc : -1;
 }
 
+/* Every wait here is bounded; what cannot be confirmed in time is left in
+ * place, never freed under the USB stack (module_stop then refuses: the
+ * module stays loaded, its buffers valid, until the relaunch). */
+static int g_leak;
+static void cancel_requests(void)
+{
+   int i;
+   if (!g_rx_out && !g_tx_out)
+      return;
+   sceUsbbdReqCancelAll(&endp[1]);
+   sceUsbbdReqCancelAll(&endp[2]);
+   for (i = 0; i < 50 && (g_rx_out || g_tx_out); i++)      /* <= 500 ms */
+      sceKernelDelayThread(10000);
+   if (g_rx_out || g_tx_out)
+      g_leak = 1;
+}
+
 static void teardown(void)
 {
    unsigned k1 = pspSdkSetK1(0);
@@ -294,13 +337,17 @@ static void teardown(void)
       sceKernelDeleteThread(g_thid);
       g_thid = -1;
    }
+   if (g_registered)
+      cancel_requests();               /* before the bus can let them dangle */
    if (g_activated)
       sceUsbDeactivate(g_L ? g_L->pid : GL_USB_PID);
    if (g_driver_started)
       sceUsbStop(GL_DRIVER_NAME, 0, 0);
    if (g_bus_ours)
       sceUsbStop(PSP_USBBUS_DRIVERNAME, 0, 0);
-   if (g_registered)
+   if (g_rx_out || g_tx_out)
+      g_leak = 1;                      /* the stack still holds one: keep the driver */
+   if (g_registered && !g_leak)
       sceUsbbdUnregister(&g_driver);
    g_activated = g_driver_started = g_bus_ours = g_registered = 0;
    if (g_L && g_L->state != GLS_FAILED)
@@ -383,6 +430,8 @@ int module_stop(SceSize args, void *argp)
 {
    (void)args; (void)argp;
    teardown();                      /* clears $k1 itself */
-   g_L = NULL;
-   return 0;
+   if (g_L)
+      g_L->leak = (uint32_t)g_leak;
+   g_L = NULL;                      /* a late callback no longer wakes anyone */
+   return g_leak ? -1 : 0;          /* a request still held: stay loaded */
 }

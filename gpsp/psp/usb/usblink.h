@@ -28,7 +28,7 @@
 #include "usblink_wire.h"
 
 #define GL_LINK_MAGIC   0x4B4E4C47u   /* "GLNK" */
-#define GL_LINK_VERSION 2u   /* 2: bus_rc, drv_rc */
+#define GL_LINK_VERSION 3u   /* 2: bus_rc, drv_rc.  3: leak (bounded teardown) */
 #define GL_USB_PID      0x01CFu       /* 054C:01CF "GBAdhoc Link" (docs/USB-LINK.md) */
 #define GL_DRIVER_NAME  "GBAdhocLink"
 
@@ -84,7 +84,8 @@ typedef struct gl_link
    volatile uint32_t bus_was_up;   /* the bus was started by someone else */
    volatile uint32_t kfree0, kfree1, kmax1;   /* kernel partition before / after start */
    volatile int32_t  bus_rc, drv_rc;          /* sceUsbStart: the bus, our driver */
-   uint32_t pad_[7];
+   volatile uint32_t leak;         /* v3: 1 = module_stop kept a USB request (and the module) */
+   uint32_t pad_[6];
    gl_ring tx, rx;
 } gl_link;
 
