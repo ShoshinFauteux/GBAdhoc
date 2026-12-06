@@ -4639,8 +4639,12 @@ static char s_ol_fmt[] = "%.*s[%c]%s";
  * onto cpu_ticks's D-cache set (beta.5 integration, I+D model); the pads take
  * .rodata growth.  The matchmaking texts below are .rodata for that reason. */
 static const char s_ol_nonet[] = "none saved";
-/* The 8 B the Code box's "random" took: .rodata after netpacket_iface's
- * predecessors keeps the 5.0.1 lock's data anchors where they are. */
+/* A LAYOUT HOLD, not dead data: do not remove.  The 8 B of .rodata the Code
+ * box's "random" (s_ol_random) took before matchmaking dropped it.  This
+ * object's .rodata sits in front of netpacket_iface, which layout.lock
+ * [release] checks (`at netpacket_iface 0x1ef8`): without these 8 B it moves
+ * to 0x1ef0 and the release link fails.  Remove it only together with an
+ * equal .rodata gain here, or a `layout_lock.py write` and a hardware ABBA. */
 static const char s_ol_hold[8] __attribute__((used)) = "random";
 static char s_ol_edit[] = VID_GLYPH_UP VID_GLYPH_DOWN " change   " VID_GLYPH_LEFT
                           VID_GLYPH_RIGHT " move   " VID_GLYPH_X " done";
