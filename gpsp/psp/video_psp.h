@@ -302,6 +302,10 @@ int  vid_logo_w(void);
  * Inside an overlay pass; nothing without the pack. */
 void ui_piece(int id, int x, int y, uint16_t tint, int alpha);
 void ui_box(int id, int x, int y, int w, int h, uint16_t tint, int alpha);
+/* A progress bar 4 px tall from the round2 piece: the track in `track`,
+ * done / total of it in `fill`. */
+void ui_bar(int x, int y, int w, unsigned done, unsigned total,
+            uint16_t track, uint16_t fill);
 /* vid_text with an alpha: the vertex alpha multiplies the glyph coverage
  * exactly as vid_logo's does (T8 + alpha CLUT, MODULATE, GU_TCC_RGBA).
  * The game-list crossfade (docs/INPROC-RETURN.md). */

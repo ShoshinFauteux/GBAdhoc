@@ -1754,10 +1754,7 @@ void ui_linking_draw(const ui_linking_view *v)
          ov_text_right(460, 72 + FE_FONT_H + 2, v->amount, C_DIM);
       if (v->frac >= 0)
       {
-         int f = v->frac > 1000 ? 1000 : v->frac;
-         vid_rect(20, 116, 440, 3, C_ACCENT_DK, 160);
-         if (f > 0)
-            vid_rect(20, 116, 440 * f / 1000, 3, C_CON, 255);
+         ui_bar(20, 116, 440, (unsigned)v->frac, 1000, C_ACCENT_DK, C_CON);
       }
       if (v->l3)
          vid_text(22, 130, v->l3, C_DIM);
@@ -7110,7 +7107,7 @@ static void browser_header(int n_scan)
    x -= 14 + pw;
    if (g_browser_favs)
    {
-      vid_rect(x, HDR_CARD_Y, pw, HDR_CARD_H, C_CON, 60);
+      ui_box(UIP_ROUND3, x, HDR_CARD_Y, pw, HDR_CARD_H, C_CON, 60);
       vid_text(x + 8, HDR_TEXT_Y, VID_GLYPH_STAR, C_CON);
       vid_text(x + 8 + vid_text_w(VID_GLYPH_STAR) + 4, HDR_TEXT_Y, count,
                C_SEL);
@@ -7120,7 +7117,7 @@ static void browser_header(int n_scan)
       /* The count is information, not a hint: C_ACCENT_DK (#6B6B6B on the
        * light page, #8B8B8B on the dark) clears 4.5:1 where C_DIM does
        * not.  The SELECT and TRIANGLE labels stay C_DIM like the footer. */
-      vid_rect(x, HDR_CARD_Y, pw, HDR_CARD_H, C_BG_TOP, 140);
+      ui_box(UIP_ROUND3, x, HDR_CARD_Y, pw, HDR_CARD_H, C_BG_TOP, 140);
       vid_text(x + 8, HDR_TEXT_Y,
                g_fav_count ? VID_GLYPH_STAR : VID_GLYPH_STAR_O, C_ACCENT_DK);
       vid_text(x + 8 + vid_text_w(VID_GLYPH_STAR) + 4, HDR_TEXT_Y, count,
@@ -8783,9 +8780,7 @@ void ui_loading_update(const char *stage, unsigned done, unsigned total)
       snprintf(amount, sizeof(amount), "%u / %u KiB", done / 1024,
                (total + 1023) / 1024);
       vid_text(460 - vid_text_w(amount), sy, amount, C_DIM);
-      vid_rect(20, by, 440, 3, C_ACCENT_DK, 160);
-      vid_rect(20, by, (int)((unsigned long long)done * 440 / total), 3,
-               s->accent, 255);
+      ui_bar(20, by, 440, done, total, C_ACCENT_DK, s->accent);
    }
    vid_overlay_end();
    if (g_loading_dumps > 0)

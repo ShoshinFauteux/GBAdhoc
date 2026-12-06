@@ -191,3 +191,15 @@ UIB_COLD void ui_piece(int id, int x, int y, uint16_t tint, int alpha)
 {
    ui_box(id, x, y, 0, 0, tint, alpha);
 }
+
+/* A progress bar (the design's loading bar): the round2 track in `track` at
+ * 160, `done` of `total` filled with the round2 fill in `fill`, 4 px tall. */
+UIB_COLD void ui_bar(int x, int y, int w, unsigned done, unsigned total,
+                     uint16_t track, uint16_t fill)
+{
+   int fw = total ? (int)((unsigned long long)(done > total ? total : done) *
+                          (unsigned)w / total) : 0;
+   ui_box(UIP_ROUND2, x, y, w, 4, track, 160);
+   if (fw > 0)
+      ui_box(UIP_ROUND2, x, y, fw, 4, fill, 255);
+}
