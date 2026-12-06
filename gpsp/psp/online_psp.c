@@ -142,8 +142,8 @@ static int prx_load(void)
    if (O.loaded)
       return 0;
    mem_evt("load_begin", 0);
-   /* the module file (the USB build for USB (via PC)) and link.dir: online_usb.c */
-   online_prx_path(path, s_prx_fmt, &link, O.cfg.wifi);
+   /* the module file: the USB build for USB (via PC) (online_usb.c) */
+   online_prx_path(path, s_prx_fmt, O.cfg.wifi);
    O.mod = sceKernelLoadModule(path, 0, NULL);
    if (O.mod < 0)
    {
@@ -174,6 +174,7 @@ static int prx_load(void)
    link.api = &O.api;
    link.ui = &g_ui; link.ui2 = ol_ui2();   /* v8: the baked UI (end of file) */
    link.mm = &g_mm;
+   link.dir = g_dir_base;                  /* v9: gbadhoc_usb.prx lives there */
    arg[0] = &link;
    rc = sceKernelStartModule(O.mod, sizeof(arg), arg, &st, sm_opt());
    if (rc < 0 || st < 0 || O.api.magic != OL_MAGIC_API ||

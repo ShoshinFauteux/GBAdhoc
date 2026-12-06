@@ -27,10 +27,9 @@ int online_net_is_up(int wifi)
 static const char s_usb_prx[] __attribute__((section(".text.online_prx_fmt.s"))) =
    "%s/gbadhoc_usbnet.prx";
 extern char g_dir_base[128];
-void online_prx_path(char *path, const char *wifi_fmt, struct online_link *l, int wifi)
+void online_prx_path(char *path, const char *wifi_fmt, int wifi)
 {
    snprintf(path, 192, wifi == OL_NET_USB ? s_usb_prx : wifi_fmt, g_dir_base);
-   l->dir = g_dir_base;
 }
 
 /* THE NETWORK PICKER of an online build (mgift_net.h): the saved

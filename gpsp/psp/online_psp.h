@@ -61,10 +61,9 @@ int  online_net_up(int wifi);
 int  online_net_is_up(int wifi);
 /* prx_load's path (192 bytes) for the choice `wifi`: wifi_fmt
  * ("%s/gbadhoc_online.prx"), or the USB build "%s/gbadhoc_usbnet.prx" for
- * USB (via PC); and l->dir (v9), the app's folder.  Out of line, so
- * prx_load keeps its size and the session code after it its addresses. */
-struct online_link;
-void online_prx_path(char *path, const char *wifi_fmt, struct online_link *l, int wifi);
+ * USB (via PC).  Out of line, so prx_load keeps its size and the session
+ * code after it its addresses. */
+void online_prx_path(char *path, const char *wifi_fmt, int wifi);
 int  online_psp_connected(void);
 /* EVT online_stats (heartbeat); nothing when no online session */
 void online_psp_stats_evt(const char *at);
