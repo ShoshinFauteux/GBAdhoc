@@ -31,11 +31,12 @@
 #define OL_MAGIC_HOST 0x474F4C48u   /* 'GOLH' */
 #define OL_MAGIC_API  0x474F4C41u   /* 'GOLA' */
 /* Bump on ANY change to either table or to the semantics of a call. */
-#define OL_VERSION    7u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
+#define OL_VERSION    8u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
                               5: host.cancel (HW-1 r4-L3: the LINKING screen's O cancel).
                               6: api.side_* (the link session's side lane online).
                               7: matchmaking: link.ui, link.mm (the v6 tables keep
-                                 their shape: the EBOOT's .data must not grow) */
+                                 their shape: the EBOOT's .data must not grow)
+                              8: link.ui2, the baked UI (pieces, pictures, covers) */
 #define OL_ERR_ABI    (-0x4F4C)
 
 /* v7: the EBOOT's overlay drawing (video_psp.h), for the matchmaking screens
@@ -53,6 +54,24 @@ typedef struct online_ui
    int  (*band_y)(int text_y, int band_h);
    void (*seen_band)(int y, int h);
 } online_ui;
+
+/* v8: the baked UI (psp/ui_bake.inc.c; tools/ui_assets/bake.py) for the
+ * matchmaking screens, the same calls the EBOOT's own menus use.  piece /
+ * box: a baked piece (ui_pak.h UIP_*), tinted and faded, 1:1 or 9-slice.
+ * picture: the woodblock's moon (0), mountain strip (1) or paper grain (2,
+ * repeated over w x h) of the theme (light = day), held in VRAM by the
+ * EBOOT.  cover: the player's box art whose file name holds `word`, s = 28
+ * or 36 px; 0 = none (the screen draws an empty slot).  A const table in
+ * the EBOOT's text. */
+typedef struct online_ui2
+{
+   uint32_t size;
+   void (*piece)(int id, int x, int y, uint16_t tint, int alpha);
+   void (*box)(int id, int x, int y, int w, int h, uint16_t tint, int alpha);
+   void (*picture)(int which, int light, int x, int y, int w, int h,
+                   int alpha);
+   int  (*cover)(const char *word, int s, int x, int y, int alpha);
+} online_ui2;
 
 /* v7: who this console is, for the lobby gateway (the wire's ident block,
  * docs/ONLINE-MATCHMAKING.md).  Filled by the EBOOT (online_psp_ident). */
@@ -189,6 +208,7 @@ typedef struct online_link
    online_api *api;             /* filled by module_start */
    const online_ui *ui;         /* v7: the EBOOT's drawing */
    online_mm_api *mm;           /* v7: filled by module_start */
+   const online_ui2 *ui2;       /* v8: the baked UI */
 } online_link;
 
 #endif

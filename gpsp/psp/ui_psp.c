@@ -1443,6 +1443,7 @@ static void ov_title_take(void)
 /* The picture, held back by a scrim, then the ramp out of the bottom edge
  * (the wake overlay's own three layers). */
 static const uint16_t *ov_list_plate(void);   /* the Shelf's list plate (below) */
+static const ui_theme *wb_theme(void);         /* the woodblock inks (below) */
 
 static void ov_backdrop(int scrim)
 {
@@ -4918,8 +4919,10 @@ static ui_action screen_online(unsigned edges)
       return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
    }
 
-   ov_backdrop(OV_SCRIM_DENSE);         /* the design's dark page (matchmaking) */
-   vid_rect(0, 0, VID_SCR_W, VID_SCR_H, C_BG_TOP, 220);
+   /* The matchmaking screens show no game: the solid ground, in the
+    * woodblock inks of the theme (night in Dark, day in Light). */
+   g_thm = wb_theme();
+   vid_rect(0, 0, VID_SCR_W, VID_SCR_H, C_BG_TOP, 255);
    ov_head(NULL, s_ol_title);
    {
       const char *t = g_pcfg.console == FE_CONSOLE_GBA ? link_game_title(g_game_code) : NULL;
@@ -5001,6 +5004,7 @@ static ui_action screen_mm(unsigned edges)
    mgnet_config_label(g_pcfg.online_wifi, net, sizeof(net));
    ol_mm_in(&in, edges, net);
    ov_backdrop(OV_SCRIM_DENSE);
+   g_thm = wb_theme();               /* the module draws the ground */
    online_psp_mm_frame(&in, &out);
    ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
    footer(out.footer ? out.footer : VID_GLYPH_O " Back");

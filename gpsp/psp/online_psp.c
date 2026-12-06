@@ -98,6 +98,11 @@ static online_host g_host = {
    osd_chip_session, osd_toast,
    NULL                         /* cancel: online_psp_cancel_hook */
 };
+/* v8: the baked UI for the module's screens.  Const, in the cold text: no
+ * .data or .rodata byte (the comment above). */
+static const online_ui2 s_ui2 __attribute__((section(".text.fe_cold"))) = {
+   sizeof(online_ui2), ui_piece, ui_box, ui_picture, ui_cover
+};
 static char s_cancelled[] = "cancelled";
 static char s_prx_fmt[] = "%s/gbadhoc_online.prx";
 static char s_missing[] = "online module missing";
@@ -172,6 +177,7 @@ static int prx_load(void)
    link.host = &g_host;
    link.api = &O.api;
    link.ui = &g_ui;
+   link.ui2 = &s_ui2;
    link.mm = &g_mm;
    arg[0] = &link;
    rc = sceKernelStartModule(O.mod, sizeof(arg), arg, &st, sm_opt());

@@ -180,7 +180,7 @@ done
 # ui_bake.inc.c), so they cost the EBOOT and the heap nothing.  Made by
 # tools/ui_assets/bake.py at the repo root; the fonts' licences go with them.
 mkdir -p "$APP/ui"
-for f in ui.pak OFL.txt OFL-ShipporiMincho.txt; do
+for f in ui.pak mm-night.pak mm-day.pak OFL.txt OFL-ShipporiMincho.txt; do
   [ -f "$REPO/assets/ui/$f" ] || die "no UI asset assets/ui/$f (python -I tools/ui_assets/bake.py)"
   cp "$REPO/assets/ui/$f" "$APP/ui/$f"
 done

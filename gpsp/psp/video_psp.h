@@ -302,6 +302,12 @@ int  vid_logo_w(void);
  * Inside an overlay pass; nothing without the pack. */
 void ui_piece(int id, int x, int y, uint16_t tint, int alpha);
 void ui_box(int id, int x, int y, int w, int h, uint16_t tint, int alpha);
+/* The matchmaking screens' pictures and covers (ui_bake.inc.c; the online
+ * module's online_ui2): picture 0 moon, 1 mountain strip, 2 paper grain
+ * repeated over w x h, of the day (light) or night set; cover: the box art
+ * whose file name holds `word`, 28 or 36 px, 0 = none. */
+void ui_picture(int which, int light, int x, int y, int w, int h, int alpha);
+int  ui_cover(const char *word, int s, int x, int y, int alpha);
 /* A progress bar 4 px tall from the round2 piece: the track in `track`,
  * done / total of it in `fill`. */
 void ui_bar(int x, int y, int w, unsigned done, unsigned total,

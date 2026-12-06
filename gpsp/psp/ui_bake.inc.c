@@ -203,3 +203,224 @@ UIB_COLD void ui_bar(int x, int y, int w, unsigned done, unsigned total,
    if (fw > 0)
       ui_box(UIP_ROUND2, x, y, fw, 4, fill, 255);
 }
+
+/* ---- THE MATCHMAKING SCREENS' PICTURES AND COVERS ------------------------
+ *
+ * The rest of the eDRAM after ui.pak (the state area's word 1 says which):
+ *
+ *   [UIB_OFF: state 64][ui.pak][mm-<theme>.pak 65,600][cover pool][2 MiB]
+ *
+ * mm-<theme>.pak (tools/ui_assets/bake.py pictures): the moon, the mountain
+ * strip and the paper grain of the woodblock plate, T8, for the screens that
+ * show no game (empty, no list, searching, found; the Online panel's moon).
+ * One theme is held; the other theme's file replaces it when asked for.
+ *
+ * The cover pool: the player's own box art (<base>/boxart/<name>.565),
+ * found by a word of the game's title and area-filtered to 28 or 36 px,
+ * in four slots of 32 x 28 or two of 40 x 36 texels, keyed in state words
+ * 2..5 (a hash of the word, the size, made or not; word 6 the next slot).
+ * A cover is made the first frame it is asked for, at most one a frame. */
+typedef struct {
+   uint32_t magic, size, version, moon, moon_pal, strip, strip_pal, grain;
+   uint16_t moon_w, moon_h, strip_w, strip_h, grain_w, grain_h, strip_tw;
+} uib_pic;
+#define UIB_PIC_MAGIC 0x314D4955u        /* 'UIM1' */
+#define UIB_ST(i)     (((volatile uint32_t *)(0x44000000u + UIB_OFF))[i])
+
+UIB_COLD static const uib_pic *uib_pic_at(void)
+{
+   const uib_hdr *h = uib();
+   return h ? (const uib_pic *)((const char *)h + UIB_A(h->size, 64u)) : NULL;
+}
+
+/* The theme's pictures in VRAM, read when the other theme's (or none) are
+ * held: word 1 = 1 + light when good, 0x80 | (1 + light) when the file is
+ * not there (not asked for again). */
+UIB_COLD static const uib_pic *uib_pictures(int light)
+{
+   extern char g_dir_base[];
+   const uib_pic *p = uib_pic_at();
+   char path[160];
+   uint32_t want = 1u + (light != 0);
+   int room, got;
+   SceUID f;
+   if (!p || UIB_ST(1) == (0x80u | want))
+      return NULL;
+   if (UIB_ST(1) == want)
+      return p;
+   UIB_ST(1) = 0x80u | want;
+   UIB_ST(2) = UIB_ST(3) = UIB_ST(4) = UIB_ST(5) = 0;  /* the pool moves */
+   room = (int)sceGeEdramGetSize() - (int)((uintptr_t)p & 0x1FFFFFu);
+   snprintf(path, sizeof(path), "%s/ui/mm-%s.pak", g_dir_base,
+            light ? "day" : "night");
+   f = sceIoOpen(path, PSP_O_RDONLY, 0);
+   if (f < 0)
+      return NULL;
+   got = sceIoRead(f, (void *)p, room);
+   sceIoClose(f);
+   if (got < (int)sizeof(uib_pic) || p->magic != UIB_PIC_MAGIC ||
+       p->size != (uint32_t)got)
+      return NULL;
+   sceGuTexFlush();
+   UIB_ST(1) = want;
+   return p;
+}
+
+/* A picture of the theme: 0 the moon (its own size), 1 the strip (its own
+ * size), 2 the grain repeated over w x h. */
+UIB_COLD void ui_picture(int which, int light, int x, int y, int w, int h,
+                         int alpha)
+{
+   const uib_pic *p = uib_pictures(light);
+   tcvtx_t *v;
+   unsigned col = ((unsigned)(alpha & 0xFF) << 24) | 0xFFFFFFu;
+   if (!p)
+      return;
+   if (which == 0)
+   {
+      uib_tex(UIB_AT(p, p->moon_pal), 256 / 8, GU_PSM_T8, UIB_AT(p, p->moon),
+              128, 128);
+      w = p->moon_w;
+      h = p->moon_h;
+   }
+   else
+      uib_tex(UIB_AT(p, p->strip_pal), 256 / 8, GU_PSM_T8,
+              UIB_AT(p, which == 1 ? p->strip : p->grain),
+              which == 1 ? p->strip_tw : p->grain_w,
+              which == 1 ? 128 : p->grain_h);
+   if (which == 1)
+   {
+      w = p->strip_w;
+      h = p->strip_h;
+   }
+   if (which == 2)
+      sceGuTexWrap(GU_REPEAT, GU_REPEAT);
+   v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
+   uib_spr(v, 0, 0, w, h, x, y, x + w, y + h, col);
+   sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 |
+                  GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
+   if (which == 2)
+      sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+}
+
+/* The box art whose file name holds `word` (any case), area-filtered to
+ * s x s into `dst` (stride tw texels).  0 = made. */
+UIB_COLD static int uib_cover_make(const char *word, int s, uint16_t *dst,
+                                   int tw)
+{
+   extern char g_dir_base[];
+   char path[320];
+   unsigned char hd[16];
+   uint16_t row[256], sum[36 * 36][3];
+   unsigned char cnt[36 * 36];
+   SceIoDirent de;
+   SceUID d, f = -1;
+   int w = 0, h = 0, st = 0, y, x, k, n = (int)strlen(word);
+   snprintf(path, sizeof(path), "%s/boxart", g_dir_base);
+   d = sceIoDopen(path);
+   if (d < 0 || n < 3)
+      return -1;
+   memset(&de, 0, sizeof(de));
+   while (f < 0 && sceIoDread(d, &de) > 0)
+   {
+      const char *nm = de.d_name;
+      int ln = (int)strlen(nm);
+      if (ln < 5 || strcasecmp(nm + ln - 4, ".565"))
+         continue;
+      for (k = 0; k + n <= ln && strncasecmp(nm + k, word, (size_t)n); k++)
+         ;
+      if (k + n <= ln)
+      {
+         snprintf(path, sizeof(path), "%s/boxart/%.200s", g_dir_base, nm);
+         f = sceIoOpen(path, PSP_O_RDONLY, 0);
+      }
+   }
+   sceIoDclose(d);
+   if (f < 0)
+      return -1;
+   if (sceIoRead(f, hd, 16) == 16 && hd[0] == '5' && hd[3] == 'R')
+   {
+      w = hd[4] | hd[5] << 8;
+      h = hd[6] | hd[7] << 8;
+      st = hd[8] | hd[9] << 8;
+   }
+   if (w < s || h < s || st > 256 || st < w)
+   {
+      sceIoClose(f);
+      return -1;
+   }
+   memset(sum, 0, sizeof(sum));
+   memset(cnt, 0, sizeof(cnt));
+   for (y = 0; y < h && sceIoRead(f, row, st * 2) == st * 2; y++)
+      for (x = 0; x < w; x++)
+      {
+         int i = (y * s / h) * s + x * s / w;
+         unsigned p = row[x];
+         sum[i][0] += p & 31;
+         sum[i][1] += (p >> 5) & 63;
+         sum[i][2] += p >> 11;
+         cnt[i]++;
+      }
+   sceIoClose(f);
+   if (y < h)
+      return -1;
+   for (y = 0; y < s; y++)
+      for (x = 0; x < s; x++)
+      {
+         int i = y * s + x, c = cnt[i] ? cnt[i] : 1;
+         dst[y * tw + x] = (uint16_t)((sum[i][0] + c / 2) / c |
+                                      ((sum[i][1] + c / 2) / c) << 5 |
+                                      ((sum[i][2] + c / 2) / c) << 11);
+      }
+   return 0;
+}
+
+/* The cover for `word` at s px (28 or 36) at x, y; 0 = none (no pool, no
+ * file, or not made yet this frame). */
+UIB_COLD int ui_cover(const char *word, int s, int x, int y, int alpha)
+{
+   const uib_pic *p = uib_pic_at();
+   uint32_t key = 2166136261u;
+   const char *c;
+   int tw = s > 28 ? 40 : 32, slots = s > 28 ? 2 : 4, i, slot = -1;
+   uint16_t *pool;
+   if (!p || !word || (s != 28 && s != 36))
+      return 0;
+   pool = (uint16_t *)((char *)p + 65600u);      /* after a picture pack */
+   if ((uintptr_t)pool - 0x44000000u + (uintptr_t)(slots * tw * s * 2) >
+       (uintptr_t)sceGeEdramGetSize())
+      return 0;
+   for (c = word; *c; c++)
+      key = (key ^ (unsigned char)(*c | 0x20)) * 16777619u;
+   /* key: the word's hash, the size in bits 1-7, bit 0 = made */
+   key = (key & ~0xFFu) | (uint32_t)s << 1 | 1u;
+   for (i = 0; i < slots; i++)
+      if ((UIB_ST(2 + i) | 1u) == key)
+         slot = i;
+   if (slot < 0)
+   {
+      for (i = 0; i < 4; i++)          /* the other size's slots overlap */
+         if ((UIB_ST(2 + i) >> 1 & 0x7Fu) != (uint32_t)s)
+            UIB_ST(2 + i) = 0;
+      slot = (int)(UIB_ST(6) % (uint32_t)slots);
+      UIB_ST(6) = (uint32_t)slot + 1u;
+      UIB_ST(2 + slot) = uib_cover_make(word, s, pool + slot * tw * s, tw) == 0
+                            ? key : key & ~1u;   /* even: no file, not again */
+      sceGuTexFlush();
+   }
+   if (!(UIB_ST(2 + slot) & 1u))
+      return 0;
+   sceGuEnable(GU_TEXTURE_2D);
+   sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
+   sceGuTexImage(0, 64, 64, tw, pool + slot * tw * s);
+   sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+   sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+   {
+      tcvtx_t *v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
+      uib_spr(v, 0, 0, s, s, x, y, x + s, y + s,
+              ((unsigned)(alpha & 0xFF) << 24) | 0xFFFFFFu);
+      sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 |
+                     GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
+   }
+   return 1;
+}

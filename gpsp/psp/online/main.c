@@ -25,6 +25,7 @@ PSP_MODULE_INFO("gbadhoc_online", 0, 1, 0);
 
 const online_host *g_ol_host;
 const online_ui *g_ol_ui;                /* v7 */
+const online_ui2 *g_ol_ui2;              /* v8: the baked UI */
 
 #define ONLINE_PORT 27500
 
@@ -718,10 +719,11 @@ int module_start(SceSize args, void *argp)
    l = *(online_link **)argp;
    if (!l || !l->host || l->host->magic != OL_MAGIC_HOST ||
        l->host->version != OL_VERSION || l->host->size != sizeof(online_host) || !l->api ||
-       !l->ui || !l->mm)
+       !l->ui || !l->mm || !l->ui2 || l->ui2->size != sizeof(online_ui2))
       return OL_ERR_ABI;
    g_ol_host = l->host;
    g_ol_ui = l->ui;
+   g_ol_ui2 = l->ui2;
    memset(&g_api, 0, sizeof(g_api));
    g_api.magic = OL_MAGIC_API;
    g_api.version = OL_VERSION;

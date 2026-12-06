@@ -252,6 +252,87 @@ def main():
     for k, (o, n) in parts.items():
         print('%-28s @%6d  %6d B' % (k, o, n))
     print('ui.pak %d B; body rows %d/128, title rows %d/128' % (len(blob), faces[0]['rows'], faces[1]['rows']))
+    for theme in ('night', 'day'):
+        pictures(theme)
+
+
+PIC_MAGIC = 0x314D4955                             # 'UIM1'
+
+
+def rgba256(a):
+    """An RGBA picture -> (index picture, 256 x RGBA palette): k-means on its distinct colours, premultiplied,
+    weighted by how often each appears (the logo's method, src/pieces.py joint_t8)."""
+    h, w = a.shape[:2]
+    uniq, inv, cnt = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True, return_counts=True)
+    inv = inv.reshape(-1)
+    pm = uniq.astype(np.float64)
+    pm[:, :3] *= pm[:, 3:] / 255.0
+    if len(uniq) <= 256:
+        cen, lab = pm, np.arange(len(uniq))
+    else:
+        order = np.argsort(-cnt)
+        cen = pm[order[:256]].copy()
+        for _ in range(40):
+            lab = ((pm[:, None, :] - cen[None]) ** 2).sum(-1).argmin(1)
+            for j in range(len(cen)):
+                m = lab == j
+                if m.any():
+                    cen[j] = (pm[m] * cnt[m, None]).sum(0) / cnt[m].sum()
+        lab = ((pm[:, None, :] - cen[None]) ** 2).sum(-1).argmin(1)
+    pal = np.zeros((256, 4), np.float64)
+    pal[:len(cen), 3] = cen[:, 3]
+    pal[:len(cen), :3] = cen[:, :3] / np.maximum(cen[:, 3:], 1e-6) * 255.0
+    return lab[inv].reshape(h, w).astype(np.uint8), np.clip(pal + 0.5, 0, 255).astype(np.uint8)
+
+
+def pictures(theme):
+    """mm-<theme>.pak: the paused-game backdrops of the matchmaking screens (tokens pictures.vram), the VRAM image
+    the EBOOT swaps in when the theme changes (psp/ui_bake.inc.c uib_pictures).  Little-endian:
+      0 'UIM1'  4 size  8 version (1)  12 moon tex  16 moon palette  20 strip tex  24 strip palette  28 grain tex
+      32 u16 moon w, h  36 u16 strip w, h  40 u16 grain w, h  44 u16 strip stride
+    moon: T8 128 x 112 (its own palette, with alpha); strip: T8 512 x 88 (480 used); grain: T8 64 x 64 on the
+    strip's palette (same plate, same colours: one 256-colour quantisation of both, no dither)."""
+    P = os.path.join(SNAP, 'pictures')
+    moon = Image.open(os.path.join(P, 'moon-%s.png' % theme)).convert('RGBA')
+    strip = Image.open(os.path.join(P, 'strip-%s.png' % theme)).convert('RGB')
+    grain = Image.open(os.path.join(P, 'grain-%s.png' % theme)).convert('RGB')
+    both = Image.new('RGB', (strip.width, strip.height + grain.height))
+    both.paste(strip, (0, 0)); both.paste(grain, (0, strip.height))
+    q = both.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    idx = np.asarray(q)
+    pal = np.array(q.getpalette()[:768] + [0] * (768 - len(q.getpalette()[:768])), np.uint8).reshape(256, 3)
+    err = np.abs(pal[idx].astype(int) - np.asarray(both).astype(int))
+    midx, mpal = rgba256(np.asarray(moon))
+    def prem(x):                                   # what the GE blends: colour times alpha
+        x = x.astype(np.float64)
+        return x[..., :3] * x[..., 3:] / 255.0
+    merr = np.abs(prem(mpal[midx]) - prem(np.asarray(moon)))
+
+    blob = bytearray(64)
+
+    def put(data):
+        while len(blob) % 64:
+            blob.append(0)
+        o = len(blob)
+        blob.extend(data)
+        return o
+
+    mt = np.zeros((112, 128), np.uint8); mt[:moon.height, :moon.width] = midx
+    st = np.zeros((88, 512), np.uint8); st[:, :strip.width] = idx[:strip.height]
+    gt = idx[strip.height:, :grain.width].astype(np.uint8)
+    o_mt = put(mt.tobytes())
+    o_mp = put(b''.join(abgr(c) for c in mpal))
+    o_st = put(st.tobytes())
+    o_sp = put(b''.join(abgr(list(c) + [255]) for c in pal))
+    o_gt = put(np.ascontiguousarray(gt).tobytes())
+    while len(blob) % 64:
+        blob.append(0)
+    hdr = struct.pack('<8I', PIC_MAGIC, len(blob), 1, o_mt, o_mp, o_st, o_sp, o_gt)
+    hdr += struct.pack('<7H', moon.width, moon.height, strip.width, strip.height, grain.width, grain.height, 512)
+    blob[:len(hdr)] = hdr
+    open(os.path.join(OUT, 'mm-%s.pak' % theme), 'wb').write(bytes(blob))
+    print('mm-%s.pak %d B: strip+grain mean err %.2f worst %d; moon mean err %.2f worst %d'
+          % (theme, len(blob), err.mean(), err.max(), merr.mean(), merr.max()))
 
 
 if __name__ == '__main__':
