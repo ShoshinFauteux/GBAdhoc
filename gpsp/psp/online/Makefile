@@ -3,7 +3,7 @@
 # psp/Makefile when ONLINE=1, ships beside EBOOT.PBP, loaded with
 # sceKernelLoadModule only for an online session and unloaded after it.
 TARGET = gbadhoc_online
-OBJS = main.o transport_relay.o prx_libc.o
+OBJS = main.o mm.o transport_relay.o prx_libc.o
 
 INCDIR =
 CFLAGS = -O2 -G0 -Wall -Wextra -I. -I../../netdrv
@@ -17,16 +17,19 @@ PRX_EXPORTS = exports.exp
 # spec's library tail, so the stubs this module needs are named here once
 # each -- the stub-order trap is a library linked TWICE; none is, here.
 LDFLAGS = -nostartfiles -nostdlib
-LIBS = -lpspnet_resolver -lpspnet_inet -lpspmodinfo -lpspsdk -lpspuser -lgcc
+LIBS = -lpspnet_resolver -lpspnet_inet -lpsputility -lpspmodinfo -lpspsdk -lpspuser -lgcc
 
 PSP_FW_VERSION = 500
 
 # prx_libc.h renames calloc/free/printf-family before any libc header (not
 # for the generated exports.c, which defines its own NULL)
-main.o transport_relay.o prx_libc.o: CFLAGS += -include prx_libc.h
+main.o mm.o transport_relay.o prx_libc.o: CFLAGS += -include prx_libc.h
 # the string routines themselves: gcc would turn their loops back into calls
 # to memset/memcpy -- that is, into themselves (infinite recursion)
 prx_libc.o: CFLAGS += -fno-builtin -fno-tree-loop-distribute-patterns
+# the matchmaking screens and protocol run once a menu frame: size, not speed
+# (the module loads into the partition Wi-Fi leaves, ~80 KiB at most in one block)
+mm.o: CFLAGS += -Os
 
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak

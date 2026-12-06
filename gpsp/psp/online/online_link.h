@@ -31,10 +31,41 @@
 #define OL_MAGIC_HOST 0x474F4C48u   /* 'GOLH' */
 #define OL_MAGIC_API  0x474F4C41u   /* 'GOLA' */
 /* Bump on ANY change to either table or to the semantics of a call. */
-#define OL_VERSION    6u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
+#define OL_VERSION    7u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
                               5: host.cancel (HW-1 r4-L3: the LINKING screen's O cancel).
-                              6: api.side_* (the link session's side lane online) */
+                              6: api.side_* (the link session's side lane online).
+                              7: matchmaking: link.ui, link.mm (the v6 tables keep
+                                 their shape: the EBOOT's .data must not grow) */
 #define OL_ERR_ABI    (-0x4F4C)
+
+/* v7: the EBOOT's overlay drawing (video_psp.h), for the matchmaking screens
+ * the module draws (online_mm_api frame, panel).  Called only inside the
+ * EBOOT's vid_overlay_begin .. end pass of a menu frame.  disc is NULL in a
+ * build without it (square dots); seen_band is NULL outside a harness build. */
+typedef struct online_ui
+{
+   void (*rect)(int x, int y, int w, int h, uint16_t rgb565, int alpha);
+   void (*text)(int x, int y, const char *s, uint16_t rgb565);
+   void (*text_hd)(int x, int y, const char *s, uint16_t rgb565);
+   int  (*text_w)(const char *s);
+   int  (*text_hd_w)(const char *s);
+   void (*disc)(float cx, float cy, float r, uint16_t rgb565, int alpha);
+   int  (*band_y)(int text_y, int band_h);
+   void (*seen_band)(int y, int h);
+} online_ui;
+
+/* v7: who this console is, for the lobby gateway (the wire's ident block,
+ * docs/ONLINE-MATCHMAKING.md).  Filled by the EBOOT (online_psp_ident). */
+typedef struct online_who
+{
+   char    build[16];           /* the build stamp, as up() sends it to the relay */
+   char    game[4];             /* GBA header code; a GB title's first four */
+   uint8_t rom_id[4];           /* the cartridge SHA-1's first bytes (online_psp.c) */
+   uint8_t mode;                /* 0 Link Cable, 1 Wireless Adapter */
+   uint8_t gba;                 /* 1 GBA, 0 GB/GBC (screen texts only) */
+   char    nick[20];            /* UTF-8, cut on a character boundary */
+   char    title[48];           /* the running game's name, for the screens */
+} online_who;
 
 typedef struct online_host
 {
@@ -75,6 +106,36 @@ typedef struct online_cfg
    unsigned drop_direct_ms;
 } online_cfg;
 
+/* v7: matchmaking's part of the configuration (online_mm_api.config, given
+ * before up() and open()).  A host's room is announced to the lobby gateway
+ * (the relay's host, port `port`; 0 = the relay's port + 2) while it waits
+ * for its partner, with `ticket` when it answers a quick match. */
+typedef struct online_mm_cfg
+{
+   unsigned port;
+   uint32_t ticket;
+   int      announce;
+   online_who who;
+} online_mm_cfg;
+
+/* v7: one menu frame of the matchmaking screens (api.mm_frame). */
+enum { OL_MM_NONE, OL_MM_BACK, OL_MM_JOIN, OL_MM_HOST };
+typedef struct online_mm_in
+{
+   unsigned edges;              /* the menu's pad edges this frame */
+   uint16_t sel, item, dim, value, accent, card, con;   /* the theme's colours */
+   int      light;              /* the light theme */
+   const char *net;             /* the Network row's text */
+} online_mm_in;
+typedef struct online_mm_out
+{
+   int      act;                /* OL_MM_* */
+   char     code[5];            /* JOIN: the room */
+   uint32_t ticket;             /* HOST: the quick match's ticket */
+   const char *footer;          /* the keys line */
+   const char *crumb;           /* after the screen title: "Find a match" */
+} online_mm_out;
+
 typedef struct online_api
 {
    uint32_t magic, version, size;
@@ -102,10 +163,32 @@ typedef struct online_api
    unsigned (*side_depth)(void);
 } online_api;
 
+/* v7: matchmaking (docs/ONLINE-MATCHMAKING.md), a table of its own so the
+ * v6 ones keep their size.  config: who this console is and what to
+ * announce (copied).  open: the gateway's address (DNS as up()), a socket,
+ * the first room list asked for; Wi-Fi is up; quick = start on Quick match.
+ * 0 = open (the list may still say "No room list on this server").
+ * frame: one menu frame of the screens (input, the socket, drawing).
+ * panel: the Online screen's side panel and its Find-a-match value ("3 rooms
+ * open"; "" before any list).  failed: the Create / Join the screens asked
+ * for did not happen (why as online_psp_why); they say so.  close: withdraw,
+ * cancel, close the socket. */
+typedef struct online_mm_api
+{
+   void (*config)(const online_mm_cfg *mm);
+   int  (*open)(const online_cfg *cfg, int quick, char *why, unsigned why_cap);
+   void (*frame)(const online_mm_in *in, online_mm_out *out);
+   const char *(*panel)(const online_mm_in *in);
+   void (*failed)(const char *why);
+   void (*close)(void);
+} online_mm_api;
+
 typedef struct online_link
 {
    const online_host *host;
    online_api *api;             /* filled by module_start */
+   const online_ui *ui;         /* v7: the EBOOT's drawing */
+   online_mm_api *mm;           /* v7: filled by module_start */
 } online_link;
 
 #endif

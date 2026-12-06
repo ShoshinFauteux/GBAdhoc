@@ -70,6 +70,30 @@ struct fe_bulk_lane;
 int  online_psp_bulk_lane(struct fe_bulk_lane *lane, const char magic[4]);
 int  online_psp_bulk_send(const uint8_t mac[6], const void *buf, size_t len);
 int  online_psp_bulk_recv(void *buf, size_t cap);
+
+/* MATCHMAKING (docs/ONLINE-MATCHMAKING.md): the room list and quick match
+ * on the Online screens, drawn by the module.  online_psp_ident says who
+ * this console is (the running game, its file, the link mode) before a
+ * Create, a Join or online_psp_mm_open.  Every room a menu Create opens is
+ * announced (online_psp_set); a quick match's host passes its ticket.
+ * mm_open brings Wi-Fi and the module up (blocks while associating, like
+ * online_psp_up, and takes the same cancel hook); they stay up, for the
+ * screens and for a Create / Join from them, until mm_close or the
+ * session's end.  < 0: online_psp_why says why.  A Create / Join from them
+ * that fails keeps both up and opens the menu on the list again
+ * (ui_online_back), which says why. */
+struct online_mm_in;
+struct online_mm_out;
+/* rom_key: the game's file under roms/ (ui_set_game's key) */
+void online_psp_ident(const char *rom_key, const char *game, const char *title,
+                      int gba, int adapter);
+
+void online_psp_mm_ticket(uint32_t ticket);
+int  online_psp_mm_open(int wifi, int adapter);
+int  online_psp_mm_is_open(void);
+void online_psp_mm_close(void);
+void online_psp_mm_frame(const struct online_mm_in *in, struct online_mm_out *out);
+const char *online_psp_mm_panel(const struct online_mm_in *in);
 #else
 #define online_psp_configure(h, c) 0
 #define online_psp_set(r, c, w, m) ((void)0)
@@ -88,6 +112,7 @@ int  online_psp_bulk_recv(void *buf, size_t cap);
 #define online_psp_bulk_lane(l, m) (-1)
 #define online_psp_bulk_send adhoc_transport_bulk_send
 #define online_psp_bulk_recv adhoc_transport_bulk_recv
+#define online_psp_mm_is_open() 0
 #endif
 
 #endif

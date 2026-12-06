@@ -49,6 +49,9 @@
 #include "text_fold.h"      /* non-ASCII file names (issue #19) */
 #include "online_psp.h"     /* EXPERIMENTAL online play (ONLINE=1) */
 #include "online_room.h"    /* the room code a host or joiner asks for */
+#ifdef GBADHOC_ONLINE
+#include "online/online_link.h"   /* the matchmaking screens (online_psp_mm_*) */
+#endif
 #define LM_SLOTS PSP_STATE_SLOT_COUNT
 #include "list_marks.h"     /* the list's per-game facts, no I/O to draw */
 #ifdef GPSP_CHEATS
@@ -260,7 +263,7 @@ static uint16_t mix565(uint16_t a, uint16_t b, int t)
 /* ----- state -------------------------------------------------------------- */
 enum { SCR_MENU, SCR_SETTINGS, SCR_WIRELESS, SCR_SCAN, SCR_MGIFT,
        SCR_STATE_SLOTS, SCR_CONTROLS, SCR_HOST, SCR_JOINASK, SCR_CHEATS,
-       SCR_ONLINE };
+       SCR_ONLINE, SCR_MM };
 
 static int g_active;
 static int g_screen;
@@ -1165,9 +1168,19 @@ void ui_settings_save(void)
    g_settings_dirty = 0;
 }
 
+#ifdef GBADHOC_ONLINE
+static int g_ol_req_pending(void);      /* the Online screens, below */
+#endif
+
 void ui_close(void)
 {
    ui_settings_flush();
+#ifdef GBADHOC_ONLINE
+   /* the room list's Wi-Fi and module stay up only for a Create / Join the
+    * menu just asked for (online_psp_up reuses them) */
+   if (!g_ol_req_pending())
+      online_psp_mm_close();
+#endif
    g_active = 0;
    ctl_page_reset();
    if (g_demo_on >= 0)
@@ -1236,7 +1249,8 @@ static void screen_to(int scr)
    if (scr == SCR_CHEATS)
       cht_page_reset();
 #endif
-   fe_evt("ui_screen name=%s", scr == SCR_ONLINE ? "online" : names[scr]);
+   fe_evt("ui_screen name=%s", scr == SCR_ONLINE ? "online"
+                               : scr == SCR_MM ? "online_mm" : names[scr]);
 }
 
 /* Edge/repeat filter: returns buttons to act on this frame. */
@@ -3831,7 +3845,7 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
 enum { WL_ROOM, WL_HOST, WL_SCAN, WL_JOINCODE, WL_CHANNEL, WL_FAST, WL_MGIFT,
        WL_ONLINE, WL_SHARE, WL_COUNT };
 /* the ONLINE screen's rows (screen_online) */
-enum { OL_NET, OL_MODE, OL_CREATE, OL_CODE, OL_JOIN, OL_COUNT };
+enum { OL_FIND, OL_CREATE, OL_JOIN, OL_MODE, OL_NET, OL_COUNT };
 
 /* One wireless-family row: the band 300 wide, the value right-aligned at its
  * end.  The Wireless screen's up to eight rows start under line 2 on an 18 px
@@ -4273,7 +4287,6 @@ static ui_action screen_wireless(unsigned edges, int session_active,
 #ifdef GBADHOC_ONLINE
       case WL_ONLINE:
          screen_to(SCR_ONLINE);
-         g_cursor = OL_CREATE;
          return UI_ACT_NONE;
 #endif
       }
@@ -4414,21 +4427,64 @@ static int  g_ol_typed;                /* the player set the code: a host asks f
 /* Writable on purpose (see online_psp.c, g_host): .rodata growth costs a
  * whole 8 KiB of boot heap, .data has room. */
 static char s_ol_title[] = "ONLINE";
-static char s_ol_line[] = "Online link play (experimental).";
+static char s_ol_line[] = "Online play is experimental";
 static char s_ol_net[] = "Network";
 static char s_ol_mode[] = "Link type";   /* same size as "Link mode": .data held */
 static char s_ol_create[] = "Create room";
-static char s_ol_code[] = "Code";
 static char s_ol_join[] = "Join with code";
 static char s_ol_wheel[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";  /* + its NUL = blank */
 static char s_ol_fmt[] = "%.*s[%c]%s";
-/* the untouched code: a host gets a random room.  .rodata, not .data: these
- * 8 B in .data moved A's .data (smc_back_lo ..) 64 B onto cpu_ticks's D-cache set
- * (beta.5 integration, I+D model); the pads take .rodata growth. */
-static const char s_ol_random[] = "random";
+/* .rodata, not .data: 8 B in .data once moved A's .data (smc_back_lo ..) 64 B
+ * onto cpu_ticks's D-cache set (beta.5 integration, I+D model); the pads take
+ * .rodata growth.  The matchmaking texts below are .rodata for that reason. */
 static const char s_ol_nonet[] = "none saved";
 static char s_ol_edit[] = VID_GLYPH_UP VID_GLYPH_DOWN " change   " VID_GLYPH_LEFT
                           VID_GLYPH_RIGHT " move   " VID_GLYPH_X " done";
+
+/* Find a match (docs/ONLINE-MATCHMAKING.md): 1 = the Connecting frame is on
+ * screen, the next one asks the main loop to connect; g_ol_note = why the
+ * last connect or session from the list did not happen. */
+static int  ui_online_cable(void);
+static ui_action screen_mm(unsigned edges);
+static int  g_ol_find;
+static int  g_ol_random;               /* this Create: a random code (the list's) */
+static char g_ol_pick[5];              /* this Join: the list's room, not the typed code */
+static const char *g_ol_note;
+/* .data, as the Online screen's other texts: the EBOOT's .rodata must not
+ * grow (netpacket_iface, layout.lock), and the frontend's .data has 48 B
+ * before instance B's (online_psp.c, g_ui).  "Connecting..." and the power
+ * hold's "net" are literals other objects already carry (merged). */
+static char s_ol_find[] = "Find a match";
+static char s_ol_hint_c[] = "with a random code";
+#define s_ol_conn "Connecting..."
+#define s_ol_hold "net"
+static unsigned g_ol_cdown;            /* O was down at the last cancel poll */
+static int g_ol_cancel;
+
+/* Who this console is, for the lobby (online_psp_ident): the running game,
+ * its file under roms/ (the cartridge's SHA-1), the link type. */
+static void ol_ident(void)
+{
+   int gba = g_pcfg.console == FE_CONSOLE_GBA;
+   const char *t = gba ? link_game_title(g_game_code) : NULL;
+   online_psp_ident(g_game_key, gba ? g_game_code : g_game_gbtitle, t ? t : g_ov_title,
+                    gba, !ui_online_cable());
+}
+
+/* O while Find a match connects (online_psp_cancel_hook): a new press only. */
+static int ol_cancel_poll(void)
+{
+   SceCtrlData pd;
+   unsigned o;
+   if (g_ol_cancel)
+      return 1;
+   sceCtrlPeekBufferPositive(&pd, 1);
+   o = pd.Buttons & PSP_CTRL_CIRCLE;
+   if (o && !g_ol_cdown)
+      g_ol_cancel = 1;
+   g_ol_cdown = o;
+   return g_ol_cancel;
+}
 
 int ui_online_take(int *is_host, char code[16], int *cable, int *wifi)
 {
@@ -4439,14 +4495,99 @@ int ui_online_take(int *is_host, char code[16], int *cable, int *wifi)
    *is_host = r == 1;
    *cable = g_ol_cable;
    *wifi = g_pcfg.online_wifi;       /* 0 = none saved; screen_to checked it */
-   online_room_request(r == 1, g_ol_typed, g_ol_code, code);
+   online_room_request(r == 1, g_ol_typed && !g_ol_random,
+                       r == 2 && g_ol_pick[0] ? g_ol_pick : g_ol_code, code);
+   g_ol_pick[0] = 0;
+   g_ol_random = 0;
+   if (r == 1)
+      ol_ident();                    /* the room is listed (online_psp_set) */
    return 1;
+}
+
+static int g_ol_req_pending(void) { return g_ol_req; }
+
+static int ui_online_cable(void)
+{
+   int ask = g_pcfg.console == FE_CONSOLE_GBA && ui_host_mode() == UI_HOST_ASK;
+   return g_pcfg.console != FE_CONSOLE_GBA ||
+          (ask ? g_ol_cable : ui_host_mode() == UI_HOST_CABLE);
+}
+
+/* The menu again after the main loop's online work: open, the pad's held
+ * keys swallowed (ui_open), on the room list or the Online screen. */
+static void ol_reopen(int scr)
+{
+   g_active = 1;
+   g_prev_pad = 0xFFFFFFFFu;
+   screen_to(scr);
+   g_cursor = OL_FIND;
+}
+
+static void ui_online_found(int rc, const char *why)
+{
+   g_ol_find = 0;
+   g_ol_note = rc == 0 ? NULL : why;
+   ol_reopen(rc == 0 ? SCR_MM : SCR_ONLINE);
+}
+
+void ui_online_back(void)
+{
+   g_ol_note = NULL;
+   ol_reopen(SCR_MM);
+}
+
+/* One Online row: the label, a dim hint after it, a value at the right. */
+static void ol_row(int y, int sel, int en, const char *label, const char *hint,
+                   const char *value)
+{
+   wl_row_at(y, sel, en, label, value);
+   if (hint)
+      vid_text(28 + vid_text_w(label), y, hint, C_DIM);
+}
+
+/* The colours and pad the module's screens draw with (online_link.h). */
+static void ol_mm_in(online_mm_in *in, unsigned edges, const char *net)
+{
+   in->edges = edges;
+   in->sel = C_SEL;
+   in->item = C_ITEM;
+   in->dim = C_DIM;
+   in->value = C_VALUE;
+   in->accent = C_ACCENT;
+   in->card = C_CARD;
+   in->con = C_CON;
+   in->light = g_pcfg.theme == 1;
+   in->net = net;
 }
 
 static ui_action screen_online(unsigned edges)
 {
    char net[48];
-   int i, ask = g_pcfg.console == FE_CONSOLE_GBA && ui_host_mode() == UI_HOST_ASK;
+   const char *found = NULL;
+   online_mm_in in;
+   int i, take = 0, ask = g_pcfg.console == FE_CONSOLE_GBA && ui_host_mode() == UI_HOST_ASK;
+   mgnet_config_label(g_pcfg.online_wifi, net, sizeof(net));
+   if (g_ol_find == 1)
+   {
+      /* The Connecting frame is on screen: now the blocking part, Wi-Fi and
+       * the module (up to 30 s; O cancels).  The switch waits for it, as for
+       * the online bring-up (pwr_hold: outside the loop's park point). */
+      SceCtrlData pd;
+      int rc;
+      sceCtrlPeekBufferPositive(&pd, 1);
+      g_ol_cdown = pd.Buttons & PSP_CTRL_CIRCLE;
+      g_ol_cancel = 0;
+      ol_ident();
+      pwr_hold(s_ol_hold);
+      online_psp_cancel_hook(ol_cancel_poll);
+      rc = online_psp_mm_open(g_pcfg.online_wifi, !ui_online_cable());
+      online_psp_cancel_hook(NULL);
+      pwr_release();
+      ui_online_found(rc, online_psp_why());
+      if (rc == 0)
+         return screen_mm(0);
+      edges = 0;
+   }
    if (g_ol_pos >= 0)
    {
       /* editing the code: up/down spin the place, left/right move */
@@ -4465,9 +4606,10 @@ static ui_action screen_online(unsigned edges)
          g_ol_pos++;
       if (edges & (PSP_CTRL_CROSS | PSP_CTRL_CIRCLE))
       {
+         /* X joins the code; O keeps it (Create room then asks for it) */
          g_ol_pos = -1;
          g_ol_typed = 1;
-         g_cursor = OL_JOIN;
+         take = (edges & PSP_CTRL_CROSS) != 0;
       }
       edges = 0;
    }
@@ -4482,12 +4624,17 @@ static ui_action screen_online(unsigned edges)
          g_pcfg.online_wifi = mgnet_pick_saved(g_pcfg.online_wifi,
                                                (edges & PSP_CTRL_LEFT) ? -1 : 1);
          g_settings_dirty = 1;
+         online_psp_mm_close();          /* the next Find uses the new one */
       }
       if (g_cursor == OL_MODE && ask &&
           (edges & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)))
+      {
          g_ol_cable = !g_ol_cable;
+         online_psp_mm_close();          /* the list is per link type */
+      }
       if (edges & PSP_CTRL_CIRCLE)
       {
+         online_psp_mm_close();
          screen_to(SCR_WIRELESS);
          return UI_ACT_NONE;
       }
@@ -4495,75 +4642,94 @@ static ui_action screen_online(unsigned edges)
       {
          switch (g_cursor)
          {
-         case OL_CODE:
-            g_ol_pos = 0;
+         case OL_FIND:
+            g_ol_note = NULL;
+            if (online_psp_mm_is_open())
+               screen_to(SCR_MM);
+            else
+               g_ol_find = 1;       /* this frame says Connecting */
             break;
          case OL_JOIN:
-            if (!g_ol_typed)
-            {
-               /* nothing to join yet ("random" is no room): the wheel */
-               g_cursor = OL_CODE;
-               g_ol_pos = 0;
-               break;
-            }
-            /* fall through */
+            g_ol_pos = 0;           /* the wheel; X on it joins */
+            break;
          case OL_CREATE:
-            /* one tail for both: a joiner may become the host of a desktop
-             * host's room (the first PSP in), so it takes the link-mode
-             * choice along too */
-            g_ol_req = g_cursor == OL_CREATE ? 1 : 2;
-            g_host_cable = ask ? g_ol_cable : ui_host_mode() == UI_HOST_CABLE;
-            snprintf(g_join_group, sizeof(g_join_group), "%s", g_pcfg.group);
-            screen_to(SCR_MENU);
-            return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
+            take = 1;
+            break;
          default:
             break;
          }
       }
    }
+   if (take)
+   {
+      /* one tail for both: a joiner may become the host of a desktop host's
+       * room (the first PSP in), so it takes the link-mode choice along too */
+      g_ol_req = g_cursor == OL_CREATE ? 1 : 2;
+      g_host_cable = ask ? g_ol_cable : ui_host_mode() == UI_HOST_CABLE;
+      snprintf(g_join_group, sizeof(g_join_group), "%s", g_pcfg.group);
+      screen_to(SCR_MENU);
+      return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
+   }
 
-   ov_backdrop(OV_SCRIM);
-   ov_head(g_ov_title, s_ol_title);
-   vid_text(22, 72, s_ol_line, C_DIM);
-   mgnet_config_label(g_pcfg.online_wifi, net, sizeof(net));
+   ov_backdrop(OV_SCRIM_DENSE);         /* the design's dark page (matchmaking) */
+   vid_rect(0, 0, VID_SCR_W, VID_SCR_H, C_BG_TOP, 220);
+   ov_head(NULL, s_ol_title);
+   {
+      const char *t = g_pcfg.console == FE_CONSOLE_GBA ? link_game_title(g_game_code) : NULL;
+      char tt[sizeof(g_ov_title)];
+      snprintf(tt, sizeof(tt), "%s", t ? t : g_ov_title);
+      clip_title(tt, 300);
+      vid_text_hd(18, 44, tt, C_SEL);
+   }
+   vid_text(18, 70, s_ol_line, C_DIM);
+   if (online_psp_mm_is_open())
+   {
+      ol_mm_in(&in, 0, net);
+      found = online_psp_mm_panel(&in);
+   }
    for (i = 0; i < OL_COUNT; i++)
    {
-      int y = WL_ROW_Y0 + i * WL_PITCH, sel = g_cursor == i && g_ol_pos < 0;
+      int y = 100 + i * 22, sel = g_cursor == i && g_ol_pos < 0;
       switch (i)
       {
-      case OL_NET:
-         wl_row_at(y, sel, 1, s_ol_net, g_pcfg.online_wifi ? net : s_ol_nonet);
+      case OL_FIND:
+         ol_row(y, sel, 1, s_ol_find, NULL, g_ol_find ? s_ol_conn : found);
          break;
+      case OL_CREATE:
+         ol_row(y, sel, 1, s_ol_create,
+                g_ol_typed ? NULL : s_ol_hint_c, g_ol_typed ? g_ol_code : NULL);
+         break;
+      case OL_JOIN:
+      {
+         /* the code up to its first blank (what Join sends); [x] = being edited */
+         char v[16];
+         if (g_ol_pos >= 0)
+         {
+            char ch = g_ol_code[g_ol_pos];
+            snprintf(v, sizeof(v), s_ol_fmt, g_ol_pos, g_ol_code, ch ? ch : '_',
+                     ch ? g_ol_code + g_ol_pos + 1 : "");
+            ol_row(y, 1, 1, s_ol_join, NULL, v);
+         }
+         else
+            ol_row(y, sel, 1, s_ol_join, NULL,
+                   g_ol_typed ? g_ol_code : NULL);
+         break;
+      }
       case OL_MODE:
          wl_row_at(y, sel, ask, s_ol_mode,
                    !ask ? (ui_host_mode() == UI_HOST_CABLE ? "Link Cable" : "Wireless Adapter")
                         : g_ol_cable ? "Link Cable" : "Wireless Adapter");
          break;
-      case OL_CREATE:
-         wl_row_at(y, sel, 1, s_ol_create, NULL);
+      case OL_NET:
+         wl_row_at(y, sel, 1, s_ol_net, g_pcfg.online_wifi ? net : s_ol_nonet);
          break;
-      case OL_CODE:
-      case OL_JOIN:
-      {
-         /* the code up to its first blank (what Join sends); [x] = being edited */
-         char v[16];
-         /* untouched: the Code box says "random", Join shows no code */
-         const char *s = online_code_shown(g_ol_typed, g_ol_code,
-                                           i == OL_CODE ? s_ol_random : NULL);
-         if (i == OL_CODE && g_ol_pos >= 0)
-         {
-            char ch = g_ol_code[g_ol_pos];
-            snprintf(v, sizeof(v), s_ol_fmt, g_ol_pos, g_ol_code, ch ? ch : '_',
-                     ch ? g_ol_code + g_ol_pos + 1 : "");
-            s = v;
-         }
-         wl_row_at(y, i == OL_CODE ? g_cursor == i : sel, 1,
-                   i == OL_CODE ? s_ol_code : s_ol_join, s);
-         break;
-      }
       }
    }
-   if (g_cursor == OL_MODE && !ask && g_ol_pos < 0)
+   if (g_ol_find)
+      info_line(s_ol_conn, net);
+   else if (g_ol_note && g_ol_pos < 0)
+      info_line(g_ol_note, NULL);
+   else if (g_cursor == OL_MODE && !ask && g_ol_pos < 0)
       info_line("This game links one way.", NULL);
    if (g_ol_pos >= 0)
       footer(s_ol_edit);
@@ -4575,6 +4741,43 @@ static ui_action screen_online(unsigned edges)
    else
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " select   "
              VID_GLYPH_O " back");
+   return UI_ACT_NONE;
+}
+
+/* FIND A MATCH / QUICK MATCH: the module draws the body (online_link.h,
+ * api.mm_frame); a picked room or a match is today's Join / Create. */
+static ui_action screen_mm(unsigned edges)
+{
+   char net[48];
+   online_mm_in in;
+   online_mm_out out;
+   mgnet_config_label(g_pcfg.online_wifi, net, sizeof(net));
+   ol_mm_in(&in, edges, net);
+   ov_backdrop(OV_SCRIM_DENSE);
+   online_psp_mm_frame(&in, &out);
+   ov_head(NULL, out.crumb ? out.crumb : s_ol_title);
+   footer(out.footer ? out.footer : VID_GLYPH_O " back");
+   if (out.act == OL_MM_BACK)
+   {
+      screen_to(SCR_ONLINE);
+      g_cursor = OL_FIND;
+   }
+   else if (out.act == OL_MM_JOIN || out.act == OL_MM_HOST)
+   {
+      g_ol_req = out.act == OL_MM_HOST ? 1 : 2;
+      if (out.act == OL_MM_JOIN)
+      {
+         memcpy(g_ol_pick, out.code, 4);
+         g_ol_pick[4] = 0;
+      }
+      else
+         g_ol_random = 1;
+      online_psp_mm_ticket(out.ticket);
+      g_host_cable = ui_online_cable();
+      snprintf(g_join_group, sizeof(g_join_group), "%s", g_pcfg.group);
+      screen_to(SCR_MENU);
+      return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;
+   }
    return UI_ACT_NONE;
 }
 #endif
@@ -6164,6 +6367,9 @@ ui_action ui_frame(unsigned pad, int session_active, const char *session_info)
 #ifdef GBADHOC_ONLINE
    case SCR_ONLINE:
       act = screen_online(edges);
+      break;
+   case SCR_MM:
+      act = screen_mm(edges);
       break;
 #endif
    case SCR_JOINASK:
