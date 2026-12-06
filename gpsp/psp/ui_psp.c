@@ -2669,12 +2669,12 @@ static const char *build_line(void)
 #define SET_BAND_H  20
 #define SET_PIP_X0  (444 - SC_COUNT * 10)   /* 6 px pips, 10 apart, to 440 */
 static void set_item(int y, int sel, int enabled, const char *label,
-                     const char *value, int mark)
+                     const char *value, int mark, int band_h)
 {
    int xr = mark ? 428 : 440;
    uint16_t vc = enabled ? (sel ? C_VALUE : C_ACCENT_DK) : C_DIM;
    if (sel)
-      ov_band(y, SET_BAND_W, SET_BAND_H);
+      ov_band(y, SET_BAND_W, band_h);
    vid_text(30, y, label, enabled ? (sel ? C_SEL : C_ITEM) : C_DIM);
    if (value)
       ov_text_right(xr, y, value, vc);
@@ -3014,14 +3014,17 @@ static void set_page(int c, int cur)
          vid_rect(SET_PIP_X0 + k * 10, 48 + FE_FONT_H / 2 - 2, 6, 6, C_ACCENT,
                   k == c ? 255 : 70);
    }
+   /* Eight rows (Wireless) close up to an 18 px pitch and a 19 px band, so
+    * the info line keeps its place (owner, 2026-12-06). */
    for (i = 0; i < n; i++)
    {
       int rid = set_cat_first[c] + i, ren = set_row_enabled(rid);
-      set_item(SET_ROW_Y0 + i * SET_PITCH, cur == i, ren,
+      set_item(SET_ROW_Y0 + i * (n > 7 ? 18 : SET_PITCH), cur == i, ren,
                rid == SET_GBPAL && pcfg_display_console() != FE_CONSOLE_GBA
                   ? "GB palette" : set_label[rid],
                set_value(rid, v, sizeof(v)),
-               SET_IS_LINK(rid) ? 2 : (cur == i && ren));
+               SET_IS_LINK(rid) ? 2 : (cur == i && ren),
+               n > 7 ? 19 : SET_BAND_H);
    }
    info_line(set_info(set_cat_first[c] + cur, f, sizeof(f)), NULL);
 }
@@ -3105,7 +3108,7 @@ static ui_action screen_settings(unsigned edges)
       {
          set_summary(i, v, sizeof(v));
          set_item(SET_ROW_Y0 + i * SET_PITCH, g_cursor == i, 1, set_cat_name[i],
-                  v, 2);
+                  v, 2, SET_BAND_H);
       }
       info_line(set_cat_info[g_cursor], NULL);
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_X " Open   "
@@ -9345,7 +9348,7 @@ static void browser_state_panel(const char *rom_dir, int cur, int n)
       browser_preview_load_one(rom_dir, cur);
    vid_rect(x, 0, 480 - x, 272, C_BG_TOP, 255);
    vid_rect(x, 0, 2, 272, C_ACCENT, 255);
-   vid_text(x + 14, 12, "SAVE STATES", C_SEL);
+   vid_text(x + 14, 12, "Save states", C_SEL);
    rom_display_name(&g_roms[cur], title, sizeof(title), 1);
    clip_title(title, 174);
    vid_text(x + 14, 34, title, C_DIM);
