@@ -187,6 +187,22 @@ quick save and load, which kept them off the L+R+SELECT screenshot. It now also
 applies to any chords the player creates. Example: FF on L+R stands down while
 L+R+SELECT is held.
 
+**A chord, once wholly held, is not the game's** (owner, 2026-12-06: option A,
+"no added delay"). Overlap used to mean both: SELECT+L saved and the game also
+saw SELECT and L, and START+SELECT, held the ~15 frames the menu waits for,
+reached the game as START+SELECT, so FireRed opened its own START menu behind
+ours. Now, from the frame a shortcut's whole chord is held (any bound shortcut
+of two or more buttons, and START+SELECT unless Menu = HOME), its buttons stop
+reaching the game, and each stays held back until it is released
+(`ctl_chord_free`, called through `ctl_game_input` from `plat_input_bitmask`;
+the state is `ctl_map.chord`). Before the chord is complete nothing changes: a
+lone SELECT, START with a button that makes no chord, and a chord's first
+button on the frames before its last one all reach the game on the same frame
+as before, so there is no added delay; the first button of a chord can still
+reach the game for those frames. The shortcuts read the full pad as before.
+Host test: `test_ctl_map.c` section 9 (every pad word without a whole chord
+gives the old game mask).
+
 **Video preset is exempt, on purpose.** In 3.0, SELECT+TRIANGLE opens the pause
 screen and also cycles the video preset. The cycle check runs later in the same
 loop iteration. The defaults must reproduce 3.0, so they still do. Turning the
