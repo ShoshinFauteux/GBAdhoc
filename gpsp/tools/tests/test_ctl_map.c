@@ -28,7 +28,11 @@
  *   8. TWO PSP BUTTONS ON ONE GAME BUTTON (section 15): either presses it,
  *      the conflict rule takes only the button asked for, a shortcut never
  *      fires beside it, link-independent input, turbo, the `bind_*_2` keys,
- *      what a build without them reads, and random edits that save+load. */
+ *      what a build without them reads, and random edits that save+load.
+ *   9. A CHORD IS NOT INPUT (ctl_chord_free): the chord masked while held and
+ *      until each button is released; lone SELECT / START and START with a
+ *      non-chord button pass; Menu = HOME passes START+SELECT; no change at
+ *      all, for every pad word, without a whole chord. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2240,6 +2244,94 @@ static void test_two_buttons(void)
    remove(ini);
 }
 
+
+/* 9. A CHORD IS NOT INPUT (ctl_chord_free; owner 2026-12-06, "no added
+ *    delay").  Once a shortcut's whole chord is held its buttons stop
+ *    reaching the game until each is released; nothing else changes. */
+static unsigned game_of(const ctl_map *m, unsigned pad, uint16_t *held)
+{
+   return ctl_game_mask(m, ctl_chord_free(m, pad, held));
+}
+
+static void test_chord_free(void)
+{
+   ctl_map m;
+   uint16_t h = 0;
+   unsigned pad, prev;
+   ctl_reset(&m);
+
+   /* the menu chord, masked while it is held ... */
+   CHECK(ctl_chord_free(&m, SEL, &h) == SEL && h == 0);          /* lone SELECT passes */
+   CHECK(ctl_chord_free(&m, SEL | START, &h) == 0);              /* the whole chord: held back */
+   CHECK(h == (SEL | START));
+   CHECK(ctl_chord_free(&m, SEL | START, &h) == 0);              /* idempotent for one pad */
+   /* ... and until each button is released: START up, SELECT still held */
+   CHECK(ctl_chord_free(&m, SEL, &h) == 0 && h == SEL);
+   CHECK(ctl_chord_free(&m, SEL | CIR, &h) == CIR);              /* a new press is the game's */
+   CHECK(ctl_chord_free(&m, 0, &h) == 0 && h == 0);              /* all up: free again */
+   CHECK(ctl_chord_free(&m, SEL, &h) == SEL);                    /* lone SELECT passes again */
+   CHECK(ctl_chord_free(&m, START, &h) == START && h == 0);      /* lone START passes */
+   /* START with a button that makes no chord passes whole */
+   h = 0;
+   CHECK(ctl_chord_free(&m, START | CIR, &h) == (START | CIR) && h == 0);
+   CHECK(ctl_chord_free(&m, START | UP | CTL_CROSS, &h) == (START | UP | CTL_CROSS));
+
+   /* the default quick save SELECT+L and the screenshot L+R+SELECT */
+   h = 0;
+   CHECK(ctl_chord_free(&m, SEL | L, &h) == 0 && h == (SEL | L));
+   CHECK(ctl_chord_free(&m, SEL | L | R, &h) == 0);
+   CHECK(ctl_chord_free(&m, R, &h) == 0 && h == R);              /* R stays held back */
+   CHECK(ctl_chord_free(&m, 0, &h) == 0 && h == 0);
+   CHECK(ctl_chord_free(&m, L, &h) == L);                        /* a lone shoulder passes */
+   CHECK(ctl_chord_free(&m, L | R, &h) == (L | R));              /* L+R is no shortcut */
+
+   /* Menu = HOME: a START+SELECT tap is the game's */
+   m.menu_home = 1; h = 0;
+   CHECK(ctl_chord_free(&m, SEL | START, &h) == (SEL | START) && h == 0);
+   m.menu_home = 0;
+
+   /* the frontend's one call: the state in m.chord */
+   m.chord = 0;
+   CHECK(ctl_game_input(&m, SEL) == ctl_game_mask(&m, SEL));
+   CHECK(ctl_game_input(&m, SEL | START) == 0 && m.chord == (SEL | START));
+   CHECK(ctl_game_input(&m, SEL) == 0);
+   CHECK(ctl_game_input(&m, 0) == 0 && m.chord == 0);
+   CHECK(ctl_game_input(&m, SEL) == ctl_game_mask(&m, SEL));
+   m.chord = 0;
+
+   /* a single-button shortcut is no chord: nothing is held back for it */
+   h = 0;
+   CHECK(ctl_chord_free(&m, m.bind[CTL_SC_FF], &h) == m.bind[CTL_SC_FF] && h == 0);
+
+   /* NO CHANGE WITHOUT A WHOLE CHORD, exhaustively: from a free state, any pad
+    * word that holds no bound chord of two or more buttons and not the menu
+    * chord gives the game exactly what it gave before the rule. */
+   for (pad = 0; pad <= CTL_ALL; pad++)
+   {
+      int a, chord = (pad & CTL_MENU_CHORD) == CTL_MENU_CHORD;
+      for (a = CTL_SC_FF; a < CTL_SC_END; a++)
+      {
+         unsigned b = m.bind[a];
+         if ((b & (b - 1)) && (pad & b) == b)
+            chord = 1;
+      }
+      h = 0;
+      if (!chord)
+         CHECK(game_of(&m, pad, &h) == ctl_game_mask(&m, pad) && h == 0);
+      else
+         CHECK((ctl_chord_free(&m, pad, &h) & h) == 0 && h);
+   }
+   /* and every transition: a button held back is one that is down */
+   for (prev = 0; prev <= CTL_ALL; prev += 7)
+      for (pad = 0; pad <= CTL_ALL; pad += 5)
+      {
+         h = 0;
+         (void)ctl_chord_free(&m, prev, &h);
+         (void)ctl_chord_free(&m, pad, &h);
+         CHECK((h & ~pad) == 0);
+      }
+}
+
 int main(void)
 {
 #ifndef GBADHOC_MGIFT
@@ -2276,6 +2368,7 @@ int main(void)
    test_turbo_rewind();
    test_video_none();
    test_mgift_flavour();
+   test_chord_free();
    test_defaults_are_30();
    printf("test_ctl_map: OK (%d checks%s)\n", checks,
 #ifdef GPSP_CATCH_SELFTEST

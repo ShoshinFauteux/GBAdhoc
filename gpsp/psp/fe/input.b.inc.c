@@ -242,13 +242,17 @@ static uint32_t plat_input_bitmask(void)
     * read it through fe_host's input_bitmask, so a remap is local and what
     * crosses the network is still just the resulting button state.
     *
+    * A SHORTCUT'S CHORD, once wholly held, is not the game's until its
+    * buttons are released (ctl_game_input, ctl_chord_free): START+SELECT no
+    * longer opens the game's own START menu on the way to ours.
+    *
     * TURBO BUTTONS (docs/CONTROL-REMAP.md section 13) are added here and
     * nowhere else, so they too reach all three.  g_turbo.live is zero unless
     * a bound turbo button is firing right now: with none bound this is the
     * line above plus one flag test.  The pulse is a function of the emulated
     * frame number, so every read of one frame agrees and fast-forward's
     * three frames per pad sample each get their own phase. */
-   uint32_t m = ctl_game_mask(&g_pcfg.controls, g_pad & ~g_mgift_consumed);
+   uint32_t m = ctl_game_input(&g_pcfg.controls, g_pad & ~g_mgift_consumed);
    if (g_turbo.live)
       m |= ctl_turbo_mask(&g_pcfg.controls, &g_turbo, fe_host_frame_count());
    return m;

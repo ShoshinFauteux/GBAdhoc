@@ -176,6 +176,11 @@ typedef struct
     * keep[] for the second key. */
    uint16_t alt[CTL_GAME_COUNT];
    uint8_t  alt_keep[CTL_GAME_COUNT];
+   /* NOT A SETTING: the chord buttons held back from the game this frame
+    * (ctl_game_input / ctl_chord_free), derived from the pad, never saved
+    * or compared.  It fills the two bytes psp_config already pads after
+    * `controls` (before the int behind it), so no field moves. */
+   uint16_t chord;
 } ctl_map;
 
 /* The binding `bind_*` stores: everything but a game button's second. */
@@ -348,6 +353,23 @@ int  ctl_legacy_swap(const ctl_map *m);
 /* The per-frame game mapping: PSP buttons -> libretro joypad mask.  With the
  * default table this is exactly 3.0's plat_input_bitmask. */
 uint32_t ctl_game_mask(const ctl_map *m, unsigned pad);
+
+/* A CHORD IS NOT INPUT (owner, 2026-12-06: "no added delay").  Once a
+ * shortcut's WHOLE chord is held -- any bound shortcut of two or more
+ * buttons, and the START+SELECT menu chord unless HOME is the menu button --
+ * its buttons stop reaching the game, and each stays held back until it is
+ * released (*held carries them from frame to frame).  Returns `pad` without
+ * them, for ctl_game_mask.  Before the chord is complete nothing changes:
+ * a lone SELECT, START with a button that makes no chord, and the first
+ * button of a chord on the frames before the last one is pressed all reach
+ * the game as they did, on the same frame.  Idempotent for one pad (the
+ * core may ask for input more than once a pad sample).  The shortcut
+ * itself still sees the full pad (ctl_shortcuts reads g_pad). */
+unsigned ctl_chord_free(const ctl_map *m, unsigned pad, uint16_t *held);
+/* The per-frame input: ctl_game_mask of the pad with a held chord taken out,
+ * the state kept in m->chord.  One call, the same shape as ctl_game_mask's,
+ * so the frontend's caller keeps its size. */
+uint32_t ctl_game_input(ctl_map *m, unsigned pad);
 
 /* THE LONGER-CHORD RULE.  1 if `a` carries CTL_F_YIELD and some OTHER
  * shortcut's chord strictly contains `a`'s whole chord and is fully held:

@@ -957,6 +957,27 @@ uint32_t ctl_game_mask(const ctl_map *m, unsigned pad)
    return r;
 }
 
+unsigned ctl_chord_free(const ctl_map *m, unsigned pad, uint16_t *held)
+{
+   unsigned h = *held & pad, b;          /* a released button is the game's */
+   int a;
+   if (!m->menu_home && (pad & CTL_MENU_CHORD) == CTL_MENU_CHORD)
+      h |= CTL_MENU_CHORD;
+   for (a = CTL_SC_FF; a < CTL_SC_END; a++)
+   {
+      b = m->bind[a];
+      if ((b & (b - 1)) && (pad & b) == b)    /* a chord, wholly held */
+         h |= b;
+   }
+   *held = (uint16_t)h;
+   return pad & ~h;
+}
+
+uint32_t ctl_game_input(ctl_map *m, unsigned pad)
+{
+   return ctl_game_mask(m, ctl_chord_free(m, pad, &m->chord));
+}
+
 unsigned ctl_shortcuts(const ctl_map *m, unsigned pad, unsigned pad_new)
 {
    unsigned f = 0, b;
