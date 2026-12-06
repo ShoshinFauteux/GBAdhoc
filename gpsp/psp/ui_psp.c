@@ -316,7 +316,7 @@ static char g_join_group[9];
 
 /* ---- the overlay's state (docs/UI-OVERLAY.md; drawn by ov_*, below) ---- */
 #define OV_OPEN_FRAMES 8       /* the menu's opening transition          */
-#define OV_SCRIM       170     /* menu, slots, wireless                  */
+#define OV_SCRIM       200     /* menu, slots, wireless (tokens scrim.menu) */
 #define OV_SCRIM_DENSE 200     /* settings, controls: long lists         */
 #define OV_RAMP_Y      (VID_SCR_H - 120)
 #define OV_PLATE_Y     (VID_SCR_H - FTR_H)
@@ -8465,7 +8465,7 @@ enum { WB_LOAD = 1, WB_LIST = 2 };
 
 static const ui_theme THM_WB_NIGHT __attribute__((section(".text.ui_tables"))) = {
    RGB565(0x0E, 0x0E, 0x13), RGB565(0x0E, 0x0E, 0x13),   /* the night ground */
-   0x1082, 0x1082,
+   RGB565(0x0E, 0x0E, 0x13), RGB565(0x0E, 0x0E, 0x13),   /* header, strip */
    RGB565(0xEC, 0xEB, 0xE4), RGB565(0x8A, 0x89, 0x96),   /* paper ink / dim  */
    RGB565(0xEC, 0xEB, 0xE4), RGB565(0xEC, 0xEB, 0xE4),
    RGB565(0xC2, 0xC1, 0xC9), RGB565(0x8A, 0x89, 0x96), RGB565(0xEC, 0xEB, 0xE4),
@@ -8475,7 +8475,7 @@ static const ui_theme THM_WB_NIGHT __attribute__((section(".text.ui_tables"))) =
 
 static const ui_theme THM_WB_DAY __attribute__((section(".text.ui_tables"))) = {
    RGB565(0xEB, 0xE2, 0xCB), RGB565(0xEB, 0xE2, 0xCB),   /* the paper        */
-   0xE71C, 0xE71C,
+   RGB565(0xEB, 0xE2, 0xCB), RGB565(0xEB, 0xE2, 0xCB),   /* header, strip */
    RGB565(0x25, 0x21, 0x3B), RGB565(0x62, 0x5D, 0x74),   /* indigo ink / dim */
    RGB565(0x25, 0x21, 0x3B), RGB565(0x25, 0x21, 0x3B),
    RGB565(0x45, 0x3F, 0x5E), RGB565(0x62, 0x5D, 0x74), RGB565(0x25, 0x21, 0x3B),
@@ -8602,10 +8602,14 @@ static void wb_launch(void)
       w->shown = 1;
 }
 
-/* Settings from the Shelf: the list plate, read if it is not held. */
+/* Settings from the Shelf: the list plate, read if it is not held, and the
+ * woodblock inks that go with it (its scrim is the night or day ground). */
 static const uint16_t *ov_list_plate(void)
 {
-   return wb_plate(WB_LIST);
+   const uint16_t *p = wb_plate(WB_LIST);
+   if (p)
+      g_thm = wb_theme();
+   return p;
 }
 
 /* The cover on the moon, WB_COVER on its longer side, over its shadow. */

@@ -64,7 +64,7 @@ def main():
         vis[diff & ~chrome] = (90, 90, 90)
         vis[diff & chrome] = (255, 40, 40)
         sheet = np.concatenate([full, got, vis], 1).clip(0, 255).astype(np.uint8)
-        name = '%s-%s' % (spec['id'], theme)
+        name = '%s-%s-%s' % (spec['id'], theme, os.path.splitext(os.path.basename(cap))[0])
         Image.fromarray(sheet).save(os.path.join(out, name + '.png'))
         rows.append((name, n_all, n_chr, int(chrome.sum()), os.path.basename(cap)))
     print('%-28s %7s %8s %8s  %s' % ('screen', 'all %', 'chrome %', 'chrome px', 'capture'))
