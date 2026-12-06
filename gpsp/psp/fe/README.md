@@ -2,7 +2,7 @@
      tools/refactor/cutlist.txt, psp/main_psp.c, psp/fe/, the host tests that read main_psp.c or
      tools/refactor/generated/: python3 tools/refactor/fe_readme.py
      (python3 tools/refactor/fe_readme.py --check exits 1 when this file is stale).
-     inputs: cutlist.txt sha256 cab9c874e8b15dbd; split.py inverse of the shell sha256 96e1ff252c409bb4 (18894 lines) -->
+     inputs: cutlist.txt sha256 e74adfb98640a9c7; split.py inverse of the shell sha256 c7176ffbd8b18865 (18898 lines) -->
 
 # psp/fe: the fragments of main_psp.c
 
@@ -247,7 +247,7 @@ Every F row of these modules, at its first line (TU order). A row in no `#if` gr
 | 6 | audio.a | `fe/audio.a.inc.c` | 1-450 | audio | 11 / 22 | - |
 | 7 | input.a | `fe/input.a.inc.c` | 1-92 | input | 2 / 0 | - |
 | 8 | inproc.a | `fe/inproc.a.inc.c` | 1-317 | inproc | 9 / 4 | harness 4 |
-| 9 | input.b | `fe/input.b.inc.c` | 1-256 | input | 11 / 9 | - |
+| 9 | input.b | `fe/input.b.inc.c` | 1-260 | input | 11 / 9 | - |
 | 10 | merend.a | `fe/merend.a.inc.c` | 1-213 | merend | 5 / 16 | link 1 |
 | 11 | display.a | `fe/display.a.inc.c` | 1-287 | display | 6 / 34 | power 23, merend 2 |
 | 12 | power.b | `fe/power.b.inc.c` | 1-319 | power | 6 / 3 | - |
