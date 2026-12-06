@@ -34,6 +34,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* the picker's USB choice is the module's (mgift_net.h, online_link.h) */
+typedef char online_usb_check[MGNET_USB == OL_NET_USB ? 1 : -1];
 /* online_psp.h's copy of the side lane's limit must be the transport's */
 typedef char online_side_max_check[ONLINE_SIDE_MAX == RL_MAX_DGRAM - RL_HDR ? 1 : -1];
 
@@ -173,6 +175,7 @@ static int prx_load(void)
    link.api = &O.api;
    link.ui = &g_ui; link.ui2 = ol_ui2();   /* v8: the baked UI (end of file) */
    link.mm = &g_mm;
+   link.dir = g_dir_base;                  /* v9: gbadhoc_usb.prx lives there */
    arg[0] = &link;
    rc = sceKernelStartModule(O.mod, sizeof(arg), arg, &st, sm_opt());
    if (rc < 0 || st < 0 || O.api.magic != OL_MAGIC_API ||
@@ -345,7 +348,7 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
    O.why[0] = 0;
    if (online_psp_is_up())
       return 0;
-   if (g_mm_open && O.loaded && mgnet_wifi_is_up())
+   if (g_mm_open && O.loaded && (mgnet_wifi_is_up() || O.cfg.wifi == OL_NET_USB))
    {
       /* matchmaking brought Wi-Fi and the module up already, and keeps
        * them on a failure: its screen says what happened */
@@ -370,7 +373,8 @@ int online_psp_up(int is_host, const char *build, unsigned timeout_ms)
              O.cfg.wifi);
       return -1;
    }
-   rc = mgnet_wifi_up(O.cfg.wifi, 30000000u);
+   /* USB (via PC): no radio; the module brings the cable up (docs/USB-LINK.md) */
+   rc = O.cfg.wifi == OL_NET_USB ? MGNET_OK : mgnet_wifi_up(O.cfg.wifi, 30000000u);
    if (rc == MGNET_ERR_CANCELLED)
    {
       snprintf(O.why, sizeof(O.why), "%s", s_cancelled);
@@ -533,7 +537,7 @@ int online_psp_mm_open(int wifi, int adapter)
       snprintf(O.why, sizeof(O.why), "%s", s_nowifi);
       return -1;
    }
-   if (!mgnet_wifi_is_up())
+   if (!mgnet_wifi_is_up() && wifi != OL_NET_USB)
    {
       rc = mgnet_wifi_up(wifi, 30000000u);
       if (rc != MGNET_OK)

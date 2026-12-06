@@ -1,0 +1,61 @@
+# USB connection mode ("USB (via PC)")
+
+Online play with the PSP's datagrams carried over the USB cable to a small PC
+program, **GBAdhoc Link** (`tools/usblink/`), which sends and receives them
+with ordinary UDP sockets.  Everything above the socket is unchanged: the
+relay protocol, the lobby gateway, home relay discovery, the direct path and
+its NAT punching, the link session.  It takes the PSP's radio out of the path,
+so it is also the way to tell whether the radio is what makes a session slow.
+
+## The pieces
+
+| piece | where | runs |
+|---|---|---|
+| the choice | `psp/mgift_net.c` (`mgnet_pick_saved`, `mgnet_config_label`) | the Online screen's Network row: saved Wi-Fi connections, then **USB (via PC)** (`online_wifi = 11`, `MGNET_USB` = `OL_NET_USB`) |
+| the EBOOT | `psp/online_psp.c` | skips Wi-Fi for USB; passes the app folder (`online_link.dir`, ABI v9) |
+| the socket seam | `psp/online/ol_net.{h,c}` | force-included into the online PRX's `main.c` and `mm.c`: every `sceNetInet*` call goes to the radio, or in USB mode to `usbnet_core.c` |
+| the PSP side of the link | `psp/online/usbnet_core.{h,c}` | sockets as wire records, the HELLO/PING handshake; portable, the host tests run it |
+| the kernel module | `psp/usb/` (`gbadhoc_usb.prx`) | registers a vendor USB device (054C:01CF, two bulk endpoints) and moves bytes between the endpoints and two rings; loaded with `kuKernelLoadModule` only for a USB session |
+| the contract | `psp/usb/usblink.h` (shared block, rings), `psp/usb/usblink_wire.h` (the bytes) | |
+| GBAdhoc Link | `tools/usblink/glh_*.c` | libusb-1.0; `build.sh` (Linux), `build-win.sh` (Windows, static) |
+
+## Data path
+
+User code writes one record per datagram into the shared block's tx ring and
+sets the event flag's KICK bit.  The module's thread (priority 0x12, woken by
+that flag and by the USB completion callbacks; no polling) packs whole records
+into one bulk IN transfer of at most 2 KiB.  GBAdhoc Link turns each record
+into a `sendto` on the PC socket with the same id.  The other way, it drains
+every readable socket after `select()` into one batch and writes one bulk OUT
+transfer; the module stores it, with its arrival time, in the rx ring; the
+online PRX's next socket call reads it.
+
+A transfer whose length is a multiple of 64 gets a PAD record, so every
+transfer ends with a short packet and no zero-length packets are needed.
+
+## Memory
+
+No heap.  The online PRX takes a 48 KiB block from the user partition only
+while USB mode is up (Wi-Fi takes ~605 KiB of the same partition).  The kernel
+module is ~7.5 KiB on disk with 4 KiB of DMA bounce buffers and a 4 KiB
+thread stack in the kernel partition; it records the kernel partition's free
+size before and after it starts (`kfree0`, `kfree1`, `kmax1` in the
+`online_usb` event).  The USB code adds ~9.4 KiB to the online PRX's load
+size in every mode.
+
+## Driver (Windows)
+
+The PSP shows up as a vendor-class device, 054C:01CF "GBAdhoc Link".  Windows
+needs the WinUSB driver bound to it once (Zadig: Options > List All Devices,
+pick "GBAdhoc Link", WinUSB, Install Driver).  Linux and macOS need nothing
+(Linux: a udev rule for non-root use).  01CF is not one of the PSP's own ids
+(01C8 mass storage, 01C9 PSPLink, 02D2).
+
+## Tests
+
+`python tools/run_host_tests.py --only usblink`: wire round trips and fuzz,
+the ring against a model, the module's batching, two sockets through the fake
+cable and the real helper core to local echo sockets, a helper restart, and a
+netdrv session through a private 127.0.0.1 relay with one side's sockets on
+the fake cable (direct, relay-only, and with 1 transfer in 9 lost).
+PPSSPP cannot do USB; choosing USB there fails cleanly ("USB: load ...").

@@ -126,16 +126,47 @@ int mgnet_pick(int sel, int dir)
    return Cslot[i < 0 ? Cn - 1 : i < Cn ? i : 0];
 }
 
+#ifdef GBADHOC_ONLINE
+/* the saved connections, then USB (via PC), round again; with none saved,
+ * "none saved" (0) and USB */
+int mgnet_pick_saved(int sel, int dir)
+{
+   int s;
+   if (sel == MGNET_USB)
+   {
+      s = mgnet_pick(0, 0);               /* re-read the slots on a visit */
+      if (!dir)
+         return MGNET_USB;
+      s = mgnet_pick(0, dir);             /* the first or the last saved */
+      return s ? s : MGNET_USB;
+   }
+   s = mgnet_pick(sel, dir);
+   if (!s && dir)
+      return MGNET_USB;                   /* past either end of the saved list */
+   return s ? s : mgnet_pick(0, 1);
+}
+#else
 int mgnet_pick_saved(int sel, int dir)
 {
    int s = mgnet_pick(sel, dir);
    return s ? s : mgnet_pick(0, dir ? dir : 1);
 }
+#endif
 
 void mgnet_config_label(int sel, char *out, unsigned out_sz)
 {
    netData d;
 
+#ifdef GBADHOC_ONLINE
+   /* in the cold text, not .rodata (online_psp.c, s_ui2: .rodata growth moves
+    * the pinned data) */
+   static const char s_usb[] __attribute__((section(".text.fe_cold"))) = "USB (via PC)";
+   if (sel == MGNET_USB)
+   {
+      snprintf(out, out_sz, "%s", s_usb);
+      return;
+   }
+#endif
    if (sel > 0 && sceUtilityGetNetParam(sel, PSP_NETPARAM_NAME, &d) >= 0 &&
        d.asString[0])
       /* netData.asString is not promised to be NUL-terminated. */

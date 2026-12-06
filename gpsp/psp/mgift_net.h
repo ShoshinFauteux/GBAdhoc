@@ -125,5 +125,9 @@ int  mgnet_pick(int sel, int dir);
  * settings, which online play has no use for; online_psp_up refuses 0. */
 int  mgnet_pick_saved(int sel, int dir);
 void mgnet_config_label(int sel, char *out, unsigned out_sz);
+/* The Online picker's last choice after the saved connections: USB (via PC),
+ * online play over the USB cable and GBAdhoc Link on a PC (docs/USB-LINK.md).
+ * Above the ten XMB slots; online_link.h OL_NET_USB is the same number. */
+#define MGNET_USB 11
 
 #endif /* MGIFT_NET_H */

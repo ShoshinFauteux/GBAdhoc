@@ -709,6 +709,7 @@ ONLINE_PRX_SHA=""
 if [ "$ONLINE" = 1 ]; then
   ONLINE_PRX_SHA=$(sha256sum "$ROOT/psp/online/gbadhoc_online.prx" 2>/dev/null | cut -d' ' -f1)
   [ -n "$ONLINE_PRX_SHA" ] || die "psp/online/gbadhoc_online.prx missing (ONLINE=1 online-play module)"
+  [ -f "$ROOT/psp/usb/gbadhoc_usb.prx" ] || die "psp/usb/gbadhoc_usb.prx missing (ONLINE=1 USB connection module)"
 fi
 IMG_ID=$(docker image inspect --format '{{index .RepoDigests 0}}' "$DOCKER_IMAGE" 2>/dev/null \
          || docker image inspect --format '{{.Id}}' "$DOCKER_IMAGE" 2>/dev/null)
@@ -748,7 +749,7 @@ if [ -n "$OUTDIR" ]; then
   cp "$ROOT/psp/EBOOT.PBP" "$OUTDIR/" 2>/dev/null
   cp "$ROOT/psp/me/gbadhoc_me.prx" "$OUTDIR/" 2>/dev/null
   cp "$ROOT/psp/home/gbadhoc_home.prx" "$OUTDIR/" 2>/dev/null
-  [ "$ONLINE" = 1 ] && cp "$ROOT/psp/online/gbadhoc_online.prx" "$OUTDIR/" 2>/dev/null
+  [ "$ONLINE" = 1 ] && cp "$ROOT/psp/online/gbadhoc_online.prx" "$ROOT/psp/usb/gbadhoc_usb.prx" "$OUTDIR/" 2>/dev/null
   note "staged to $OUTDIR"
 fi
 

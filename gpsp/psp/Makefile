@@ -284,7 +284,7 @@ ifeq ($(ONLINE),1)
 # the session code is gbadhoc_online.prx (online/), loaded on demand: only
 # the loader and the configuration are in the EBOOT (online_psp.c)
 FE_TAIL_OBJS += online_psp.o
-ONLINE_PRX = online/gbadhoc_online.prx
+ONLINE_PRX = online/gbadhoc_online.prx usb/gbadhoc_usb.prx
 CFLAGS += -DGBADHOC_ONLINE
 endif
 # MGIFT (default 1; MGIFT=0 compiles it out): Mystery Gift, the Wonder Card
@@ -589,7 +589,7 @@ DEPS := $(OBJS:.o=.d) $(GB_CORE_OBJS:.o=.d)
 # `clean` is build.mak's; the .d files are ours, so sweep them too or a
 # stale one outlives the object it describes.  The GB core's objects are
 # not in OBJS (only their linked product is), so they are ours as well.
-clean: clean-deps clean-me clean-home clean-online clean-gbcore
+clean: clean-deps clean-me clean-home clean-online clean-usb clean-gbcore
 clean-deps:
 	-@rm -f $(DEPS) gbadhoc.ld gbadhoc.ld.default groups.ld ro.ld pins.ld
 clean-gbcore:
@@ -633,6 +633,13 @@ online/gbadhoc_online.prx:
 	$(MAKE) -C online
 clean-online:
 	-$(MAKE) -C online clean
+# USB connection mode (docs/USB-LINK.md): the kernel module that makes the
+# PSP a USB device for GBAdhoc Link; the online PRX loads it for a USB session.
+.PHONY: usb/gbadhoc_usb.prx clean-usb
+usb/gbadhoc_usb.prx:
+	$(MAKE) -C usb
+clean-usb:
+	-$(MAKE) -C usb clean
 .PHONY: home/gbadhoc_home.prx clean-home
 home/gbadhoc_home.prx:
 	$(MAKE) -C home

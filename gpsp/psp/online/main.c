@@ -7,6 +7,12 @@
  * on this LAN that is the configured one is used at its LAN address (routers
  * without NAT hairpin).  No answer: exactly as before.  Wi-Fi association stays in the EBOOT (mgift_net.c, shared with
  * Mystery Gift) and is reached through the host table.
+ *
+ * USB MODE (v9, cfg.wifi == OL_NET_USB; docs/USB-LINK.md): the same code over
+ * the USB cable.  ol_net.h, force-included here and into mm.c, sends every
+ * sceNetInet call through ol_net.c, which talks to gbadhoc_usb.prx and
+ * GBAdhoc Link on a PC instead of the radio.  Only the name lookup, the
+ * private address and "is the link up" ask USB mode directly (oln_usb).
  */
 #include <pspsdk.h>
 #include <pspkernel.h>
@@ -26,6 +32,8 @@ PSP_MODULE_INFO("gbadhoc_online", 0, 1, 0);
 const online_host *g_ol_host;
 const online_ui *g_ol_ui;                /* v7 */
 const online_ui2 *g_ol_ui2;              /* v8: the baked UI */
+static const char *g_ol_dir;             /* v9: the app's folder */
+static int g_mm_live;                    /* matchmaking holds the USB link too */
 
 #define ONLINE_PORT 27500
 
@@ -225,6 +233,20 @@ static int resolve(uint32_t *ip, uint16_t *port)
       if (parse_ip(tmp, &p2))
          *port = p2;
    }
+   if (oln_usb())
+   {
+      if (oln_usb_resolve(host, ip) != 0)
+      {
+         evt("online_error stage=dns host=%s via=usb", host);
+         return -1;
+      }
+      {
+         const uint8_t *p = (const uint8_t *)ip;
+         evt("online_dns host=%s ip=%u.%u.%u.%u port=%u via=usb", host, p[0], p[1], p[2],
+             p[3], *port);
+      }
+      return 0;
+   }
    if (!O.resolver_up)
    {
       rc = sceNetResolverInit();
@@ -283,6 +305,33 @@ static void ol_down(void)
       sceNetResolverTerm();
       O.resolver_up = 0;
    }
+   if (oln_usb() && !g_mm_live)
+   {
+      char st[400];
+      oln_usb_stats(st, sizeof(st));
+      evt("online_usb at=down %s", st);
+      oln_usb_down();
+   }
+}
+
+/* v9: USB mode up (the module, the helper), as the EBOOT brings Wi-Fi up */
+static int usb_up(const online_cfg *cfg, const char *build, char *why, unsigned why_cap)
+{
+   if (cfg->wifi != OL_NET_USB || oln_usb())
+      return 0;
+   if (!g_ol_dir || oln_usb_up(g_ol_dir, build ? build : "", 20000u, why, why_cap) != 0)
+   {
+      if (!g_ol_dir)
+         snprintf(why, why_cap, "USB module missing");
+      evt("online_error stage=usb why=\"%s\"", why);
+      return -1;
+   }
+   {
+      char st[400];
+      oln_usb_stats(st, sizeof(st));
+      evt("online_usb at=up pc=%s %s", oln_usb_ip(), st);
+   }
+   return 0;
 }
 
 static int ol_up(const online_cfg *cfg, int is_host, const char *build,
@@ -304,6 +353,8 @@ static int ol_up(const online_cfg *cfg, int is_host, const char *build,
    O.bcast[0] = O.bcast[1] = 0;
    memset(&D, 0, sizeof(D));     /* an invite skips to have_server */
    O.port = 0;
+   if (usb_up(cfg, build, why, why_cap) != 0)
+      return -1;
    {
       int nsym = inv_count(cfg->room);
       if (nsym == INV_SHORT || nsym == INV_LONG)
@@ -439,7 +490,7 @@ have_server:
    {
       uint16_t dummy;
       char ipb[24];
-      snprintf(ipb, sizeof(ipb), "%s:1", g_ol_host->local_ip());
+      snprintf(ipb, sizeof(ipb), "%s:1", oln_usb() ? oln_usb_ip() : g_ol_host->local_ip());
       rc_cfg.priv_ip_be = parse_ip(ipb, &dummy);
    }
    /* HOME RELAY DISCOVERY: 255.255.255.255 and this LAN's /24 broadcast
@@ -574,12 +625,31 @@ static void ol_iface(nd_transport *out)
  * dead room. */
 static int ol_connected(void)
 {
-   return O.rt != NULL && g_ol_host->wifi_is_up() &&
+   return O.rt != NULL && (oln_usb() ? oln_usb_ok() : g_ol_host->wifi_is_up()) &&
           relay_transport_server_silent_us(O.rt) < 30000000ull;
 }
 
 /* the chip text; 'D' direct, 'R' relay, 0 no peer yet */
+static char ol_text2(char *out, unsigned cap);
+/* USB mode: the path, then the cable's own round trip ("... · USB 1 ms"), or
+ * "USB lost" when GBAdhoc Link stops answering */
 static char ol_text(char *out, unsigned cap)
+{
+   char k = ol_text2(out, cap);
+   if (oln_usb() && O.rt && cap)
+   {
+      size_t n = strlen(out);
+      if (!oln_usb_ok())
+      {
+         snprintf(out, cap, "Online %s  USB lost", relay_transport_code(O.rt));
+         return 'U';
+      }
+      snprintf(out + n, cap - n, " \x89 USB %u ms", (unsigned)((oln_usb_rtt_us() + 500u) / 1000u));
+   }
+   return k;
+}
+
+static char ol_text2(char *out, unsigned cap)
 {
    rl_client_stats s;
    int j, p = 0, peer = -1;
@@ -683,6 +753,12 @@ static void ol_stats_evt(const char *at)
        (unsigned)s.bursts, (unsigned)s.directs, (unsigned)s.stalls,
        (unsigned)s.located, O.invite, (unsigned)s.lan_relay, (unsigned)s.side_rx,
        (unsigned)s.side_drop, D.tx_fail);
+   if (oln_usb())
+   {
+      char st[400];
+      oln_usb_stats(st, sizeof(st));
+      evt("online_usb at=%s %s", at, st);
+   }
 }
 
 /* v7: matchmaking.  The gateway lives beside the relay: the same name,
@@ -695,18 +771,25 @@ static int ol_mm_open(const online_cfg *cfg, int quick, char *why, unsigned why_
    why[0] = 0;
    if (!O.rt)
       O.cfg = *cfg;
+   if (usb_up(cfg, "gbadhoc-mm", why, why_cap) != 0)
+      return -1;
    rc = resolve(&ip, &port);
    if (rc != 0)
    {
       snprintf(why, why_cap, "server name not found 0x%08X", (unsigned)rc);
       return -1;
    }
-   return mm_open_at(ip, port, quick, why, why_cap);
+   rc = mm_open_at(ip, port, quick, why, why_cap);
+   g_mm_live = rc == 0 && oln_usb();
+   if (rc != 0 && !O.rt)
+      ol_down();                /* a USB link brought up for this list */
+   return rc;
 }
 
 static void ol_mm_close(void)
 {
    mm_close();
+   g_mm_live = 0;
    if (!O.rt)
       ol_down();                /* the resolver up() may have left */
 }
@@ -719,8 +802,9 @@ int module_start(SceSize args, void *argp)
    l = *(online_link **)argp;
    if (!l || !l->host || l->host->magic != OL_MAGIC_HOST ||
        l->host->version != OL_VERSION || l->host->size != sizeof(online_host) || !l->api ||
-       !l->ui || !l->mm || !l->ui2 || l->ui2->size != sizeof(online_ui2))
+       !l->ui || !l->mm || !l->ui2 || l->ui2->size != sizeof(online_ui2) || !l->dir)
       return OL_ERR_ABI;
+   g_ol_dir = l->dir;
    g_ol_host = l->host;
    g_ol_ui = l->ui;
    g_ol_ui2 = l->ui2;
@@ -760,7 +844,8 @@ int module_stop(SceSize args, void *argp)
 {
    (void)args;
    (void)argp;
-   ol_down();               /* never leave Wi-Fi or a socket behind */
    mm_close();
+   g_mm_live = 0;
+   ol_down();               /* never leave a socket or the USB link behind */
    return 0;
 }

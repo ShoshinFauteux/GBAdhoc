@@ -1009,6 +1009,14 @@ def suites(env: Env, baseline: Path | None):
          "/tmp/t_relay/test_relay_nat && /tmp/t_relay/test_relay_desktop && "
          "/tmp/t_relay/test_invite"),
 
+        # USB connection mode (docs/USB-LINK.md): the wire, the rings, the
+        # module's batching, sockets through the fake cable and GBAdhoc Link's
+        # core, then a netdrv session over the cable through a private
+        # 127.0.0.1 relay (direct, relay-only, lossy cable).
+        ("usblink", True, lambda: None,
+         "rm -rf /tmp/t_usbl && bash tools/usblink/build.sh /tmp/t_usbl && "
+         "/tmp/t_usbl/test_usblink && bash tools/usblink/run_e2e.sh /tmp/t_usbl"),
+
         # psp/fe/README.md is generated (tools/refactor/fe_readme.py): the
         # committed file must be what the generator gives for this tree.
         ("fe_readme", False, lambda: None,
