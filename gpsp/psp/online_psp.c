@@ -98,12 +98,7 @@ static online_host g_host = {
    osd_chip_session, osd_toast,
    NULL                         /* cancel: online_psp_cancel_hook */
 };
-/* v8: the baked UI for the module's screens.  Const, in the cold text: no
- * .data or .rodata byte (the comment above). */
-static const online_ui2 s_ui2 __attribute__((section(".text.fe_cold"))) = {
-   sizeof(online_ui2), ui_piece, ui_box, ui_picture, ui_cover
-};
-static char s_cancelled[] = "cancelled";
+static const online_ui2 *ol_ui2(void); static char s_cancelled[] = "cancelled";
 static char s_prx_fmt[] = "%s/gbadhoc_online.prx";
 static char s_missing[] = "online module missing";
 static char s_nomem[] = "online module: no memory";
@@ -176,8 +171,7 @@ static int prx_load(void)
 #endif
    link.host = &g_host;
    link.api = &O.api;
-   link.ui = &g_ui;
-   link.ui2 = &s_ui2;
+   link.ui = &g_ui; link.ui2 = ol_ui2();   /* v8: the baked UI (end of file) */
    link.mm = &g_mm;
    arg[0] = &link;
    rc = sceKernelStartModule(O.mod, sizeof(arg), arg, &st, sm_opt());
@@ -667,3 +661,16 @@ static void cycle_test(int n)
 #endif
 
 #endif /* GBADHOC_ONLINE */
+
+/* v8: the baked UI for the module's screens (online_link.h online_ui2).
+ * Const, in the cold text: no .data or .rodata byte (see s_cancelled).  Here
+ * at the end so the harness reads above keep their lines
+ * (tools/refactor/generated/harness_keys.tsv). */
+static const online_ui2 s_ui2 __attribute__((section(".text.fe_cold"))) = {
+   sizeof(online_ui2), ui_piece, ui_box, ui_picture, ui_cover
+};
+
+static const online_ui2 *ol_ui2(void)
+{
+   return &s_ui2;
+}
