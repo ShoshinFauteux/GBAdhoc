@@ -77,7 +77,6 @@ static const char s_cancelled[] RS_RO = "cancelled";
 static const char s_empty[] RS_RO = "";
 static const char s_net[] RS_RO = "net";
 static const char s_prx[] RS_RO = "%s/gbadhoc_rooms.prx";
-static const char s_ret[] RS_RO = "%s/.rooms-return";
 static const char s_nomod[] RS_RO = "Open rooms: gbadhoc_rooms.prx missing or wrong version";
 static const char s_fmt[] RS_RO = "Open rooms: %s";
 
@@ -150,6 +149,10 @@ static void rooms_mod_close(int uid, online_br_api *br)
    sceKernelUnloadModule(uid);
    memset(br, 0, sizeof(*br));
 }
+
+/* One transport per process (net_cold.c): a process that used USB (via PC)
+ * does not bring Wi-Fi up, nor the other way round; Open rooms relaunches
+ * itself into Open rooms first (rooms_relaunch, the Network choice saved). */
 
 /* ---- Going online ------------------------------------------------------------- */
 /* GOING ONLINE (browser/enter): drawn while Wi-Fi associates, from the
@@ -247,16 +250,26 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
    /* a saved connection: the Online page's (USB (via PC) included: the same
     * room-list socket, in the online module's USB build), else the first
     * saved Wi-Fi one.  Never USB unasked: mgnet_pick, not the Online
-    * picker's mgnet_pick_saved, which offers USB when nothing is saved. */
-   while ((wifi = g_pcfg.online_wifi > 0 ? g_pcfg.online_wifi
-                                         : mgnet_pick(0, 1)) <= 0)
-      if (rooms_loop(0, OL_BR_NOWIFI, NULL, NULL, 0, &o) != OL_BR_RETRY)
+    * picker's mgnet_pick_saved, which offers USB when nothing is saved.
+    * With none saved, the No Wi-Fi screen offers USB (OL_BR_SWITCH). */
+   wifi = g_pcfg.online_wifi > 0 ? g_pcfg.online_wifi : mgnet_pick(0, 1);
+   while (wifi <= 0)
+   {
+      act = rooms_loop(0, OL_BR_NOWIFI, NULL, NULL, 0, &o);
+      if (act == OL_BR_SWITCH)
+         wifi = OL_NET_USB;
+      else if (act == OL_BR_RETRY)
+         wifi = mgnet_pick(0, 1);
+      else
          return 0;
+   }
    ui_rooms_wifi(wifi);
    /* this console, with no game yet: the build stamp and the nickname */
    online_psp_ident(NULL, s_empty, s_empty, 1, 0);
    for (;;)
    {
+      if (online_net_other_used(wifi))
+         rooms_relaunch();             /* the other transport: a fresh process */
       ui_rooms_pad(1);
       rooms_draw_enter();
       pwr_hold(s_net);
@@ -267,8 +280,20 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
       if (rc == 0)
          break;
       snprintf(why, sizeof(why), "%s", online_psp_why());
-      if (!strcmp(why, s_cancelled) || ui_rooms_quit() ||
-          rooms_loop(0, OL_BR_WIFIFAIL, why, NULL, wifi == OL_NET_USB, &o) != OL_BR_RETRY)
+      act = !strcmp(why, s_cancelled) || ui_rooms_quit() ? OL_BR_OFFLINE
+          : rooms_loop(0, OL_BR_WIFIFAIL, why, NULL, wifi == OL_NET_USB, &o);
+      if (act == OL_BR_SWITCH)
+      {
+         /* Use Wi-Fi instead (the first saved) / Use USB instead */
+         int other = wifi == OL_NET_USB ? mgnet_pick(0, 1) : OL_NET_USB;
+         if (other > 0)
+         {
+            wifi = other;
+            ui_rooms_wifi(wifi);
+         }
+         continue;
+      }
+      if (act != OL_BR_RETRY)
       {
          ui_rooms_pad(1);
          return 0;
@@ -288,14 +313,7 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
    g_pcfg.console = o.console;
    if (console_out)
       *console_out = o.console;
-   {
-      char path[160];
-      SceUID f;
-      snprintf(path, sizeof(path), s_ret, g_dir_base);
-      f = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
-      if (f >= 0)
-         sceIoClose(f);
-   }
+   rooms_mark();
    ui_rooms_boot(out);
    return 1;
 }

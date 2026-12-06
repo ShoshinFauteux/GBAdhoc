@@ -1947,6 +1947,12 @@ enum { SET_SCALE, SET_FILTER, SET_EFFECT, SET_GBPAL, SET_AMBIENT,
        /* last, so no switch over the ids grows a .rodata table (one sits
         * in front of layout.lock's netpacket_iface) */
        SET_SHARE, SET_JOIN,
+#ifdef GBADHOC_ONLINE
+       /* Network: the Online page's choice (online_wifi), from the game list
+        * too: Open rooms takes it (rooms_psp.c).  Last, as Share and Join, and
+        * like them handled by `if`s, so no switch's table grows */
+       SET_NETWORK,
+#endif
        SET_COUNT };
 enum { SC_DISPLAY, SC_SYSTEM, SC_FEATURES, SC_CAPTURES, SC_CONTROLS,
        SC_WIRELESS, SC_COUNT };
@@ -2008,8 +2014,19 @@ static const char *const set_label[SET_COUNT]
    /* The per-game Link Cable / Wireless Adapter override
     * (docs/GBA-LINK-UI.md).  Online's own choice is "Link type". */
    "Default host link", "Ad hoc channel", "Room", "Session overlay",
-   "Fast link", "Share game data", "Join: scan for rooms"
+   "Fast link", "Share game data", "Join: scan for rooms",
+#ifdef GBADHOC_ONLINE
+   "Network",
+#endif
 };
+
+#ifdef GBADHOC_ONLINE
+/* SET_NETWORK: the Online page's picker (online_usb.c mgnet_pick_saved: the
+ * saved Wi-Fi connections, then USB (via PC)); its value is net_cold.c's
+ * (cold code: this file's text grows only by the calls, ui_layout_pad
+ * takes that back). */
+const char *ui_network_value(char *v, unsigned n);
+#endif
 
 /* "Fast link" (docs/GBA-LINK-UI.md): two frames of buttons per packet in a
  * GBA Link Cable session.  The HOST's setting is the session's. */
@@ -2431,6 +2448,14 @@ static void scan_row_decide(const char *group, scan_row *r)
 
 static void settings_adjust(int id, int dir)
 {
+#ifdef GBADHOC_ONLINE
+   if (id == SET_NETWORK)
+   {
+      g_pcfg.online_wifi = mgnet_pick_saved(g_pcfg.online_wifi, dir);
+      g_settings_dirty = 1;
+      return;
+   }
+#endif
    switch (id)
    {
    case SET_SCALE:
@@ -2706,6 +2731,10 @@ static const char *set_value(int id, char *v, size_t n)
    const char *s = t;
    int gb = pcfg_display_console() != FE_CONSOLE_GBA;
    t[0] = '\0';
+#ifdef GBADHOC_ONLINE
+   if (id == SET_NETWORK)
+      return ui_network_value(v, (unsigned)n);
+#endif
    switch (id)
    {
    case SET_SCALE:    s = vid_scale_name(g_pcfg.scale); break;
@@ -2815,6 +2844,10 @@ static const char *set_info(int id, char *f, size_t n)
            : g_ov_browse && g_pcfg.console == FE_CONSOLE_GBA
               ? "Highlight a GBA game first."
               : "GB and GBC link by Link Cable only.";
+#ifdef GBADHOC_ONLINE
+   if (id == SET_NETWORK)
+      return "Open rooms and Online: a saved Wi-Fi connection, or USB (via PC).";
+#endif
    switch (id)
    {
    case SET_SCALE:   return NULL;
@@ -3277,6 +3310,11 @@ static int ctl_cap_timer(void)
    return g_cap.on ? g_cap.timer : -1;
 }
 
+/* In the frontend tail's cold section (screen changes only): its 36 B give
+ * back what SET_NETWORK added in front of ui_demo_start and ui_active
+ * (set_item +12, settings_adjust +24), so those per-frame members keep their
+ * addresses (claude/release-next) */
+__attribute__((section(".fe_tail_cold")))
 static void ctl_page_reset(void)
 {
    g_cap.on = 0;
@@ -5036,7 +5074,9 @@ static ui_action mm_act(const online_mm_out *out)
    return UI_ACT_NONE;
 }
 
-#define UI_MM_PAD 224
+/* 48 B less with SET_NETWORK (set_value and its neighbours grew 48 B in
+ * front of ui_capturing; claude/release-next) */
+#define UI_MM_PAD 176
 static ui_action screen_mm(unsigned edges)
 {
    char net[48];
@@ -11011,10 +11051,13 @@ int ui_browser(const char *rom_dir, char *out, size_t out_sz,
  * keeps its address (ctl_map.c's per-frame ctl_pad_word among them).  Never
  * called.  tools/layout/layout_lock.py does not see them: the build's
  * address check against the parent (docs/OPEN-ROOMS.md) does. */
+/* 4 B less with Settings > Wireless > Network: its calls (+88 B), less
+ * ctl_page_reset (36 B, to the cold section) and UI_MM_PAD (-48 B), the same
+ * in every flavour (measured, claude/release-next) */
 #ifdef GPSP_PERF_RIG
-#define UI_LAYOUT_PAD 172     /* a rig build's ui_browser is 24 B longer */
+#define UI_LAYOUT_PAD 168     /* a rig build's ui_browser is 24 B longer */
 #else
-#define UI_LAYOUT_PAD 148
+#define UI_LAYOUT_PAD 144
 #endif
 __attribute__((used, noinline)) static void ui_layout_pad(void)
 {

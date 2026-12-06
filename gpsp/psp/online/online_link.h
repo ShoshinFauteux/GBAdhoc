@@ -259,7 +259,10 @@ typedef struct online_mm_ext
  * answers OL_MM_JOIN with it, and the session's display tick says what to
  * do next in the game ("Next: ...").  close: the list only (the module and
  * Wi-Fi are the EBOOT's). */
-enum { OL_BR_NONE, OL_BR_OFFLINE, OL_BR_BOOT, OL_BR_HOST, OL_BR_RETRY };
+/* v10: OL_BR_SWITCH, the no-network screens' "Use Wi-Fi / USB instead" (the EBOOT
+ * switches the Network choice and tries again, relaunching if this process
+ * used the other one: rooms_psp.c) */
+enum { OL_BR_NONE, OL_BR_OFFLINE, OL_BR_BOOT, OL_BR_HOST, OL_BR_RETRY, OL_BR_SWITCH };
 enum { OL_BR_NOWIFI = 1, OL_BR_WIFIFAIL };   /* online_br_api.screen */
 typedef struct online_br_in
 {

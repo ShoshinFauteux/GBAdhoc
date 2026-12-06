@@ -92,6 +92,18 @@ The pick, the boot and the join keep the same module, so the game links over USB
   USB socket layer under it is the usblink host suite's (sockets over the fake cable and the real
   helper core); the room list over a real cable is a hardware check.
 
+## 2b. Choosing the network, and switching
+
+* **Settings > Wireless > Network** (also from the game list): the Online page's choice, the saved
+  Wi-Fi connections then USB (via PC) (`SET_NETWORK`; its value is `net_cold.c ui_network_value`).
+  Open rooms takes it.
+* The no-network screens offer three choices: **Try again**, **Use Wi-Fi instead** (after a USB
+  failure; the first saved connection) or **Use USB instead** (after a Wi-Fi failure, or with none
+  saved), and **Back to games** (`OL_BR_SWITCH`, ABI v10).
+* One transport per process (`docs/USB-LINK.md`): switching after the other one was tried
+  relaunches the EBOOT straight back into Open rooms (`rooms_relaunch`: the Network choice saved,
+  the `.rooms-return` marker, argv "gamelist").
+
 ## 3. Memory and layout
 
 * **Boot heap unchanged**: PSP-1000 release 11,146,652 B, lab 10,499,484 B. No new boot reservation.

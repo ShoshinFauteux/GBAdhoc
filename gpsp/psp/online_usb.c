@@ -11,26 +11,8 @@
 #include "mgift_net.h"
 
 #include <stdio.h>
-
-/* USB (via PC): no radio, the module brings the cable up. */
-int online_net_up(int wifi)
-{
-   return wifi == OL_NET_USB ? MGNET_OK : mgnet_wifi_up(wifi, 30000000u);
-}
-
-int online_net_is_up(int wifi)
-{
-   return mgnet_wifi_is_up() || wifi == OL_NET_USB;
-}
-
-/* in the tail beside its function: not .rodata (see online_psp.c, s_ui2) */
-static const char s_usb_prx[] __attribute__((section(".text.online_prx_fmt.s"))) =
-   "%s/gbadhoc_usbnet.prx";
-extern char g_dir_base[128];
-void online_prx_path(char *path, const char *wifi_fmt, int wifi)
-{
-   snprintf(path, 192, wifi == OL_NET_USB ? s_usb_prx : wifi_fmt, g_dir_base);
-}
+/* online_net_up, online_net_is_up, online_prx_path: net_cold.c (with the
+ * one-transport-per-process rule and the exit watchdog). */
 
 /* THE NETWORK PICKER of an online build (mgift_net.h): the saved
  * connections, then USB (via PC), round again; with none saved, "none

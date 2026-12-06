@@ -30,6 +30,9 @@ static unsigned g_ffw_drawn, g_ffw_gated;   /* every build: their stores are per
  * read by inproc_refusal ("home"), the return's g_running and the exit's
  * relaunch. */
 static volatile int g_exit_req;
+/* its address for the exit watchdog (net_cold.c): a constant in the cold text
+ * after the stubs, so no .data/.bss symbol moves and exit_cb is unchanged */
+volatile int *const g_exit_req_at __attribute__((section(".text.fe_cold2_ro"), used)) = &g_exit_req;
 
 static int exit_cb(int arg1, int arg2, void *common)
 {

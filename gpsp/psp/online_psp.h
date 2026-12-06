@@ -59,6 +59,12 @@ void online_psp_down(void);
  * whether it is up. */
 int  online_net_up(int wifi);
 int  online_net_is_up(int wifi);
+/* net_cold.c: 1 = this process already used the other transport; Open
+ * rooms' relaunch into Open rooms (returns only if it did not happen) and
+ * the marker a booted room writes */
+int  online_net_other_used(int wifi);
+void rooms_relaunch(void);
+void rooms_mark(void);
 /* prx_load's path (192 bytes) for the choice `wifi`: wifi_fmt
  * ("%s/gbadhoc_online.prx"), or the USB build "%s/gbadhoc_usbnet.prx" for
  * USB (via PC).  Out of line, so prx_load keeps its size and the session

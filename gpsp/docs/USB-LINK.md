@@ -12,7 +12,7 @@ so it is also the way to tell whether the radio is what makes a session slow.
 | piece | where | runs |
 |---|---|---|
 | the choice | `psp/online_usb.c` (`mgnet_pick_saved`, the label; last in the tail group so nothing moves) | the Online screen's Network row: saved Wi-Fi connections, then **USB (via PC)** (`online_wifi = 11`, `MGNET_USB` = `OL_NET_USB`) |
-| the EBOOT | `psp/online_psp.c`, `psp/online_usb.c` | skips Wi-Fi for USB (`online_net_up`); loads the online module's USB build instead of the Wi-Fi one (`online_prx_path`); passes the app folder (`online_link.dir`, ABI v10) |
+| the EBOOT | `psp/online_psp.c`, `psp/net_cold.c` | skips Wi-Fi for USB (`online_net_up`); loads the online module's USB build instead of the Wi-Fi one (`online_prx_path`); passes the app folder (`online_link.dir`, ABI v10); one transport per process and the exit watchdog (below) |
 | the USB build of the online module | `psp/usbnet/` (`gbadhoc_usbnet.prx`) | the online sources (`psp/online/`) built with `-DOL_USB` plus `usbnet.c` and `usbnet_core.c`; loaded only for USB, so `gbadhoc_online.prx` (Wi-Fi) has no USB code and the same load size as before |
 | the socket seam | `psp/online/ol_net.h` | force-included into `main.c` and `mm.c` of the USB build only: every `sceNetInet*` call goes to `usbnet.c`, whose functions have sceNetInet's shapes |
 | the PSP side of the link | `psp/usbnet/usbnet_core.{h,c}` | sockets as wire records, the HELLO/PING handshake; portable, the host tests run it |
@@ -39,6 +39,35 @@ transfer ends with a short packet and no zero-length packets are needed.
 Open rooms (`docs/OPEN-ROOMS.md` 2a) works over USB with no code of its own: its socket is the
 online module's room-list socket (`online_gw`, `mm.c`), and the USB build routes `mm.c`'s
 sockets over the cable like the session's.
+
+## One transport per process, and a bounded teardown
+
+A USB attempt marks the process as having used the network (`gbadhoc_net_touched = 2`, set where
+the USB build is chosen, `psp/net_cold.c`), as a Wi-Fi bring-up does (1). So Quit Game relaunches
+the EBOOT instead of returning in-process (`docs/INPROC-RETURN.md`), and the next process starts on
+a kernel the LoadExec put back. Within one process the other transport is refused: Open rooms
+relaunches itself into Open rooms first (`rooms_relaunch`, the Network choice saved); in a game the
+Online screen says "USB was used, Quit Game first" (or "Wi-Fi was used ..").
+
+Why (rc.next1, PSP Go): a USB attempt that timed out with the PC attached (WinUSB bound, no
+helper) left a bulk receive queued in the USB stack when `gbadhoc_usb.prx` was unloaded; the Wi-Fi
+bring-up that followed in the same process stalled inside a firmware call, and HOME could not leave.
+
+The teardown is bounded and never frees what another party may still use:
+
+* `gbadhoc_usb.prx` tracks the receive and send it has queued; `teardown()` cancels both
+  endpoints (`sceUsbbdReqCancelAll`, also in the driver's `stop_func`) before it deactivates, waits at
+  most 500 ms for their completions, and if one is still held it keeps the driver registered and
+  `module_stop` returns -1: the module stays loaded (its buffers valid) until the relaunch, and the
+  shared block's `leak` says so.
+* `gbadhoc_usbnet.prx` (`u_down`) checks the stop: if it failed, the block, the event flag and the
+  module are left in place (a leak, never a free under a live thread); a later USB attempt in that
+  process is refused ("USB: restart GBAdhoc").
+* The exit watchdog (`net_cold.c`), armed by the first online bring-up of a process: HOME's exit is
+  the main thread's, and a main thread stuck in a firmware call left the XMB on "Please wait"; 15 s
+  after HOME it calls `sceKernelExitGame` itself (that case loses the SRAM flush, as a power-off
+  would). It reads `exit_cb`'s flag through `g_exit_req_at`, a constant in the cold text, so
+  `exit_cb` and every data symbol are unchanged.
 
 ## Memory
 

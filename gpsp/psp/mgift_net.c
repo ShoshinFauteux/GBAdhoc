@@ -73,6 +73,11 @@ static void stage(const char *s)
 }
 
 const char *mgnet_stage(void)   { return N.stage; }
+/* A bring-up refused before it started (online_usb.c: the other transport
+ * was used in this process): its words are the stage the failure shows.
+ * After the stubs (.text.fe_cold2), so this file's text keeps its size. */
+__attribute__((section(".text.fe_cold2"), noinline))
+void mgnet_note_refusal(const char *why) { N.stage = why; N.last_sce = 0; }
 unsigned    mgnet_last_sce(void){ return N.last_sce; }
 int         mgnet_wifi_is_up(void){ return N.progress >= ST_ASSOCIATED; }
 const char *mgnet_local_ip(void){ return N.ip; }

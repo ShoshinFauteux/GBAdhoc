@@ -2,7 +2,7 @@
      tools/refactor/cutlist.txt, psp/main_psp.c, psp/fe/, the host tests that read main_psp.c or
      tools/refactor/generated/: python3 tools/refactor/fe_readme.py
      (python3 tools/refactor/fe_readme.py --check exits 1 when this file is stale).
-     inputs: cutlist.txt sha256 117664783011ea75; split.py inverse of the shell sha256 29dc3e8edf931a19 (18901 lines) -->
+     inputs: cutlist.txt sha256 8cda0e4e35352959; split.py inverse of the shell sha256 ca182b78ca8977cb (18904 lines) -->
 
 # psp/fe: the fragments of main_psp.c
 
@@ -49,7 +49,7 @@ Every region, in TU order, and the host tests that read it:
 | region | begins at | read by |
 |---|---|---|
 | `fn:main` | `main_psp.c:159` | `test_exit_paths.py`, `test_exit_req.py`, `test_inproc_unload.py`, `test_menu_press.py`, `test_sleep_holds.py`, `test_sleep_menu.py` |
-| `fn:cb_thread` | `fe/power.a.inc.c:104` | `test_power_callback.py` |
+| `fn:cb_thread` | `fe/power.a.inc.c:107` | `test_power_callback.py` |
 | `def:IO_JOIN_US` | `fe/iothread.inc.c:22` | `test_power_callback.py`, `test_sleep_browser.py` |
 | `fn:io_thread` | `fe/iothread.inc.c:62` | `test_psp_runtime.py` |
 | `decl:audio_ch` | `fe/audio.a.inc.c:81` | `test_audio_channel.py` |
@@ -135,7 +135,7 @@ Readers that read the TU text but no region: `test_backup_save.py`, `test_net_co
 | 2 | audio | Ring, `audio_thread`, `plat_audio_frames`, start/stop (SQ contract), resample step, status, link-audio trims | `in_rate`, `g_audio_step` | yes | `audio.a`, `audio.b` | 13 / 22 | 0 | 13 / 22 |
 | 3 | iothread | ADR-0025 writer thread, SRAM sync, stop-before-shutdown contract, SQ stop codes | - | yes | `iothread` | 6 / 7 | 0 | 6 / 7 |
 | 4 | input | Pad read, ctl maps, `plat_input_bitmask`, pad_swallow, turbo, chord state, input_fresh | - | - | `input.a`, `input.b` | 13 / 16 | 7 | 7 / 7 |
-| 5 | power | `exit_cb`, `cb_thread`, `power_cb`, `pwr_hold`/`pwr_release`/`pwr_release_all`, play lock, park handshake (`loop_park`, `browser_park`), sleep-quiesce ops (`sq_*` 3977-4095), `power_request_poll`, standby down/up, wake service and overlay | `g_running` | yes | `power.a`, `power.b`, `power.c`, `power.d`, `power.e` | 37 / 70 | 55 | 36 / 41 |
+| 5 | power | `exit_cb`, `cb_thread`, `power_cb`, `pwr_hold`/`pwr_release`/`pwr_release_all`, play lock, park handshake (`loop_park`, `browser_park`), sleep-quiesce ops (`sq_*` 3977-4095), `power_request_poll`, standby down/up, wake service and overlay | `g_running` | yes | `power.a`, `power.b`, `power.c`, `power.d`, `power.e` | 37 / 71 | 55 | 36 / 42 |
 | 6 | display | CPU clock, display apply, colour preview, wake snapshot | - | - | `display.a`, `display.b`, `display.c` | 10 / 9 | 0 | 10 / 5 |
 | 7 | merend | ME renderer state, lifecycle, presenter, retire, `fill_desc`, vmem pool, legacy me_video (until the owner decides) | - | yes | `merend.a`, `merend.b`, `merend.c`, `merend.d` | 25 / 73 | 13 | 22 / 53 |
 | 8 | pacing | Latency tiers `lat_*`/`ll_*`/`dfr_*`/`lf_*`/`ffh_*`, vblank target, `us_to_vblank`, frame-hist, the present-plus-overlays helper (3 exact copies, r5 Q6) | `g_ff_uncapped`, `g_ff_mult` | yes | `pacing.a`, `pacing.b`, `pacing.c`, `pacing.d` | 33 / 53 | 10 | 32 / 53 |
@@ -242,7 +242,7 @@ Every F row of these modules, at its first line (TU order). A row in no `#if` gr
 | 1 | shell.a | `main_psp.c` | 1-113 | shell | 1 / 2 | paths 2, link 1 |
 | 2 | paths | `fe/paths.inc.c` | 1-78 | paths | 1 / 9 | - |
 | 3 | harness.a | `fe/harness.a.inc.c` | 1-49 | harness | 2 / 5 | power 4 |
-| 4 | power.a | `fe/power.a.inc.c` | 1-155 | power | 4 / 21 | input 3, pacing 9, misc 2 |
+| 4 | power.a | `fe/power.a.inc.c` | 1-158 | power | 4 / 22 | input 3, pacing 9, misc 2 |
 | 5 | iothread | `fe/iothread.inc.c` | 1-183 | iothread | 6 / 7 | - |
 | 6 | audio.a | `fe/audio.a.inc.c` | 1-450 | audio | 11 / 22 | - |
 | 7 | input.a | `fe/input.a.inc.c` | 1-92 | input | 2 / 0 | - |
@@ -314,11 +314,11 @@ Every F row of these modules, at its first line (TU order). A row in no `#if` gr
 - `fe/power.a.inc.c:14` G `g_drew` -> pacing
 - `fe/power.a.inc.c:21` G `g_ffw_drawn` -> pacing
 - `fe/power.a.inc.c:21` G `g_ffw_gated` -> pacing
-- `fe/power.a.inc.c:76` G `g_rtc_wall_on` -> misc
-- `fe/power.a.inc.c:77` G `g_rtc_wall_us` -> misc
-- `fe/power.a.inc.c:95` G `g_stick_state` -> input
-- `fe/power.a.inc.c:99` G `g_stick_min` -> input
-- `fe/power.a.inc.c:99` G `g_stick_max` -> input
+- `fe/power.a.inc.c:79` G `g_rtc_wall_on` -> misc
+- `fe/power.a.inc.c:80` G `g_rtc_wall_us` -> misc
+- `fe/power.a.inc.c:98` G `g_stick_state` -> input
+- `fe/power.a.inc.c:102` G `g_stick_min` -> input
+- `fe/power.a.inc.c:102` G `g_stick_max` -> input
 
 **inproc.a** (module inproc):
 
@@ -490,7 +490,7 @@ Every F row (function definition), at its first line, in TU order; `(owner)` fol
 - **shell.a** (`main_psp.c`): online_build_id:69 (link)
 - **paths** (`fe/paths.inc.c`): init_paths:50
 - **harness.a** (`fe/harness.a.inc.c`): gpsp_net_wait_beat:25, exit_sim:38
-- **power.a** (`fe/power.a.inc.c`): exit_cb:34, rtc_wall_publish:79, cb_thread:105, setup_exit_callback:133
+- **power.a** (`fe/power.a.inc.c`): exit_cb:37, rtc_wall_publish:82, cb_thread:108, setup_exit_callback:136
 - **iothread** (`fe/iothread.inc.c`): io_wake:46, io_yield:55, io_thread:63, io_thread_start:85, io_thread_stop:138, evt_shutdown:178
 - **audio.a** (`fe/audio.a.inc.c`): plat_audio_hash:107, plat_audio_sample_count:108, plat_audio_frames:110, audio_status_frame:163, audio_ring_note:193, psp_audio_volume_apply:224, audio_thread:230, audio_start:353, audio_ring_reset:392, audio_stop:407, audio_report_error:440
 - **input.a** (`fe/input.a.inc.c`): plat_core_counters:32, heap_budget:68

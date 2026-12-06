@@ -630,6 +630,16 @@ static void two_pills(int y, const char *a, const char *b)
    pill(x + wa + 12, y, b, 0, 0, B.msel == 1);
 }
 
+/* the same, three: the no-network screens' Try again / Use .. instead / Back */
+static void three_pills(int y, const char *a, const char *b, const char *c)
+{
+   int wa = pill_w(a, 1), wb = pill_w(b, 0), wc = pill_w(c, 0),
+       x = (480 - wa - wb - wc - 24) / 2;
+   pill(x, y, a, 1, 1, B.msel == 0);
+   pill(x + wa + 12, y, b, 0, 0, B.msel == 1);
+   pill(x + wa + wb + 24, y, c, 0, 0, B.msel == 2);
+}
+
 /* One hint: a face button (the body face draws 0x7F..0x82 as the round
  * pieces, 15 px wide) or a glyph string, 5 px, the label. */
 static int hint(int x, const char *icon, const char *label, int lit)
@@ -1317,12 +1327,17 @@ void br_screen(const online_br_in *in, int which, const char *why, online_br_out
    memset(out, 0, sizeof(*out));
    K = in->light ? &INK_DAY : &INK_NIGHT;
    B.light = in->light;
-   if (E(K_LEFT | K_RIGHT))
-      B.msel = !B.msel;
+   /* v10: Try again, the other network (Use Wi-Fi instead after USB; Use
+    * USB instead after Wi-Fi, or with none saved: OL_BR_SWITCH, the EBOOT
+    * changes the Network choice), Back to games */
+   if (E(K_LEFT))
+      B.msel = (B.msel + 2) % 3;
+   if (E(K_RIGHT))
+      B.msel = (B.msel + 1) % 3;
    if (E(K_O))
       out->act = OL_BR_OFFLINE;
    else if (E(K_X))
-      out->act = B.msel == 0 ? OL_BR_RETRY : OL_BR_OFFLINE;
+      out->act = B.msel == 0 ? OL_BR_RETRY : B.msel == 1 ? OL_BR_SWITCH : OL_BR_OFFLINE;
    if (out->act)
    {
       B.msel = 0;
@@ -1334,7 +1349,8 @@ void br_screen(const online_br_in *in, int which, const char *why, online_br_out
    UI.text_hd(x + 14, 104, t, K->ink);
    text_center(240, 134, l1, K->ink2);
    text_center(240, 151, l2, K->ink2);
-   two_pills(182, "Try again", "Back to games");
+   three_pills(182, "Try again", usb ? "Use Wi-Fi instead" : "Use USB instead",
+               "Back to games");
    hints(H_NOWIFI, 3, 1, NULL);
 }
 

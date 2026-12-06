@@ -344,6 +344,19 @@ endif
 ifeq ($(ONLINE),1)
 FE_TAIL_OBJS += online_usb.o
 endif
+# The network's cold EBOOT code (net_cold.c: one transport per process, the
+# exit watchdog, Open rooms' relaunch, the Network row's value).  Each flavour
+# spends the gap it has room in (docs/LAYOUT-PINNING.md section 10): a player
+# build's functions are after the syscall stubs (.text.fe_cold2) and the
+# object, empty of .text, sits in the tail; a rig build's are plain .text,
+# the object LAST in the fe_head group (its gap before pin fe_common).
+ifeq ($(ONLINE),1)
+ifneq ($(findstring -DGPSP_PERF_RIG,$(EXTRA_DEFS)),)
+FE_HEAD_OBJS += net_cold.o
+else
+FE_TAIL_OBJS += net_cold.o
+endif
+endif
 # NOTE: deliberately NO -lpspnet / -lpsputility here.  build.mak's default
 # tail links -lpspnet, and gcc's implicit spec closure links libpsputility
 # (libcglue's __timezone_update pulls sceUtilityGetSystemParamInt from it).

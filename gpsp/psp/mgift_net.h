@@ -62,6 +62,8 @@ int  mgnet_wifi_is_up(void);
  * failed at, and the SCE error that did it. */
 const char *mgnet_stage(void);
 unsigned    mgnet_last_sce(void);
+/* online_usb.c: a bring-up refused before it started; why becomes the stage */
+void mgnet_note_refusal(const char *why);
 
 /* "192.168.43.17", or "" if apctl has not handed us one. */
 const char *mgnet_local_ip(void);
