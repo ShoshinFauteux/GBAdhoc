@@ -591,14 +591,6 @@ void lab_event(int code, unsigned arg, const char *text)
       memcpy(r + 20, text, strnlen(text, 43));
 }
 
-/* A file in this task's out/ dir (collected by the PC): the browser's GE dumps. */
-void lab_out_file(char *out, size_t out_sz, const char *name)
-{
-   if (!L_active || !name || !name[0] || strchr(name, '/'))
-      return;
-   snprintf(out, out_sz, "%s/%s", L_out, name);
-}
-
 static void tlm_header(void)
 {
    unsigned char h[32];
@@ -1328,3 +1320,12 @@ void lab_finish(int exit_code, const char *reason)
    lab_relaunch_and_die(L_self);
 }
 #endif /* LAB_HARNESS */
+
+/* A file in this task's out/ dir (collected by the PC): the browser's GE dumps.  At the end of the
+ * file so no harness read above it moves (tools/refactor/generated/harness_keys.tsv cites lines). */
+void lab_out_file(char *out, size_t out_sz, const char *name)
+{
+   if (!L_active || !name || !name[0] || strchr(name, '/'))
+      return;
+   snprintf(out, out_sz, "%s/%s", L_out, name);
+}
