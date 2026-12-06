@@ -120,8 +120,8 @@ static int net_start_np(int is_host, const char *group, const char *nick,
       /* The chip and the Wireless status line name the room as the menus
        * do ("Room 7", room_label.h); the group id itself is unchanged. */
       char lbl[ROOM_LABEL_CAP];
-      snprintf(g_session_info, sizeof(g_session_info), "%s  %s",
-               is_host ? "hosting" : "joined",
+      snprintf(g_session_info, sizeof(g_session_info), "%s \x89 %s",
+               is_host ? "Hosting" : "Joined",
                room_label(group && group[0] ? group : ADHOC_GROUP_DEFAULT,
                           lbl, sizeof(lbl)));
    }

@@ -27,9 +27,12 @@ static char g_game_key[100];  /* linkmode.txt key: the ROM under roms/      */
 static char g_game_name[64];  /* the table's title, else the ROM's name     */
 #define CABLE_PROTOCOL "GBAdhoc cable v1"   /* netdrv JOIN, exact match   */
 
-/* The session chip and the Wireless status read g_session_info.  A cable
- * session names its mode, the room, and once linked the player number (the
- * game itself says Player 1 / Player 2); an adapter one, mode and room. */
+/* The session chip and the Wireless status read g_session_info, in the
+ * design's words (the chip's dot follows the first word, osd_psp.c):
+ * "Joining <room>" or "Waiting <room>" (amber) until the GBAs run, then
+ * "Linked <room> P1" (green); an adapter session "Wireless Adapter <room>".
+ * "\x89" is the middle dot (ui_pak.h UI_GLYPH_DOT).  The partner's name and
+ * the round trip are not known here; the room and the player number are. */
 static void link_chip(void)
 {
    int st;
@@ -45,16 +48,16 @@ static void link_chip(void)
    }
    if (g_link_kind == LK_ADAPTER)
       snprintf(g_session_info, sizeof(g_session_info),
-               "Wireless Adapter  %s", g_link_room);
+               "Wireless Adapter \x89 %s", g_link_room);
    else if (g_link_wait)
       snprintf(g_session_info, sizeof(g_session_info),
-               "Link Cable  %s  waiting", g_link_room);
+               "Waiting \x89 %s", g_link_room);
    else if (fe_host_gblink_state() == FE_GBLINK_RUNNING ||
             fe_host_gblink_state() == FE_GBLINK_ENDING)
       snprintf(g_session_info, sizeof(g_session_info),
-               "Link Cable  %s  P%d", g_link_room, g_net_is_host ? 1 : 2);
+               "Linked \x89 %s \x89 P%d", g_link_room, g_net_is_host ? 1 : 2);
    else
-      snprintf(g_session_info, sizeof(g_session_info), "Link Cable  %s",
+      snprintf(g_session_info, sizeof(g_session_info), "Joining \x89 %s",
                g_link_room);
    osd_chip_session(g_pcfg.osd_wireless ? g_session_info : NULL);
 }

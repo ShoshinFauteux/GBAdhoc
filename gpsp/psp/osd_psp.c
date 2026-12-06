@@ -24,6 +24,7 @@
 #define SLIP_INK   0xEF5C   /* #ecebe4        */
 #define SLIP_OK    0x9DE1   /* #9bbc0f        */
 #define SLIP_BAD   0xEAE8   /* #ea5c44        */
+#define SLIP_WAIT  0xE5AB   /* #e3b55a        */
 #define SLIP_H     20
 
 static char     toast_q[TOAST_MAX][TOAST_LEN];
@@ -173,8 +174,13 @@ static void osd_draw_body(int list)
    if (chip_session_txt[0])
    {
       int w = 7 + 7 + 5 + osd_fit(chip_session_txt, 190 - 20) + 8;
+      /* the dot: red for the radio off, green once linked (or a room
+       * joined, an adapter session), amber while it waits or joins */
+      const char *t = chip_session_txt;
       vid_text(osd_slip(470 - w, 8, w,
-                        strstr(chip_session_txt, "OFF") ? SLIP_BAD : SLIP_OK),
+                        strstr(t, "OFF") ? SLIP_BAD :
+                        (t[0] == 'L' || (t[0] == 'W' && t[1] == 'i') ||
+                         (t[0] == 'J' && t[4] == 'e')) ? SLIP_OK : SLIP_WAIT),
                vid_text_y_in(8, SLIP_H), chip_session_txt, SLIP_INK);
    }
 
