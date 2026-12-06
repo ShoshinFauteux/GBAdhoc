@@ -25,14 +25,15 @@ PSP_FW_VERSION = 500
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
 
-ONLINE = ../online
-PRX_LIBC = -include $(ONLINE)/prx_libc.h
-main.o: $(ONLINE)/main.c $(ONLINE)/online_link.h $(ONLINE)/ol_net.h usbnet_link.h
-	$(CC) $(CFLAGS) $(PRX_LIBC) -include $(ONLINE)/ol_net.h -c -o $@ $<
-mm.o: $(ONLINE)/mm.c $(ONLINE)/mm.h $(ONLINE)/mm_wire.h $(ONLINE)/ol_net.h
-	$(CC) $(CFLAGS) -Os $(PRX_LIBC) -include $(ONLINE)/ol_net.h -c -o $@ $<
+# not ONLINE: psp/Makefile passes ONLINE=1 down to every sub-make
+OLSRC = ../online
+PRX_LIBC = -include $(OLSRC)/prx_libc.h
+main.o: $(OLSRC)/main.c $(OLSRC)/online_link.h $(OLSRC)/ol_net.h usbnet_link.h
+	$(CC) $(CFLAGS) $(PRX_LIBC) -include $(OLSRC)/ol_net.h -c -o $@ $<
+mm.o: $(OLSRC)/mm.c $(OLSRC)/mm.h $(OLSRC)/mm_wire.h $(OLSRC)/ol_net.h
+	$(CC) $(CFLAGS) -Os $(PRX_LIBC) -include $(OLSRC)/ol_net.h -c -o $@ $<
 transport_relay.o: ../../netdrv/transport_relay.c ../../netdrv/transport_relay.h ../../netdrv/relay_proto.h
 	$(CC) $(CFLAGS) $(PRX_LIBC) -c -o $@ $<
-prx_libc.o: $(ONLINE)/prx_libc.c $(ONLINE)/prx_libc.h
+prx_libc.o: $(OLSRC)/prx_libc.c $(OLSRC)/prx_libc.h
 	$(CC) $(CFLAGS) $(PRX_LIBC) -fno-builtin -fno-tree-loop-distribute-patterns -c -o $@ $<
 usbnet.o usbnet_core.o: CFLAGS += -Os $(PRX_LIBC)
