@@ -24,7 +24,11 @@
  *      different rates, link play, the stop points, fast-forward's three
  *      frames per pad sample; with nothing bound the input is the pre-turbo
  *      input for every one of the 65,536 pad words; the conflict rule; the
- *      CONFIG.INI keys, their keep rule and a byte-identical default file. */
+ *      CONFIG.INI keys, their keep rule and a byte-identical default file.
+ *   8. TWO PSP BUTTONS ON ONE GAME BUTTON (section 15): either presses it,
+ *      the conflict rule takes only the button asked for, a shortcut never
+ *      fires beside it, link-independent input, turbo, the `bind_*_2` keys,
+ *      what a build without them reads, and random edits that save+load. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2035,6 +2039,207 @@ static void test_mgift_flavour(void)
 #endif
 }
 
+/* ---- two PSP buttons on one game button (section 15) --------------------- */
+/* Every input has one taker, a second is one bit of a two-button binding. */
+static void check_table(const ctl_map *m)
+{
+   int a, b;
+   unsigned bit;
+   for (a = 0; a < CTL_GAME_COUNT; a++)
+   {
+      CHECK(ctl_popcount(m->bind[a]) <= 2);
+      CHECK(ctl_popcount(m->alt[a]) == (ctl_popcount(m->bind[a]) == 2));
+      CHECK((m->bind[a] & m->alt[a]) == m->alt[a]);
+   }
+   for (bit = 1; bit <= 0x8000u; bit <<= 1)
+   {
+      int takers = 0;
+      for (b = 0; b < CTL_ACTIONS; b++)
+         takers += b < CTL_GAME_COUNT ? !!(m->bind[b] & bit)
+                                      : m->bind[b] == bit;
+      CHECK(takers <= 1);
+   }
+}
+
+static void test_two_buttons(void)
+{
+   ctl_map m, d;
+   ctl_turbo t;
+   int s, i;
+   unsigned pad;
+   const char *x;
+
+   /* L on L or Square: either presses it, both together is still just L, and
+    * fast-forward, which had Square, no longer fires at all */
+   ctl_defaults(&m);
+   CHECK(ctl_add(&m, CTL_GAME_L, SQ, &s) == CTL_OK && s == CTL_SC_FF);
+   CHECK(m.bind[CTL_GAME_L] == (L | SQ) && m.alt[CTL_GAME_L] == SQ &&
+         ctl_primary(&m, CTL_GAME_L) == L && !m.bind[CTL_SC_FF]);
+   CHECK(ctl_game_mask(&m, SQ) == (1u << JP_L));
+   CHECK(ctl_game_mask(&m, L) == (1u << JP_L));
+   CHECK(ctl_game_mask(&m, L | SQ) == (1u << JP_L));
+   CHECK(ctl_shortcuts(&m, SQ, SQ) == 0);
+   CHECK(!ctl_is_default(&m));
+   check_table(&m);
+   /* the menu chord and the chords over L are as before */
+   CHECK(ctl_shortcuts(&m, SEL | L, L) == CTL_FIRE_SAVE);
+   CHECK(ctl_shortcuts(&m, SEL | SQ, SQ) == 0);
+   /* two alternatives are not the chord of the same buttons */
+   CHECK(ctl_assign(&m, CTL_SC_FF, L | SQ, &s) == CTL_OK && s == -1);
+   CHECK(m.bind[CTL_GAME_L] == (L | SQ) && ctl_find(&m, L | SQ, -1) ==
+         CTL_SC_FF);
+   check_table(&m);
+
+   /* taking one of the two leaves the other, as the first */
+   ctl_defaults(&m);
+   CHECK(ctl_add(&m, CTL_GAME_L, SQ, &s) == CTL_OK);
+   CHECK(ctl_assign(&m, CTL_SC_FF, SQ, &s) == CTL_OK && s == CTL_GAME_L);
+   CHECK(m.bind[CTL_GAME_L] == L && !m.alt[CTL_GAME_L]);
+   CHECK(ctl_add(&m, CTL_GAME_L, SQ, &s) == CTL_OK && s == CTL_SC_FF);
+   CHECK(ctl_assign(&m, CTL_GAME_A, L, &s) == CTL_OK && s == CTL_GAME_L);
+   CHECK(m.bind[CTL_GAME_L] == SQ && !m.alt[CTL_GAME_L] &&
+         m.bind[CTL_GAME_A] == L);
+   check_table(&m);
+
+   /* a third replaces the second; a button it has and mask 0 change nothing;
+    * rebind, default and none each leave one binding or nothing */
+   ctl_defaults(&m);
+   CHECK(ctl_add(&m, CTL_GAME_A, SQ, &s) == CTL_OK);
+   CHECK(ctl_add(&m, CTL_GAME_A, TRI, &s) == CTL_OK);
+   CHECK(m.bind[CTL_GAME_A] == (CIR | TRI) && m.alt[CTL_GAME_A] == TRI);
+   CHECK(ctl_find(&m, SQ, -1) == -1);
+   d = m;
+   CHECK(ctl_add(&m, CTL_GAME_A, CIR, &s) == CTL_OK && s == -1);
+   CHECK(ctl_add(&m, CTL_GAME_A, TRI, &s) == CTL_OK && s == -1);
+   CHECK(ctl_add(&m, CTL_GAME_A, 0, &s) == CTL_OK && s == -1);
+   CHECK(ctl_add(&m, CTL_GAME_A, L | R, &s) == CTL_E_SINGLE);
+   CHECK(ctl_add(&m, CTL_SC_FF, SQ, &s) == CTL_E_ACTION);
+   CHECK(ctl_add(&m, CTL_TURBO_A1, SQ, &s) == CTL_E_ACTION);
+   CHECK(memcmp(&m, &d, sizeof(m)) == 0);
+   CHECK(ctl_assign(&m, CTL_GAME_A, TRI, &s) == CTL_OK && s == -1);
+   CHECK(m.bind[CTL_GAME_A] == TRI && !m.alt[CTL_GAME_A]);
+   CHECK(ctl_add(&m, CTL_GAME_A, SQ, &s) == CTL_OK);
+   CHECK(ctl_unbind(&m, CTL_GAME_A) == CTL_OK && !m.bind[CTL_GAME_A] &&
+         !m.alt[CTL_GAME_A]);
+   /* an unbound row takes its first */
+   CHECK(ctl_add(&m, CTL_GAME_A, SQ, &s) == CTL_OK &&
+         m.bind[CTL_GAME_A] == SQ && !m.alt[CTL_GAME_A]);
+   CHECK(ctl_add(&m, CTL_GAME_A, CIR, &s) == CTL_OK);
+   ctl_reset(&m);
+   CHECK(ctl_is_default(&m) && !m.alt[CTL_GAME_A]);
+
+   /* turbo takes only the button it is given, and normal A stays */
+   ctl_defaults(&m);
+   CHECK(ctl_add(&m, CTL_GAME_A, TRI, &s) == CTL_OK);
+   CHECK(ctl_assign(&m, CTL_TURBO_A1, TRI, &s) == CTL_OK && s == CTL_GAME_A);
+   CHECK(m.bind[CTL_GAME_A] == CIR);
+   CHECK(ctl_add(&m, CTL_GAME_A, TRI, &s) == CTL_OK && s == CTL_TURBO_A1);
+   CHECK(!m.bind[CTL_TURBO_A1]);
+   /* link play reads the same table: the pad word alone decides */
+   memset(&t, 0, sizeof(t));
+   ctl_turbo_pad(&m, &t, TRI, TRI, 0, 0);
+   CHECK(!t.live && ctl_game_mask(&m, TRI) == (1u << JP_A));
+
+   /* a stick direction can be the second */
+   ctl_defaults(&m);
+   CHECK(ctl_add(&m, CTL_GAME_UP, CTL_STICK_UP, &s) == CTL_OK);
+   CHECK(ctl_game_mask(&m, CTL_STICK_UP) == (1u << JP_UP) &&
+         ctl_game_mask(&m, UP) == (1u << JP_UP));
+
+   /* CONFIG.INI: the first stays in bind_*, the second goes in bind_*_2 */
+   write_file("scale = 1\n");
+   CHECK(ctl_load_ini(&m, ini) == 0);
+   CHECK(ctl_add(&m, CTL_GAME_L, SQ, &s) == CTL_OK);
+   CHECK(ctl_add(&m, CTL_GAME_R, TRI, &s) == CTL_OK);
+   CHECK(ctl_save_ini(&m, ini) == 0);
+   x = read_file();
+   CHECK(strstr(x, "bind_l_2 = SQUARE\n") && strstr(x, "bind_r_2 = TRIANGLE\n"));
+   CHECK(strstr(x, "bind_ff = NONE\n"));
+   CHECK(!strstr(x, "bind_l =") && !strstr(x, "bind_r ="));
+   CHECK(ctl_load_ini(&d, ini) == 0);
+   CHECK(!memcmp(d.bind, m.bind, sizeof(m.bind)) &&
+         !memcmp(d.alt, m.alt, sizeof(m.alt)));
+   /* a second that is taken away is rewritten NONE */
+   CHECK(ctl_assign(&d, CTL_SC_FF, SQ, &s) == CTL_OK && s == CTL_GAME_L);
+   CHECK(ctl_save_ini(&d, ini) == 0);
+   x = read_file();
+   CHECK(strstr(x, "bind_l_2 = NONE\n") && strstr(x, "bind_ff = SQUARE\n"));
+   CHECK(ctl_load_ini(&m, ini) == 0 && m.bind[CTL_SC_FF] == SQ &&
+         m.bind[CTL_GAME_L] == L);
+   /* a default written in the file beats a second */
+   write_file("bind_ff = SQUARE\nbind_l_2 = SQUARE\n");
+   CHECK(ctl_load_ini(&m, ini) == 0 && m.bind[CTL_SC_FF] == SQ &&
+         m.bind[CTL_GAME_L] == L);
+   /* a default that is not in the file gives way */
+   write_file("bind_l_2 = SQUARE\n");
+   CHECK(ctl_load_ini(&m, ini) == 0 && !m.bind[CTL_SC_FF] &&
+         m.bind[CTL_GAME_L] == (L | SQ));
+   check_table(&m);
+   /* an explicit first beats a second, and the earlier second wins */
+   write_file("bind_b = SQUARE\nbind_l_2 = SQUARE\nbind_ff = NONE\n");
+   CHECK(ctl_load_ini(&m, ini) == 0 && m.bind[CTL_GAME_B] == SQ &&
+         m.bind[CTL_GAME_L] == L);
+   write_file("bind_a_2 = SQUARE\nbind_l_2 = SQUARE\n");
+   CHECK(ctl_load_ini(&m, ini) == 0 && m.bind[CTL_GAME_A] == (CIR | SQ) &&
+         m.bind[CTL_GAME_L] == L);
+   check_table(&m);
+   /* a second over a blank first is the first; the same button twice is one */
+   write_file("bind_l = NONE\nbind_l_2 = SQUARE\nbind_r_2 = R\n");
+   CHECK(ctl_load_ini(&m, ini) == 0 && m.bind[CTL_GAME_L] == SQ &&
+         !m.alt[CTL_GAME_L] && m.bind[CTL_GAME_R] == R && !m.alt[CTL_GAME_R]);
+   /* unusable seconds are none */
+   write_file("bind_l_2 = L+R\nbind_r_2 = banana\nbind_a_2 =\n");
+   CHECK(ctl_load_ini(&m, ini) == 3);
+   ctl_defaults(&d);
+   CHECK(!memcmp(m.bind, d.bind, sizeof(m.bind)));
+   /* a first still takes exactly one button: no new meaning for '+' */
+   write_file("bind_l = L+SQUARE\n");
+   CHECK(ctl_load_ini(&m, ini) == 1 && m.bind[CTL_GAME_L] == L &&
+         !m.alt[CTL_GAME_L]);
+
+   /* btn_swap mirrors the first buttons only */
+   ctl_defaults(&m);
+   CHECK(ctl_assign(&m, CTL_GAME_A, CRO, &s) == CTL_OK);
+   CHECK(ctl_assign(&m, CTL_GAME_B, CIR, &s) == CTL_OK);
+   CHECK(ctl_add(&m, CTL_GAME_A, SQ, &s) == CTL_OK);
+   CHECK(ctl_legacy_swap(&m));
+
+   /* memory repair: a good pair is untouched, a broken second is reported */
+   d = m;
+   CHECK(ctl_repair(&m, NULL, NULL) == 0 && !memcmp(&m, &d, sizeof(m)));
+   m.alt[CTL_GAME_A] = TRI;
+   CHECK(ctl_repair(&m, NULL, NULL) > 0);
+   check_table(&m);
+
+   /* random edits: one taker per input, and save+load is exact */
+   ctl_defaults(&m);
+   write_file("");
+   for (i = 0; i < 100000; i++)
+   {
+      int a = (int)(rnd() % CTL_ACTIONS);
+      if (a < CTL_GAME_COUNT && (rnd() & 1))
+         CHECK(ctl_add(&m, a, random_binding(a), &s) == CTL_OK);
+      else
+         (void)ctl_assign(&m, a, random_binding(a), &s);
+      check_table(&m);
+      if (i % 100)
+         continue;
+      CHECK(ctl_repair(&m, NULL, NULL) == 0);
+      CHECK(ctl_save_ini(&m, ini) == 0);
+      CHECK(ctl_load_ini(&d, ini) == 0);
+      CHECK(!memcmp(d.bind, m.bind, sizeof(m.bind)) &&
+            !memcmp(d.alt, m.alt, sizeof(m.alt)));
+   }
+   /* with two buttons the mapping is still the union, for every pad word */
+   ctl_defaults(&m);
+   CHECK(ctl_add(&m, CTL_GAME_L, SQ, &s) == CTL_OK);
+   ctl_defaults(&d);
+   for (pad = 0; pad <= 0xFFFFu; pad++)
+      CHECK(ctl_game_mask(&m, pad) ==
+            (ctl_game_mask(&d, pad) | ((pad & SQ) ? 1u << JP_L : 0)));
+   remove(ini);
+}
+
 int main(void)
 {
 #ifndef GBADHOC_MGIFT
@@ -2043,6 +2248,7 @@ int main(void)
    test_mgift_flavour();
    test_table();
    test_conflicts();
+   test_two_buttons();
    printf("test_ctl_map: OK (%d checks, MGIFT=0 table)\n", checks);
    return 0;
 #endif
@@ -2060,6 +2266,7 @@ int main(void)
    test_rules();
    test_parse_format();
    test_conflicts();
+   test_two_buttons();
    test_repair();
    test_ini();
    test_pcfg();

@@ -68,7 +68,10 @@ FREEFORM = {'GPSP_BUILD_COMMIT', 'GPSP_BUILD_TREE', 'GPSP_BUILD_DIRTY', 'GPSP_BU
             'LAYOUT_PAD_CORE_BYTES',
             # a post-link checker mode (weaknm --strict or report): read after the ELF is
             # linked, never on a compile line
-            'ABI_WEAK_CHECK'}
+            'ABI_WEAK_CHECK',
+            # the committed link stamp (gpsp/LINK_STAMP, 5.0.1-beta.1): GPSP_BUILD_VERSION's
+            # default, a version string like it, never a switch
+            'LINK_STAMP'}
 SKIP_EXT = ('.o', '.d', '.a', '.elf', '.PBP', '.prx', '.map', '.su', '.pyc', '.log', '.nm')
 IGNORED = re.compile(r'(^|/)(docs/|README|.*\.md$)|^tools/(?!build\.sh$|layout/)')
 RECIPE = re.compile(r'^(tools/build\.sh|psp/Makefile|Makefile|tools/layout/.*)$')

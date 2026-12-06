@@ -10,6 +10,226 @@ separately and are intended for upstream.
 
 ---
 
+## [5.0.1-beta.1] - unreleased
+
+Pre-release: 5.0.0 plus one fix. **It links with 5.0.0** over ad hoc and online (Link Cable,
+Wireless Adapter and Game Boy link), and shares save states with it.
+
+- **Games that fill the code cache no longer crawl** (GitHub #42). When a game's code overflows
+  the space the emulator keeps for translated cartridge code (the PSP-1000 always has the
+  smaller space; the other models only when memory is short), GBAdhoc now remembers where that
+  code's pieces start and stops translating the same stretches again and again. MonoMyth's
+  Route 12 double battle on a PSP-1000: the battle intro 50 s → 5 s, the battle 29 → 57 fps; on
+  a PSP-3000 forced to the small space, 84 s → 5 s. Games that never fill it run exactly as in 5.0.0.
+  Never active during a Link Cable session, which is why it still links with 5.0.0.
+- `rom_entry_gates = 0` in `config.ini` turns it off.
+
+## [5.0.0] - 2026-11-30
+
+Stable release: everything since 4.5.0, the last stable release. It is 5.0.0 beta 7 plus a
+rearranged Settings menu and two PSP buttons for one game button; the beta entries below have
+the details. Both PSPs need 5.0.0 to play together.
+It also links with 5.0.0 beta 7 (update it for the best experience), but not
+with 4.5.0 or older. Copy all four files (`EBOOT.PBP`, `gbadhoc_me.prx`, `gbadhoc_home.prx`,
+`gbadhoc_online.prx`) together, or extract the zip to the root of the Memory Stick.
+
+> **Saves and save states have their own folders,** `saves/` and `states/`, mirroring `roms/`
+> (#31). Coming from 4.5.0, GBAdhoc moves them there for you the first time you open each
+> game, checks each copy, and never moves or deletes a ROM. The next release will stop moving
+> them, so please move any you haven't opened yet.
+
+### Online play (experimental)
+
+- **Two PSPs can link over the internet.** Turn on *Settings → Wireless → Online play*, then in
+  game open *Wireless → Online*: one player creates a room and gets a four-letter code, the
+  other joins with it. The same Link Cable, Wireless Adapter and Game Boy / Game Boy Color link
+  sessions as over ad hoc.
+- **Direct whenever it can be:** the GBAdhoc server tries to connect the two PSPs to each other,
+  and passes the link traffic along (keeping none of it) when the routers won't allow that. A
+  chip shows *Direct* with the ping, or *Via relay*.
+- **Built for real connections:** the other player's buttons are used 6 frames after they are
+  pressed (100 ms) and every packet carries the six before it; Wireless Adapter games get 7
+  frames (117 ms) and spare copies. Your own buttons are never delayed. A short drop doesn't end
+  the session: the game waits with *Waiting for the other player...* and ends it only after 8
+  seconds.
+- **Game Boy link online needs the cartridge on one PSP only,** kept in memory on the other and
+  never written to its Memory Stick or stored on the server.
+- *Join with code* also takes an invite code from GBAdhoc XMB for Windows.
+- The online code is a separate module, `gbadhoc_online.prx`, loaded only when an online
+  session starts.
+
+### Link play over ad hoc
+
+- **Link Cable answers a frame sooner** (3 frames instead of 4, 50 ms instead of 67), and each
+  packet carries the two before it: Mario Kart: Super Circuit, Advance Wars 2, Kirby: Nightmare
+  in Dream Land and Pokémon Emerald's link battles pause less often.
+- **The Wireless Adapter runs frame by frame:** no lag building up in long sessions, no 57 fps
+  cap, far fewer resends in Mario Tennis: Power Tour, and a player joining a group is no longer
+  dropped when the leader takes a few seconds to accept.
+- **Mario Tennis: Power Tour and Mario Golf: Advance Tour stay in step** over the Link Cable.
+- **"Waiting for the other player..."** instead of a silent frozen picture.
+- ***Wireless → Ad hoc channel*** (Automatic, 1, 6 or 11) without a trip to the XMB; an empty
+  room list names the channel you are on.
+- Fixed: some Game Boy, Game Boy Color and small GBA games could be refused for link with the
+  same file on both PSPs, and a Game Boy link could send the whole cartridge when both PSPs had
+  it.
+- A PSP on a version it can't link with is turned away before any session starts, and both
+  players are told why.
+
+### Menus and controls
+
+- **A new Settings menu:** one page of six groups (Display, System, Features, Captures,
+  Controls, Wireless), each with a summary of what's set; L / R slide to the next group, and a
+  greyed-out row says why it can't be changed. On the game list, R opens *Wireless*. Your
+  settings carry over.
+- **Two PSP buttons for one game button** (#39): press SELECT on a row in *Button mapping*,
+  then the second button.
+- **Quick load picks any slot** (PR #32 by Chandler Hardy): Select + R asks first, and the d-pad
+  moves to your other slots, each with its picture and time. The quick save can ask before it
+  overwrites slot 1.
+- ***Settings → System → CPU clock:*** 333 MHz, 222 MHz or your CFW's own; 222 MHz plays
+  smoothly at normal speed.
+- More of MXPHunter's requests (#31): a Volume setting, the build you are running under
+  *SETTINGS*, d-pad arrows in the hints, state and cheat marks and a position bar on the game
+  list, a `Screenshots` folder, and a video preset that can be set to none.
+- **Launch a game straight from the XMB** (#29).
+
+### Picture and capture
+
+- **Screenshots "As displayed":** the whole screen as you see it, without the menu or messages.
+- **1.5x and 2x fast-forward** (#37), with a new picture on every screen refresh.
+- **Screen filters in three rows** (Smoothing, Screen effect, Colour) that combine freely,
+  including **GBA LCD colour** (asked for by Ledoeye, #40) and black & white.
+- **Ambient bars: Game,** a live edge glow from the edges of the picture.
+- **Game Boy Color colours for Game Boy games** (#34): *GBC (auto)* and the 12
+  button-combination palettes.
+
+### Speed and compatibility
+
+- The heaviest GBA scenes run faster on the PSP-1000 and PSP-3000 alike. On the PSP-3000, one
+  saved scene per game: Hot Wheels: Stunt Track Challenge 49.4 → 57.6 fps, LEGO Drome Racers
+  56.7 → 59.8, Duke Nukem Advance 57.9 → 59.7, Ice Nine 58.3 → 59.6 (every game we measure is
+  in the README's Performance by game).
+- Thanks to KarnFu's reports (#9): Polarium Advance starts on the PSP-3000 and with the bundled
+  BIOS, Rock 'N Roll Racing plays, Top Gun: Combat Zones opens its menus, Activision Anthology
+  no longer asks you to turn off another Game Boy Advance, and with the bundled BIOS X-Men:
+  Reign of Apocalypse has sound and Mortal Kombat: Deadly Alliance no longer freezes on its logo.
+- Fire Emblem: The Morrow's Golden Country boots and plays (#10; PRs #26, #27, #30 by Chandler
+  Hardy).
+- About 1.4 MB more free memory on the PSP-1000, used to keep more of a large cartridge in
+  memory.
+
+### Fixes
+
+- Settings are kept however you leave a page.
+- HOME during *Quit to game list* exits to the XMB; sleeping after *Quit to game list* no longer
+  powers the PSP off (#28); the PSP Go's slider sleeps again during play.
+- If the second processor stops during sleep, GBAdhoc says so on waking, writes your save and
+  returns to the game list.
+- Network errors say what went wrong (no false "WLAN switch is OFF").
+- Mystery Gift says at once when a game doesn't support it, and its *Network* row lists every
+  saved connection by name.
+- The save backup made before a wireless session can no longer replace a good `.sav.bak` with a
+  short one on a full Memory Stick.
+- A long binding no longer runs over its name in *Button mapping*.
+
+### Package
+
+- Installs to `PSP/GAME/GBAdhoc` as before. The zip has empty `roms/`, `saves/`, `states/`,
+  `cheats/`, `boxart/` and `hero/` folders (the last three with a how-to note); it carries no
+  ROMs, BIOS, saves or settings, so extracting it over an install keeps yours.
+
+---
+
+## [5.0.0-beta.7] - 2026-11-23
+
+Pre-release: beta 6 plus new menus and the finishing work on multiplayer. Links only with
+the same beta: update both PSPs, for the Link Cable, the Wireless Adapter, Game Boy link,
+Share game data and online play alike. Copy all four files (`EBOOT.PBP`, `gbadhoc_me.prx`,
+`gbadhoc_home.prx`, `gbadhoc_online.prx`) together.
+
+> **Your saves and save states have their own folders** (`saves/`, `states/`), as in beta 6.
+> GBAdhoc still moves them there for you the first time you open each game; **the next
+> release will stop doing this.** The README shows where each file goes.
+
+### Menus
+
+- **Settings opens on one page of seven groups:** Display, Audio & speed, Saves & rewind,
+  Controls, Screenshots, Wireless and Interface, each with a summary of what's set. ✕ (or →)
+  opens a group, ○ goes back, L / R step between groups. Every group fits on one screen.
+- **Greyed-out options** can be highlighted; the line above the button hints says why they
+  can't be changed. The hints list only the buttons the highlighted row takes.
+- **R on the game list opens *Wireless*:** Room, *Share game data*, *Join: scan for rooms*,
+  Ad hoc channel and Fast link. In game, *Wireless* starts on the Room row, the only place
+  the Room is set. *Turbo buttons* opens from *Settings → Controls*.
+- **Renamed:** *Link mode* is *Default host link* (Settings → Wireless); *Screenshot picture*,
+  *format* and *folder* are *Capture source*, *File format* and *Save folder*; *Quick load /
+  save asks first* are *Confirm quick load / save*. Your `config.ini` carries over unchanged.
+- **Wireless → Ad hoc channel** (Automatic, 1, 6 or 11) changes the PSP's own ad hoc channel
+  setting, the one the XMB sets. An empty room list names the channel this PSP is on.
+
+### Link Cable over ad hoc
+
+- **The other player's buttons are used after 3 frames instead of 4** (50 ms instead of 67),
+  and each packet also carries the two sent before it, so a lost packet is filled in by the
+  next one. A button that arrives just in time is picked up when the game needs it, instead
+  of at the start of the next frame. Mario Kart: Super Circuit, Advance Wars 2, Kirby:
+  Nightmare in Dream Land and Emerald's link battles pause less often than in beta 6 (Mario
+  Kart about every 5 to 6 seconds instead of every 2.5); Mario Tennis, Mario Golf and the
+  Emerald Trade Center about as often. Frame rates are unchanged or a
+  little higher. *Fast link* stays an option, off by default.
+
+### Online play (experimental)
+
+- **Link Cable and Game Boy link online:** input delay 6 frames (100 ms, was 67), and every
+  packet carries the 6 inputs before it. Pokémon Emerald's Trade Center between a PSP on a
+  phone hotspot and a PSP at home: about 52 fps, where beta 6 ran at 13-20; on a fast, steady
+  connection 42 rose to 52.
+- **Wireless Adapter online:** the other PSP's adapter data gets 7 frames (117 ms, was 67),
+  and packets carry up to 6 copies. Your own buttons are not delayed. Emerald Trade Center:
+  about 32 -> up to 55-57 fps over a phone hotspot, 53-55 -> 56-58 on a fast, steady connection.
+- **Faster link start online.** The data exchanged when a link starts (saves, the game's
+  state and, for Game Boy, a missing cartridge) has a lane of its own online, as it does
+  over ad hoc. A Link Cable link over a phone hotspot starts in about a minute instead of two
+  to three.
+- **Game Boy link online needs the cartridge on one PSP only.** A missing cartridge is sent
+  for the session, kept in memory, checked and never written to the Memory Stick. It crosses
+  the online server in transit only; nothing is stored there. New and lightly tested so far.
+- **Link setup survives a short drop:** while a link starts, the other PSP may be silent for
+  up to 30 seconds (phone hotspots stall for several seconds now and then). In play, the
+  session still ends after 8 seconds of silence, as before.
+
+### Speed
+
+- The second processor copies each picture faster, and one more kind of code that a game
+  rewrites while it runs is handled cheaply. Hot Wheels: Stunt Track Challenge 57.0 -> 57.7 fps on a
+  PSP-3000 and 57.4 -> 58.1 on a PSP-1000; a Pokémon MonoMyth trainer battle needs 3-4 %
+  less work per frame. Every game we test runs at least as fast as in beta 6.
+
+### Fixed
+
+- Some Game Boy and Game Boy Color games, and GBA games of 256 KB or less, could be refused
+  for link with the same file on both PSPs: the file check misread files whose size left
+  56-63 bytes over a multiple of 64.
+- A Game Boy link could send the whole cartridge across even when both PSPs had it, if the
+  other PSP answered before this one had finished checking its own copy.
+- The link error for a damaged or different game file now reads *A game file did not check
+  out: damaged or different.* (it said the games did not match, which was wrong for Game Boy
+  links, where the games may differ).
+
+### Known issues
+
+- Online Link Cable games carry about 100 ms of input delay; fast action games feel it.
+- Mario Kart: Super Circuit online is playable but not smooth: about 50 fps over a phone
+  hotspot (59.9 over ad hoc), frequent short pauses and the odd freeze of a few seconds.
+- Phone hotspots can go silent for several seconds; 8 seconds of silence during play ends
+  the session. On a very lossy connection the host can raise `gblink_delay` in `config.ini`
+  (8 = 134 ms).
+- As in beta 6: Mario Golf: Advance Tour's adapter lobby can occasionally stick when both
+  players press at the same moment (leave and rejoin). Hot Wheels: Stunt Track Challenge (on
+  the PSP-3000), Top Gear Rally and Payback still run below 58 fps, and so do FIFA 07's
+  replays.
+
 ## [5.0.0-beta.6] - 2026-11-17
 
 Pre-release: beta 5 plus the changes below, and the build we intend to become 5.0.0. Links

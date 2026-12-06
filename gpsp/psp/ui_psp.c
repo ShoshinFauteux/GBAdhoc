@@ -270,6 +270,10 @@ static int g_screen;
 static int g_cursor;
 static int g_settings_dirty;
 static int g_set_cat;         /* SETTINGS: -1 the top page (screen_to), else a category */
+static int g_set_turn;        /* the L/R slide: frame 1..SET_TURN_FRAMES, 0 none */
+static int g_set_dir;         /* +1 R, -1 L                                     */
+static int g_set_from;        /* the page it slides away from, and its cursor   */
+static int g_set_from_cur;
 /* The game list's Wireless screen: Share game data was chosen. */
 static int g_share_req;
 static char g_state_base[PSP_FILE_PATH_CAP];
@@ -474,11 +478,11 @@ static const demo_step ctl_demo_script[] = {
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Wireless                           */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Settings                           */
    { PSP_CTRL_CROSS,   2, 8 },   /* enter settings (cursor: Display)      */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Audio & speed                         */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Saves & rewind                        */
+   { PSP_CTRL_DOWN,    2, 4 },   /* System                                */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Features                              */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Captures                              */
    { PSP_CTRL_DOWN,    2, 4 },   /* Controls                              */
-   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Thumbstick)         */
-   { PSP_CTRL_DOWN,    2, 6 },   /* Button mapping                        */
+   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Button mapping)     */
    { DEMO_DUMP,        1, 0 },   /* ge_ctl_0: Settings, Controls row      */
    { PSP_CTRL_CROSS,   2, 10 },  /* open Controls (cursor: A)             */
    { DEMO_DUMP,        1, 0 },   /* ge_ctl_1: the default table           */
@@ -555,11 +559,11 @@ static const demo_step cth_demo_script[] = {
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Wireless                           */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Settings                           */
    { PSP_CTRL_CROSS,   2, 8 },   /* enter settings                        */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Audio & speed                         */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Saves & rewind                        */
+   { PSP_CTRL_DOWN,    2, 4 },   /* System                                */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Features                              */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Captures                              */
    { PSP_CTRL_DOWN,    2, 4 },   /* Controls                              */
-   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Thumbstick)         */
-   { PSP_CTRL_DOWN,    2, 6 },   /* Button mapping                        */
+   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Button mapping)     */
    { PSP_CTRL_CROSS,   2, 10 },  /* open Controls (cursor: A)             */
    { PSP_CTRL_UP,      2, 4 },   /* wraps to Reset                        */
    { PSP_CTRL_UP,      2, 4 },   /* Menu (Home/Quit is not a stop)        */
@@ -607,11 +611,11 @@ static const demo_step tb_demo_script[] = {
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Wireless                           */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Settings                           */
    { PSP_CTRL_CROSS,   2, 8 },   /* enter settings                        */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Audio & speed                         */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Saves & rewind                        */
+   { PSP_CTRL_DOWN,    2, 4 },   /* System                                */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Features                              */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Captures                              */
    { PSP_CTRL_DOWN,    2, 4 },   /* Controls                              */
-   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Thumbstick)         */
-   { PSP_CTRL_DOWN,    2, 6 },   /* Button mapping                        */
+   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Button mapping)     */
    { PSP_CTRL_CROSS,   2, 10 },  /* open Controls (cursor: A)             */
    { PSP_CTRL_DOWN,    2, 4 },   /* B                                     */
    { PSP_CTRL_DOWN,    2, 4 },   /* L                                     */
@@ -652,18 +656,18 @@ static const demo_step tb_demo_script[] = {
 };
 
 /* ui_controls_demo=7 (REWIND builds, CONFIG.INI rewind = 1): the "Rewind
- * length" row of Settings in each of its three values: Saves & rewind, and
- * from its first row UP wraps to Rewind length. */
+ * length" row of Settings in each of its three values: Features, and from
+ * its first row (Rewind) DOWN to Rewind length. */
 static const demo_step rwl_demo_script[] = {
    { 0,               30, 0 },   /* settle on menu                        */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Save states                        */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Wireless                           */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Settings                           */
    { PSP_CTRL_CROSS,   2, 8 },   /* enter settings                        */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Audio & speed                         */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Saves & rewind                        */
-   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Confirm quick load) */
-   { PSP_CTRL_UP,      2, 6 },   /* wraps to Rewind length                */
+   { PSP_CTRL_DOWN,    2, 4 },   /* System                                */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Features                              */
+   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Rewind)             */
+   { PSP_CTRL_DOWN,    2, 6 },   /* Rewind length                         */
    { DEMO_DUMP,        1, 0 },   /* ge_rwl_0: the value on the card       */
    { PSP_CTRL_RIGHT,   2, 6 },
    { DEMO_DUMP,        1, 0 },   /* ge_rwl_1: the next                    */
@@ -677,7 +681,7 @@ static const demo_step rwl_demo_script[] = {
    { PSP_CTRL_CROSS,   2, 8 },   /* resume                                */
 };
 
-/* ui_controls_demo=9: Settings > Audio & speed > "CPU clock" through all
+/* ui_controls_demo=9: Settings > System > "CPU clock" through all
  * three values and back, in game, with GE dumps: each step is a live
  * psp_clock_apply while the Media Engine is up.  It ends on the value it
  * found, so a console's config.ini is left as it was. */
@@ -687,11 +691,11 @@ static const demo_step clk_demo_script[] = {
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Wireless                           */
    { PSP_CTRL_DOWN,    2, 4 },   /* -> Settings                           */
    { PSP_CTRL_CROSS,   2, 8 },   /* enter settings                        */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Audio & speed                         */
+   { PSP_CTRL_DOWN,    2, 4 },   /* System                                */
    { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Volume)             */
-   { PSP_CTRL_DOWN,    2, 6 },   /* Fast-forward speed                    */
-   { PSP_CTRL_DOWN,    2, 6 },   /* Fast-forward button                   */
+   { PSP_CTRL_DOWN,    2, 6 },   /* FPS counter                           */
    { PSP_CTRL_DOWN,    2, 6 },   /* CPU clock                             */
+   { 0,                8, 0 },   /* rest                                  */
    { DEMO_DUMP,        1, 0 },   /* ge_clk_0: the value on the card       */
    { PSP_CTRL_RIGHT,   2, 30 },
    { DEMO_DUMP,        1, 0 },   /* ge_clk_1: the next                    */
@@ -699,7 +703,7 @@ static const demo_step clk_demo_script[] = {
    { DEMO_DUMP,        1, 0 },   /* ge_clk_2: the third                   */
    { PSP_CTRL_RIGHT,   2, 30 },  /* back to the first                     */
    { DEMO_DUMP,        1, 0 },   /* ge_clk_3: as found                    */
-   { PSP_CTRL_DOWN,    2, 6 },   /* off the row: FPS counter's info back  */
+   { PSP_CTRL_DOWN,    2, 6 },   /* off the row: Theme's info back        */
    { PSP_CTRL_CIRCLE,  2, 8 },   /* the top page                          */
    { PSP_CTRL_CIRCLE,  2, 8 },   /* back to the menu: saves               */
    { PSP_CTRL_CROSS,   2, 8 },   /* resume                                */
@@ -709,11 +713,11 @@ static const demo_step clk_demo_script[] = {
  * browser's START settings, which run their own loop (browser_overlay). */
 static const demo_step ctl_bdemo_script[] = {
    { 0,               20, 0 },   /* settle on settings (cursor: Display) */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Audio & speed                         */
-   { PSP_CTRL_DOWN,    2, 4 },   /* Saves & rewind                        */
+   { PSP_CTRL_DOWN,    2, 4 },   /* System                                */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Features                              */
+   { PSP_CTRL_DOWN,    2, 4 },   /* Captures                              */
    { PSP_CTRL_DOWN,    2, 4 },   /* Controls                              */
-   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Thumbstick)         */
-   { PSP_CTRL_DOWN,    2, 6 },   /* Button mapping                        */
+   { PSP_CTRL_CROSS,   2, 8 },   /* its page (cursor: Button mapping)     */
    { DEMO_DUMP,        1, 0 },   /* ge_ctlb_0: browser settings            */
    { PSP_CTRL_CROSS,   2, 10 },  /* open Controls                          */
    { DEMO_DUMP,        1, 0 },   /* ge_ctlb_1: the page, from the browser  */
@@ -1208,6 +1212,8 @@ int ui_home_press(void)
 }
 
 static void adhoc_ch_read(void);   /* the Wireless screen's Ad hoc channel */
+static void adhoc_ch_step(int dir);
+static const char *adhoc_ch_label(int shrt);
 
 static void screen_to(int scr)
 {
@@ -1223,6 +1229,7 @@ static void screen_to(int scr)
    }
    g_screen = scr;
    g_cursor = 0;
+   g_set_turn = 0;               /* a slide never outlives its screen */
    ctl_page_reset();             /* no capture survives a screen change */
    g_slot_ask = 0;               /* nor a delete/overwrite/load question */
    g_slot_ask_back = 0;
@@ -1236,8 +1243,8 @@ static void screen_to(int scr)
     * only ever holds a slot listed during this run. */
    if (scr == SCR_ONLINE || scr == SCR_MGIFT)
       g_pcfg.online_wifi = mgnet_pick_saved(g_pcfg.online_wifi, 0);
-   if (scr == SCR_WIRELESS)
-      adhoc_ch_read();
+   if (scr == SCR_WIRELESS || scr == SCR_SETTINGS)
+      adhoc_ch_read();            /* Settings > Wireless has the row too */
    if (scr == SCR_SETTINGS)
       g_set_cat = -1;
    if (scr == SCR_STATE_SLOTS)
@@ -1888,11 +1895,13 @@ static void cht_page_reset(void);
 
 /* ----- settings screen ---------------------------------------------------- */
 
-/* SETTINGS (docs/design/UI-OVERHAUL.md): a top page of seven categories, each
- * row a summary of what it holds, and one page per category of at most five
- * rows.  L / R step between the category pages without going back.  Every
- * screen fits: nothing scrolls.  The Wireless screen owns Room and Fast link;
- * Share game data and the room list are the browser's Wireless screen (R).
+/* SETTINGS (docs/design/UI-OVERHAUL.md): a top page of six categories, each
+ * row a summary of what it holds, and one page per category of at most six
+ * rows (Wireless is the only one with six).  L / R step between the category
+ * pages without going back.  Every screen fits: nothing scrolls.  Room, Ad
+ * hoc channel and Fast link are on Settings > Wireless and on the Wireless
+ * screen both, through the same code; Share game data and the room list are
+ * the browser's Wireless screen (R).
  *
  * One rule for a greyed row, on every screen: the cursor stops on it, it
  * never changes, the info line says why, and the footer drops what it cannot
@@ -1906,46 +1915,57 @@ static void cht_page_reset(void);
  * The Media Engine row (SET_PROFILE) went in 2026-09: the ME renderer is the
  * only one with the headroom for full speed.  me_mode stays a config.ini key
  * and the CPU renderer stays the fallback; only the row is gone. */
+/* The category's rows are contiguous and in page order: this enum IS the
+ * layout.  SET_CHANNEL is no config.ini key: it is the PSP's own Ad hoc
+ * channel setting (adhoc_ch_*), the Wireless screen's row. */
 enum { SET_SCALE, SET_FILTER, SET_EFFECT, SET_GBPAL, SET_AMBIENT,
-       SET_VOLUME, SET_FFMULT, SET_FFMODE, SET_CPUCLK, SET_FPS,
-       SET_QLOADASK, SET_QSAVEASK,
+       SET_VOLUME, SET_FPS, SET_CPUCLK, SET_THEME, SET_SHELL,
 #ifdef REWIND
        SET_REWIND, SET_REWIND_MB,
 #endif
-       SET_STICK, SET_CONTROLS, SET_TURBO,
+       SET_FFMULT, SET_FFMODE,
        SET_SHOT_SRC, SET_SHOT_FMT, SET_SHOT_DIR,
-       SET_LINKMODE, SET_OSD,
+       SET_CONTROLS, SET_STICK, SET_TURBO, SET_QLOADASK, SET_QSAVEASK,
 #ifdef GBADHOC_ONLINE
        SET_ONLINE,
 #endif
-       SET_THEME, SET_SHELL,
-       SET_ROOM, SET_FASTLINK,       /* the Wireless screen's rows */
+       SET_LINKMODE, SET_CHANNEL, SET_ROOM, SET_OSD, SET_FASTLINK,
        SET_COUNT };
-enum { SC_DISPLAY, SC_SPEED, SC_SAVES, SC_CONTROLS, SC_SHOTS, SC_WIRELESS,
-       SC_UI, SC_COUNT };
+enum { SC_DISPLAY, SC_SYSTEM, SC_FEATURES, SC_CAPTURES, SC_CONTROLS,
+       SC_WIRELESS, SC_COUNT };
+#ifdef REWIND
+#define SET_FEATURES_FIRST SET_REWIND
+#else
+#define SET_FEATURES_FIRST SET_FFMULT
+#endif
+#ifdef GBADHOC_ONLINE
+#define SET_WIRELESS_FIRST SET_ONLINE
+#else
+#define SET_WIRELESS_FIRST SET_LINKMODE
+#endif
 
 /* Category c's rows are set_cat_first[c] .. set_cat_first[c + 1] - 1.
- * set_cat_name and set_label are in this file's text on purpose: its .rodata
- * tables sit after pin ro, in front of layout.lock's netpacket_iface, and its
- * .data in front of every later object's data, so both totals are held where
- * they were (frame parity compares the data release and lab code touches). */
+ * set_cat_name, set_cat_info and set_label are in this file's text on
+ * purpose: its .rodata tables sit after pin ro, in front of layout.lock's
+ * netpacket_iface, and its .data in front of every later object's data, so
+ * both totals are held where they were (frame parity compares the data
+ * release and lab code touches). */
 static const unsigned char set_cat_first[SC_COUNT + 1] = {
-   SET_SCALE, SET_VOLUME, SET_QLOADASK, SET_STICK, SET_SHOT_SRC,
-   SET_LINKMODE, SET_THEME, SET_ROOM
+   SET_SCALE, SET_VOLUME, SET_FEATURES_FIRST, SET_SHOT_SRC, SET_CONTROLS,
+   SET_WIRELESS_FIRST, SET_COUNT
 };
 static const char *const set_cat_name[SC_COUNT]
    __attribute__((section(".text.ui_tables"))) = {
-   "Display", "Audio & speed", "Saves & rewind", "Controls", "Screenshots",
-   "Wireless", "Interface"
+   "Display", "System", "Features", "Captures", "Controls", "Wireless"
 };
-static const char *const set_cat_info[SC_COUNT] = {
+static const char *const set_cat_info[SC_COUNT]
+   __attribute__((section(".text.ui_tables"))) = {
    "The picture, per console.",
-   "Sound, fast-forward, clock, FPS.",
-   "Quick save and load, rewind.",
-   "Stick, buttons, turbo.",
+   "Sound, FPS counter, clock, theme, game list.",
+   "Rewind and fast-forward.",
    "What, how and where.",
-   "Host link, overlay, online. Room: Wireless.",
-   "Theme and game list."
+   "Buttons, stick, turbo, quick save and load prompts.",
+   "Online, host link, channel, room, overlay, fast link."
 };
 
 #ifdef GBADHOC_ONLINE
@@ -1954,24 +1974,24 @@ static char s_ol_setting[] = "Online play";
 static char s_ol_hint[] = "Then Wireless > Online.";
 static char s_ol_row[] = "Online";
 #endif
-static const char *const set_label[SET_ROOM]
+static const char *const set_label[SET_COUNT]
    __attribute__((section(".text.ui_tables"))) = {
    "Video scale", "Smoothing", "Screen effect", "Colour", "Ambient bars",
-   "Volume", "Fast-forward speed", "Fast-forward button", "CPU clock",
-   "FPS counter",
-   "Confirm quick load", "Confirm quick save",
+   "Volume", "FPS counter", "CPU clock", "Theme", "Menu style",
 #ifdef REWIND
    "Rewind", "Rewind length",
 #endif
-   "Thumbstick", "Button mapping", "Turbo buttons",
+   "Fast-forward speed", "Fast-forward button",
    "Capture source", "File format", "Save folder",
-   /* The per-game Link Cable / Wireless Adapter override
-    * (docs/GBA-LINK-UI.md).  Online's own choice is "Link type". */
-   "Default host link", "Session overlay",
+   "Button mapping", "Thumbstick", "Turbo buttons",
+   "Confirm quick load", "Confirm quick save",
 #ifdef GBADHOC_ONLINE
    s_ol_setting,
 #endif
-   "Theme", "Menu style"
+   /* The per-game Link Cable / Wireless Adapter override
+    * (docs/GBA-LINK-UI.md).  Online's own choice is "Link type". */
+   "Default host link", "Ad hoc channel", "Room", "Session overlay",
+   "Fast link"
 };
 
 /* "Fast link" (docs/GBA-LINK-UI.md): two frames of buttons per packet in a
@@ -1981,12 +2001,32 @@ static const char *const set_label[SET_ROOM]
 
 static int linkmode_row_enabled(void);
 
+/* Fast link works only in a GBA Link Cable session (the Wireless screen's
+ * row and Settings' both). */
+static int fastlink_row_enabled(void)
+{
+   return g_ov_browse ? pcfg_display_console() == FE_CONSOLE_GBA
+                      : g_pcfg.console == FE_CONSOLE_GBA &&
+                        ui_host_mode() != UI_HOST_ADAPTER;
+}
+
+/* A session is up (or a cable host waits): as on the Wireless screen's
+ * session page, the room, the channel and Fast link hold until it ends. */
+static int set_wl_fixed(void)
+{
+   return !g_ov_browse && (g_ov_linked || g_link.state != UI_LINK_OFF);
+}
+
 /* A greyed row: the cursor stops on it, nothing changes it (set_info says
  * why). */
 static int set_row_enabled(int id)
 {
    if (id == SET_LINKMODE)
       return linkmode_row_enabled();
+   if (id == SET_ROOM || id == SET_CHANNEL)
+      return !set_wl_fixed();
+   if (id == SET_FASTLINK)
+      return !set_wl_fixed() && fastlink_row_enabled();
    if (id == SET_FILTER)
       return g_pcfg.scale != VID_SCALE_INT2;
 #ifdef REWIND
@@ -2417,6 +2457,10 @@ static void settings_adjust(int id, int dir)
       /* linkmode.txt, not CONFIG.INI: written here, at once */
       linkmode_cycle(dir);
       return;
+   case SET_CHANNEL:
+      /* the PSP's own setting, not CONFIG.INI: written here, at once */
+      adhoc_ch_step(dir);
+      return;
    case SET_FASTLINK:
       /* read when the next session starts (main_psp.c gblink_begin) */
       g_pcfg.fast_link = !g_pcfg.fast_link;
@@ -2605,6 +2649,7 @@ static const char *build_line(void)
 #define SET_PITCH   21
 #define SET_BAND_W  460
 #define SET_BAND_H  20
+#define SET_PIP_X0  (444 - SC_COUNT * 10)   /* 6 px pips, 10 apart, to 440 */
 static void set_item(int y, int sel, int enabled, const char *label,
                      const char *value, int mark)
 {
@@ -2722,7 +2767,13 @@ static const char *set_value(int id, char *v, size_t n)
    case SET_ROOM:     /* ROOM_LABEL_CAP, as every caller: one clone */
       s = room_label(g_pcfg.group, t, ROOM_LABEL_CAP);
       break;
-   case SET_FASTLINK: s = ONOFF(g_pcfg.fast_link); break;
+   case SET_CHANNEL:  s = adhoc_ch_label(0); break;
+   case SET_FASTLINK:
+      /* greyed for a game it cannot work in, as the Wireless screen says */
+      s = set_wl_fixed() || fastlink_row_enabled() ? ONOFF(g_pcfg.fast_link)
+        : (g_ov_browse ? pcfg_display_console() : g_pcfg.console) ==
+             FE_CONSOLE_GBA ? "Link Cable only" : "GBA only";
+      break;
    }
    return cap1(v, n, s);
 }
@@ -2735,6 +2786,10 @@ static const char *set_info(int id, char *f, size_t n)
 #ifdef REWIND
            : id == SET_REWIND_MB ? "Turn Rewind on first."
 #endif
+           : (id == SET_ROOM || id == SET_CHANNEL ||
+              id == SET_FASTLINK) && set_wl_fixed()
+              ? "Fixed until the session ends."
+           : id == SET_FASTLINK ? "For GBA Link Cable games."
            : g_ov_browse && g_pcfg.console == FE_CONSOLE_GBA
               ? "Highlight a GBA game first."
               : "GB and GBC link by Link Cable only.";
@@ -2842,6 +2897,9 @@ static const char *set_info(int id, char *f, size_t n)
 #endif
    case SET_THEME: return NULL;
    case SET_SHELL: return NULL;
+   case SET_CHANNEL: return "Both PSPs must use the same Ad hoc channel.";
+   case SET_ROOM:  return "Both PSPs must be in the same room.";
+   case SET_FASTLINK: return FASTLINK_HINT1;
    }
    return NULL;
 }
@@ -2857,37 +2915,36 @@ static void set_summary(int c, char *o, size_t n)
                set_value(SET_FILTER, b, sizeof(b)),
                set_value(SET_GBPAL, d, sizeof(d)));
       break;
-   case SC_SPEED:
-      snprintf(o, n, "Volume %d, %s", pcfg_volume_snap(g_pcfg.volume),
-               set_value(SET_CPUCLK, a, sizeof(a)));
+   case SC_SYSTEM:
+      snprintf(o, n, "Volume %d, %s, %s", pcfg_volume_snap(g_pcfg.volume),
+               set_value(SET_CPUCLK, a, sizeof(a)),
+               g_pcfg.theme ? "light" : "dark");
       break;
-   case SC_SAVES:
+   case SC_FEATURES:
 #ifdef REWIND
-      snprintf(o, n, "Rewind %s", ONOFF(g_pcfg.rewind));
+      snprintf(o, n, "Rewind %s, fast-forward %s", ONOFF(g_pcfg.rewind),
+               set_value(SET_FFMULT, a, sizeof(a)));
 #else
-      snprintf(o, n, "Quick load asks %s", ONOFF(g_pcfg.quick_load_ask));
+      snprintf(o, n, "Fast-forward %s", set_value(SET_FFMULT, a, sizeof(a)));
 #endif
+      break;
+   case SC_CAPTURES:
+      snprintf(o, n, "%s, %s", set_value(SET_SHOT_FMT, a, sizeof(a)),
+               set_value(SET_SHOT_SRC, b, sizeof(b)));
       break;
    case SC_CONTROLS:
       snprintf(o, n, "%s, stick %s", set_value(SET_CONTROLS, a, sizeof(a)),
                g_pcfg.stick == CTL_STICK_MOVE ? "as d-pad"
                : g_pcfg.stick == CTL_STICK_CUSTOM ? "custom" : "off");
       break;
-   case SC_SHOTS:
-      snprintf(o, n, "%s, %s", set_value(SET_SHOT_FMT, a, sizeof(a)),
-               set_value(SET_SHOT_SRC, b, sizeof(b)));
-      break;
-   case SC_WIRELESS:
+   default:                          /* SC_WIRELESS */
 #ifdef GBADHOC_ONLINE
-      snprintf(o, n, "Overlay %s, online %s", ONOFF(g_pcfg.osd_wireless),
+      snprintf(o, n, "%s, online %s", set_value(SET_ROOM, a, sizeof(a)),
                ONOFF(g_pcfg.online_play));
 #else
-      snprintf(o, n, "Overlay %s", ONOFF(g_pcfg.osd_wireless));
+      snprintf(o, n, "%s, overlay %s", set_value(SET_ROOM, a, sizeof(a)),
+               ONOFF(g_pcfg.osd_wireless));
 #endif
-      break;
-   default:
-      snprintf(o, n, "%s, %s", set_value(SET_THEME, a, sizeof(a)),
-               set_value(SET_SHELL, b, sizeof(b)));
       break;
    }
    clip_title(o, 260);
@@ -2895,10 +2952,64 @@ static void set_summary(int c, char *o, size_t n)
 
 static void ctl_turbo_open(void);   /* Settings > Controls > Turbo buttons */
 
+/* THE SLIDE (L / R between categories): the old page slides out and the
+ * new one in from the side pressed toward (R from the right), a screen width
+ * over SET_TURN_FRAMES frames, easing out.  Only the page body moves (its
+ * title, pips, rows and info line); the header and footer stand still.
+ * Another L / R starts the next slide from the page the last one was going
+ * to; every other key acts on the new page.  Each frame draws both bodies,
+ * shifted (vid_shift_x); the screen's edge cuts what is off it. */
+#define SET_TURN_FRAMES 12
+
+/* Category c's page body with the cursor on row `cur`. */
+static void set_page(int c, int cur)
+{
+   int i, n = set_cat_first[c + 1] - set_cat_first[c];
+   char v[64], f[96];
+   /* The category's title where the build line was: its name in capitals,
+    * DISPLAY with the profile it edits in that console's accent, and one pip
+    * per category, this one lit. */
+   {
+      char t[24];
+      int x, k;
+      for (k = 0; set_cat_name[c][k] && k < 23; k++)
+      {
+         char ch = set_cat_name[c][k];
+         t[k] = (char)(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
+      }
+      t[k] = '\0';
+      vid_text(22, 48, t, C_ACCENT);
+      x = 22 + vid_text_w(t) + 6;
+      if (c == SC_DISPLAY)
+      {
+         snprintf(t, sizeof(t), "(%s)", pcfg_console_tag(pcfg_display_console()));
+         vid_text(x, 48, t, skin_of(pcfg_display_console())->accent);
+         x += vid_text_w(t) + 6;
+      }
+      /* the pips end at the values' right edge (440), the rule 12 px
+       * before them */
+      vid_rect(x, 48 + FE_FONT_H / 2, SET_PIP_X0 - 12 - x, 1, C_ACCENT_DK,
+               120);
+      for (k = 0; k < SC_COUNT; k++)
+         vid_rect(SET_PIP_X0 + k * 10, 48 + FE_FONT_H / 2 - 2, 6, 6, C_ACCENT,
+                  k == c ? 255 : 70);
+   }
+   for (i = 0; i < n; i++)
+   {
+      int rid = set_cat_first[c] + i, ren = set_row_enabled(rid);
+      set_item(SET_ROW_Y0 + i * SET_PITCH, cur == i, ren,
+               rid == SET_GBPAL && pcfg_display_console() != FE_CONSOLE_GBA
+                  ? "GB palette" : set_label[rid],
+               set_value(rid, v, sizeof(v)),
+               SET_IS_LINK(rid) ? 2 : (cur == i && ren));
+   }
+   info_line(set_info(set_cat_first[c] + cur, f, sizeof(f)), NULL);
+}
+
 static ui_action screen_settings(unsigned edges)
 {
    int i, n, id = 0, en = 1;
-   char v[64], f[96];
+   char v[64];
 
    n = g_set_cat < 0 ? SC_COUNT
                      : set_cat_first[g_set_cat + 1] - set_cat_first[g_set_cat];
@@ -2926,8 +3037,11 @@ static ui_action screen_settings(unsigned edges)
       en = set_row_enabled(id);
       if (edges & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER))
       {
-         g_set_cat = (g_set_cat + SC_COUNT +
-                      ((edges & PSP_CTRL_LTRIGGER) ? -1 : 1)) % SC_COUNT;
+         g_set_dir = (edges & PSP_CTRL_LTRIGGER) ? -1 : 1;
+         g_set_from = g_set_cat;
+         g_set_from_cur = g_cursor;
+         g_set_turn = 1;
+         g_set_cat = (g_set_cat + SC_COUNT + g_set_dir) % SC_COUNT;
          g_cursor = 0;
          fe_evt("ui_settings_page cat=%d", g_set_cat);
          return screen_settings(0);
@@ -2936,6 +3050,7 @@ static ui_action screen_settings(unsigned edges)
       {
          g_cursor = g_set_cat;        /* back to the top, on this category */
          g_set_cat = -1;
+         g_set_turn = 0;
          return screen_settings(0);
       }
       if (en && SET_IS_LINK(id) && (edges & PSP_CTRL_CROSS))
@@ -2971,48 +3086,33 @@ static ui_action screen_settings(unsigned edges)
       return UI_ACT_NONE;
    }
 
-   /* The category's title where the build line was: its name in capitals,
-    * DISPLAY with the profile it edits in that console's accent, and one pip
-    * per category, this one lit. */
    ov_head(NULL, "SETTINGS");
+   if (g_set_turn)
    {
-      char t[24];
-      int x, k;
-      for (k = 0; set_cat_name[g_set_cat][k] && k < 23; k++)
-      {
-         char c = set_cat_name[g_set_cat][k];
-         t[k] = (char)(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
-      }
-      t[k] = '\0';
-      vid_text(22, 48, t, C_ACCENT);
-      x = 22 + vid_text_w(t) + 6;
-      if (g_set_cat == SC_DISPLAY)
-      {
-         snprintf(t, sizeof(t), "(%s)", pcfg_console_tag(pcfg_display_console()));
-         vid_text(x, 48, t, skin_of(pcfg_display_console())->accent);
-         x += vid_text_w(t) + 6;
-      }
-      vid_rect(x, 48 + FE_FONT_H / 2, 362 - x, 1, C_ACCENT_DK, 120);
-      for (k = 0; k < SC_COUNT; k++)
-         vid_rect(374 + k * 10, 48 + FE_FONT_H / 2 - 2, 6, 6, C_ACCENT,
-                  k == g_set_cat ? 255 : 70);
+      /* ease out, in 1/1024ths: 1 - (1 - t)^3 (no float constants: they
+       * would land in .rodata in front of layout.lock's netpacket_iface) */
+      int r = (SET_TURN_FRAMES - g_set_turn) * 1024 / SET_TURN_FRAMES,
+          dx = -g_set_dir * (1024 - r * r / 1024 * r / 1024) * VID_SCR_W / 1024;
+      vid_shift_x(dx);
+      set_page(g_set_from, g_set_from_cur);
+      vid_shift_x(dx + g_set_dir * VID_SCR_W);
+      set_page(g_set_cat, g_cursor);
+      vid_shift_x(0);
+      if (++g_set_turn > SET_TURN_FRAMES)
+         g_set_turn = 0;
    }
-   for (i = 0; i < n; i++)
-   {
-      int rid = set_cat_first[g_set_cat] + i, ren = set_row_enabled(rid);
-      set_item(SET_ROW_Y0 + i * SET_PITCH, g_cursor == i, ren,
-               rid == SET_GBPAL && pcfg_display_console() != FE_CONSOLE_GBA
-                  ? "GB palette" : set_label[rid],
-               set_value(rid, v, sizeof(v)),
-               SET_IS_LINK(rid) ? 2 : (g_cursor == i && ren));
-   }
-   info_line(set_info(id, f, sizeof(f)), NULL);
+   else
+      set_page(g_set_cat, g_cursor);
    if (!en)
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   L/R category   "
              VID_GLYPH_O " back");
    else if (SET_IS_LINK(id))
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_X " open   "
              "L/R category   " VID_GLYPH_O " back");
+   else if (id == SET_ROOM)
+      footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
+             VID_GLYPH_RIGHT " change room   L/R category   " VID_GLYPH_O
+             " back");
    else
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " move   " VID_GLYPH_LEFT
              VID_GLYPH_RIGHT " change   L/R category   " VID_GLYPH_O " back");
@@ -3108,7 +3208,7 @@ static const struct { int x, w; const char *title; } CTL_COLS[2] = {
 /* The capture chip's pulse: alpha 255 -> 96 -> 255 every 48 frames. */
 #define CTL_PULSE_FRAMES 48
 
-static struct { int on, act, phase, timer; unsigned got; } g_cap;
+static struct { int on, act, phase, timer, add; unsigned got; } g_cap;
 static int  g_ctl_reset_armed;
 static char g_ctl_note[112];
 /* The Turbo buttons page: open, and its cell cursor (row = which turbo
@@ -3224,16 +3324,125 @@ static void ctl_value(unsigned mask, char *b, size_t n)
    ctl_format(mask, b, n, CTL_UI_NAMES, "none");
 }
 
-/* The button names of `mask`, in ctl_button_order() order -- the order
- * ctl_format() spells a chord in, so a chip row reads as the CONFIG.INI
- * value does. */
-static int chord_parts(unsigned mask, const char **out)
+
+/* A button's short word, for a row whose chips would not fit beside its
+ * label (ctl_chips_right).  An if-chain, not a table: a pointer table would
+ * move .rodata (the layout lock).  Glyph names are already short. */
+static const char *ctl_short_name(unsigned bit, const char *full)
 {
-   int i, n = 0;
-   for (i = 0; i < CTL_NBUTTONS; i++)
-      if (mask & ctl_button_order(i))
-         out[n++] = CTL_UI_NAMES[i];
-   return n;
+   if (bit == CTL_SELECT)      return "SEL";
+   if (bit == CTL_START)       return "STA";
+   if (bit == CTL_DOWN)        return "DN";
+   if (bit == CTL_LEFT)        return "LT";
+   if (bit == CTL_RIGHT)       return "RT";
+   if (bit == CTL_STICK_UP)    return "S-UP";
+   if (bit == CTL_STICK_DOWN)  return "S-DN";
+   if (bit == CTL_STICK_LEFT)  return "S-LT";
+   if (bit == CTL_STICK_RIGHT) return "S-RT";
+   return full;
+}
+/* EVERY CHIP ROW FITS BESIDE ITS LABEL.  The chips are right-aligned at
+ * `xr` and may use `room`, the width the row's label leaves.  A chord is chips
+ * joined by '+'; a game button's two buttons (`alt`, the second) are joined
+ * by '/', "or".  What does not fit is drawn with the short words (SEL, DN,
+ * S-UP ...), then without its dim `tag` ("auto"), then as one chip
+ * ("SEL+LT"), then as a count ("4 buttons": a chord held over a one-button
+ * row while it is captured, which the row then refuses).  Returns the
+ * width. */
+#define CTL_ROW_GAP 4
+static int ctl_chips_right(int xr, int y, unsigned mask, unsigned alt,
+                           int kind, int alpha, int room, const char *tag)
+{
+   const char *p[CTL_NBUTTONS], *sep = alt ? "/" : "+";
+   char one[64];
+   int i, n, w, x, step, sw = vid_text_w(sep) + 8;
+   int tw = tag ? vid_text_w(tag) + 8 : 0;
+
+   for (step = 0; ; step++)
+   {
+      n = 0;
+      for (i = 0; i < CTL_NBUTTONS; i++)
+      {
+         unsigned b = ctl_button_order(i);
+         if (!(mask & b))
+            continue;
+         p[n++] = step ? ctl_short_name(b, CTL_UI_NAMES[i]) : CTL_UI_NAMES[i];
+      }
+      for (i = 0; alt && i < CTL_NBUTTONS; i++)
+         if (alt == ctl_button_order(i))
+            p[n++] = step ? ctl_short_name(alt, CTL_UI_NAMES[i])
+                          : CTL_UI_NAMES[i];
+      if (step >= 3 && n)
+      {
+         one[0] = '\0';
+         if (step == 3)
+            for (i = 0; i < n; i++)
+               snprintf(one + strlen(one), sizeof(one) - strlen(one), "%s%s",
+                        i ? sep : "", p[i]);
+         else
+            snprintf(one, sizeof(one), "%d buttons", n);
+         w = chip_w(one);
+      }
+      else
+      {
+         w = n ? 0 : chip_w("none");
+         for (i = 0; i < n; i++)
+            w += chip_w(p[i]) + (i ? sw : 0);
+      }
+      if (w + (step < 2 ? tw : 0) <= room || step == 4 || (!n && step))
+         break;
+   }
+   x = xr - w;
+   if (!n)
+      chip(x, y, "none", CHIP_BLANK, 160);
+   else if (step >= 3)
+      chip(x, y, one, kind, alpha);
+   else
+      for (i = 0; i < n; i++)
+      {
+         if (i)
+         {
+            vid_text(x + 4, y, sep, C_DIM);
+            x += sw;
+         }
+         x += chip(x, y, p[i], kind, alpha);
+      }
+   if (tag && step < 2)
+      ov_text_right(xr - w - 8, y, tag, C_DIM);
+   return w;
+}
+
+static int ctl_pulse(void);
+
+/* The chips of an action's row, whose label starts at `lx`. */
+static void ctl_act_chips(int a, int lx, int xr, int y)
+{
+   const ctl_map *m = &g_pcfg.controls;
+   int room = xr - (lx + vid_text_w(ctl_info(a)->label)) - CTL_ROW_GAP;
+   if (g_cap.on && g_cap.act == a)
+   {
+      if (g_cap.phase == 2 && g_cap.got)
+         ctl_chips_right(xr, y, g_cap.got, 0, CHIP_CAPTURE, ctl_pulse(),
+                         room, NULL);
+      else
+      {
+         const char *press = "press...";
+         combo_right(xr, y, &press, 1, CHIP_CAPTURE, ctl_pulse());
+      }
+   }
+#ifdef REWIND
+   else if (a == CTL_SC_VIDEO && ctl_video_auto(m))
+      /* AUTO (GitHub #31): the rewind button, as a locked chip -- it is
+       * Rewind's binding, lent to this row while rewind is off.  Square
+       * makes it a true none, which reads "none". */
+      ctl_chips_right(xr, y, m->bind[CTL_SC_REWIND], 0, CHIP_LOCKED, 255,
+                      room, "auto");
+#endif
+   else if (a < CTL_GAME_COUNT && m->alt[a])
+      ctl_chips_right(xr, y, ctl_primary(m, a), m->alt[a], CHIP_BOUND, 255,
+                      room, NULL);
+   else
+      ctl_chips_right(xr, y, m->bind[a], 0, CHIP_BOUND, 255, room, NULL);
 }
 
 /* The visible half of the conflict rule: whatever moved is said in words,
@@ -3246,6 +3455,14 @@ static void ctl_note_result(int a, unsigned mask, int err, int stolen)
    if (err != CTL_OK)
       snprintf(g_ctl_note, sizeof(g_ctl_note), "%s unchanged: %s", lbl,
                ctl_error_text(err));
+   else if (stolen >= 0 && stolen < CTL_GAME_COUNT &&
+            g_pcfg.controls.bind[stolen])
+   {
+      char keeps[40];
+      ctl_value(g_pcfg.controls.bind[stolen], keeps, sizeof(keeps));
+      snprintf(g_ctl_note, sizeof(g_ctl_note), "%s was %s  -  %s keeps %s", v,
+               ctl_info(stolen)->label, ctl_info(stolen)->label, keeps);
+   }
    else if (stolen >= 0)
       snprintf(g_ctl_note, sizeof(g_ctl_note),
                ctl_video_auto(&g_pcfg.controls) && stolen == CTL_SC_VIDEO
@@ -3306,6 +3523,8 @@ static void ctl_apply(int a, unsigned mask, const char *via)
    int stolen = -1;
    int err = (!mask && strcmp(via, "none") == 0)
                 ? ctl_unbind(&g_pcfg.controls, a)
+             : strcmp(via, "add") == 0
+                ? ctl_add(&g_pcfg.controls, a, mask, &stolen)
                 : ctl_assign(&g_pcfg.controls, a, mask, &stolen);
    ctl_note_result(a, mask, err, stolen);
    if (err == CTL_OK)
@@ -3322,6 +3541,7 @@ static void ctl_apply(int a, unsigned mask, const char *via)
 static void ctl_capture_begin(int a)
 {
    g_cap.on = 1;
+   g_cap.add = 0;
    g_cap.act = a;
    g_cap.phase = 0;
    g_cap.timer = 0;
@@ -3364,7 +3584,7 @@ static void ctl_capture_step(unsigned pad)
       }
       else if (!p)
       {
-         ctl_apply(g_cap.act, g_cap.got, "capture");
+         ctl_apply(g_cap.act, g_cap.got, g_cap.add ? "add" : "capture");
          g_cap.on = 0;
       }
       return;
@@ -3395,9 +3615,10 @@ static void ctl_capture_plate(void)
    const ctl_action_info *in = ctl_info(g_cap.act);
    char t[112], v[40];
    int secs = (CTL_CAP_TIMEOUT - g_cap.timer + 59) / 60;
-   const char *ask = (in->flags & (CTL_F_GAME | CTL_F_TURBO))
-                                              ? "Press a button for"
-                                              : "Press a button or combo for";
+   const char *ask = g_cap.add ? "Press a second button for"
+                     : (in->flags & (CTL_F_GAME | CTL_F_TURBO))
+                        ? "Press a button for"
+                        : "Press a button or combo for";
    vid_rect(0, OV_PLATE_Y, VID_SCR_W, FTR_H, C_ACCENT, 40);
    if (g_cap.phase == 2)
    {
@@ -3567,24 +3788,23 @@ static ui_action screen_turbo(unsigned edges)
       vid_text(24, y, ctl_info(a)->label, sel ? C_SEL : C_ITEM);
       for (c = 0; c < 3; c++)
       {
-         int xr = TP_CELLS[c].xr, w, n;
+         int xr = TP_CELLS[c].xr, w;
+         int room = xr - (24 + vid_text_w(ctl_info(a)->label)) - CTL_ROW_GAP;
          if (c == 0 && g_cap.on && g_cap.act == a)
          {
             if (g_cap.phase == 2 && g_cap.got)
-               n = chord_parts(g_cap.got, parts);
+               w = ctl_chips_right(xr, y, g_cap.got, 0, CHIP_CAPTURE,
+                                   ctl_pulse(), room, NULL);
             else
             {
                parts[0] = "press...";
-               n = 1;
+               w = combo_right(xr, y, parts, 1, CHIP_CAPTURE, ctl_pulse());
             }
-            w = combo_right(xr, y, parts, n, CHIP_CAPTURE, ctl_pulse());
          }
          else if (c == 0)
-         {
-            n = chord_parts(m->bind[a], parts);
-            w = combo_right(xr, y, parts, n,
-                            g_turbo_locked ? CHIP_LOCKED : CHIP_BOUND, 255);
-         }
+            w = ctl_chips_right(xr, y, m->bind[a], 0,
+                                g_turbo_locked ? CHIP_LOCKED : CHIP_BOUND,
+                                255, room, NULL);
          else
          {
             const char *v = rate;
@@ -3670,6 +3890,13 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
    {
       if (edges & PSP_CTRL_CROSS)
          ctl_capture_begin(r->act);
+      else if ((edges & PSP_CTRL_SELECT) && r->act < CTL_GAME_COUNT)
+      {
+         /* A second button for this game button; an unbound row takes its
+          * first (ctl_add). */
+         ctl_capture_begin(r->act);
+         g_cap.add = 1;
+      }
       else if (edges & PSP_CTRL_SQUARE)
          ctl_apply(r->act, 0, "none");
       else if (edges & PSP_CTRL_TRIANGLE)
@@ -3775,34 +4002,7 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
             break;
          }
          case CR_ACT:
-            if (g_cap.on && g_cap.act == ri->act)
-            {
-               if (g_cap.phase == 2 && g_cap.got)
-                  n = chord_parts(g_cap.got, parts);
-               else
-               {
-                  parts[0] = "press...";
-                  n = 1;
-               }
-               combo_right(xr, y, parts, n, CHIP_CAPTURE, ctl_pulse());
-            }
-#ifdef REWIND
-            else if (ri->act == CTL_SC_VIDEO &&
-                     ctl_video_auto(&g_pcfg.controls))
-            {
-               /* AUTO (GitHub #31): the rewind button, as a locked chip --
-                * it is Rewind's binding, lent to this row while rewind is
-                * off.  Square makes it a true none, which reads "none". */
-               n = chord_parts(g_pcfg.controls.bind[CTL_SC_REWIND], parts);
-               w = combo_right(xr, y, parts, n, CHIP_LOCKED, 255);
-               ov_text_right(xr - w - 8, y, "auto", C_DIM);
-            }
-#endif
-            else
-            {
-               n = chord_parts(g_pcfg.controls.bind[ri->act], parts);
-               combo_right(xr, y, parts, n, CHIP_BOUND, 255);
-            }
+            ctl_act_chips(ri->act, cx + 4, xr, y);
             break;
          default:
             break;
@@ -3827,6 +4027,9 @@ static ui_action screen_controls(unsigned edges, unsigned pad)
    else if (r->kind == CR_MENU)
       footer(VID_GLYPH_X " change   " VID_GLYPH_TRI " default   "
              VID_GLYPH_O " back");
+   else if (r->kind == CR_ACT && r->act < CTL_GAME_COUNT)
+      footer(VID_GLYPH_X " rebind   SELECT add 2nd   " VID_GLYPH_SQ " none   "
+             VID_GLYPH_TRI " default   " VID_GLYPH_O " back");
    else
       footer(VID_GLYPH_X " rebind   " VID_GLYPH_SQ " none   "
              VID_GLYPH_TRI " default   " VID_GLYPH_O " back      "
@@ -3979,9 +4182,7 @@ static int wl_find(int id)
 static int wl_row_enabled(int id)
 {
    if (id == WL_FAST)
-      return g_ov_browse ? pcfg_display_console() == FE_CONSOLE_GBA
-                         : g_pcfg.console == FE_CONSOLE_GBA &&
-                           ui_host_mode() != UI_HOST_ADAPTER;
+      return fastlink_row_enabled();
    if (id == WL_MGIFT)
       return g_pcfg.console == FE_CONSOLE_GBA;
 #ifdef GBADHOC_ONLINE
@@ -4438,6 +4639,9 @@ static char s_ol_fmt[] = "%.*s[%c]%s";
  * onto cpu_ticks's D-cache set (beta.5 integration, I+D model); the pads take
  * .rodata growth.  The matchmaking texts below are .rodata for that reason. */
 static const char s_ol_nonet[] = "none saved";
+/* The 8 B the Code box's "random" took: .rodata after netpacket_iface's
+ * predecessors keeps the 5.0.1 lock's data anchors where they are. */
+static const char s_ol_hold[8] __attribute__((used)) = "random";
 static char s_ol_edit[] = VID_GLYPH_UP VID_GLYPH_DOWN " change   " VID_GLYPH_LEFT
                           VID_GLYPH_RIGHT " move   " VID_GLYPH_X " done";
 

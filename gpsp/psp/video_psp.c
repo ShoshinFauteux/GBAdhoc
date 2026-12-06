@@ -1161,10 +1161,16 @@ void vid_overlay_begin(int clear)
    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
 }
 
+/* The Settings slide (ui_psp.c): rects, gradients, images and text draw
+ * g_shift_x px to the right.  0 except while a page body is drawn. */
+static int g_shift_x;
+void vid_shift_x(int dx) { g_shift_x = dx; }
+
 void vid_rect(int x, int y, int w, int h, uint16_t rgb565, int alpha)
 {
    cvtx_t *v = (cvtx_t *)sceGuGetMemory(2 * sizeof(cvtx_t));
    unsigned int col = rgb565_to_abgr(rgb565, alpha);
+   x += g_shift_x;
    sceGuDisable(GU_TEXTURE_2D);
    v[0].color = col; v[0].x = (short)x;       v[0].y = (short)y;       v[0].z = 0;
    v[1].color = col; v[1].x = (short)(x + w); v[1].y = (short)(y + h); v[1].z = 0;
@@ -1185,6 +1191,7 @@ void vid_gradient_a(int x, int y, int w, int h,
    cvtx_t *v = (cvtx_t *)sceGuGetMemory(4 * sizeof(cvtx_t));
    unsigned int ct = rgb565_to_abgr(rgb565, a_top);
    unsigned int cb = rgb565_to_abgr(rgb565, a_bot);
+   x += g_shift_x;
    sceGuDisable(GU_TEXTURE_2D);
    v[0].color = ct; v[0].x = (short)x;       v[0].y = (short)y;       v[0].z = 0;
    v[1].color = ct; v[1].x = (short)(x + w); v[1].y = (short)y;       v[1].z = 0;
@@ -1204,6 +1211,7 @@ void vid_gradient(int x, int y, int w, int h,
    cvtx_t *v = (cvtx_t *)sceGuGetMemory(4 * sizeof(cvtx_t));
    unsigned int ct = rgb565_to_abgr(top565, alpha);
    unsigned int cb = rgb565_to_abgr(bot565, alpha);
+   x += g_shift_x;
    sceGuDisable(GU_TEXTURE_2D);
    v[0].color = ct; v[0].x = (short)x;       v[0].y = (short)y;       v[0].z = 0;
    v[1].color = ct; v[1].x = (short)(x + w); v[1].y = (short)y;       v[1].z = 0;
@@ -1233,6 +1241,7 @@ static void image_rows(int x, int y, int w, int h, const uint16_t *pix,
 {
    tcvtx_t *v = (tcvtx_t *)sceGuGetMemory(2 * sizeof(tcvtx_t));
    unsigned int col = 0x00FFFFFFu | ((unsigned int)(alpha & 0xFF) << 24);
+   x += g_shift_x;
    sceGuEnable(GU_TEXTURE_2D);
    sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
    sceGuTexImage(0, texw, texh, texw, pix);
@@ -1540,7 +1549,7 @@ void vid_seen_report(void)
 static void fu_draw(const fu_face *f, int x, int y, const char *str,
                     unsigned int col)
 {
-   int n = 0, i, cx = x;
+   int n = 0, i, cx = x + g_shift_x;
    const char *s;
    tcvtx_t *v;
 
@@ -2683,7 +2692,7 @@ void vid_shot_draw(int x, int y, int w, int h)
 }
 
 /* ===========================================================================
- * "AS DISPLAYED" SCREENSHOTS (Settings > Screenshot picture)
+ * "AS DISPLAYED" SCREENSHOTS (Settings > Captures > Capture source)
  *
  * The picture the player sees -- scale, smoothing, screen effect, colour,
  * ambient bars, GB/GBC palette -- is the GE's own 480x272 output in a

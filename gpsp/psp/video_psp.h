@@ -295,6 +295,9 @@ void vid_logo(int x, int y, uint16_t rgb565, int alpha);
 void vid_text_a(int x, int y, const char *str, uint16_t rgb565, int alpha);
 void vid_clip(int x, int y, int w, int h);
 void vid_clip_off(void);
+/* Rects, gradients, images and text draw `dx` px to the right until the
+ * next call; 0 = where asked.  The Settings L / R slide (ui_psp.c). */
+void vid_shift_x(int dx);
 /* Vertical gradient fill (top color -> bottom color), same pass/rules as
  * vid_rect.  Drawn as one triangle strip so the GE interpolates per-pixel. */
 /* Constant colour, ramped alpha -- a scrim that fades out per-pixel. */

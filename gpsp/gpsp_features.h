@@ -17,8 +17,8 @@
  * WHAT IS LEFT HERE.  Code-health batch A-6 built 51 former switches into the
  * dynarec unconditionally and B-1 built in 13 more (docs/BUILD-SWITCHES.md
  * marks them "built in").  Two kinds of line remain:
- *   - SWITCHES: the 7 the twin oracles turn off on purpose (DISPATCH_CACHE,
- *     XLAT_FAST, RAM_MIRROR_FIX, NV_COND_FIX, SMC_STM_FIXED,
+ *   - SWITCHES: the 8 the twin oracles turn off on purpose (DISPATCH_CACHE,
+ *     XLAT_FAST, ROM_ENTRY_GATES, RAM_MIRROR_FIX, NV_COND_FIX, SMC_STM_FIXED,
  *     XLAT_LAST_TRY_LAZY, BIOS_BOUND_FIX);
  *   - BUILT-IN NAMES: the 13 B-1 baked.  Nothing tests them; they are defined
  *     only so that a manifest's coreFlags (tools/build.sh print-features), the
@@ -128,6 +128,12 @@
 #endif
 #if !defined(GPSP_NO_XLAT_FAST) && !defined(XLAT_FAST)
 #define XLAT_FAST 1
+#endif
+/* ROM-cache entry gates, learned at a ROM-cache exhaustion flush (GitHub #42;
+ * cpu_threaded.c ROM_ENTRY_GATES).  On since 5.0.1-beta.1; run-time kill
+ * switch rom_entry_gates (config.ini). */
+#if !defined(GPSP_NO_ROM_ENTRY_GATES) && !defined(ROM_ENTRY_GATES)
+#define ROM_ENTRY_GATES 1
 #endif
 
 /* ---- guest correctness ----------------------------------------------------- */

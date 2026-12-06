@@ -17,5 +17,6 @@ xlat_sp_min	diagnostic,soak	main_psp.c (harness.f): XLAT_DEPTH_PROBE cores only
 xlat_depth_probe_reset	diagnostic,soak	main_psp.c (harness.f): XLAT_DEPTH_PROBE cores only
 jit_code_mode	none	main_psp.c (inproc.a): JIT_CODE_AB cores only; no profile builds one
 jit_pub_inline	all	main_psp.c (inproc.a): every core of the six profiles defines it; weak for variant cores
-xlat_scan_fast	lab,harness,harness64,diagnostic,soak	main_psp.c (inproc.a): a constant (1u), not a variable, in an XLAT_FAST (release) core
+xlat_scan_fast	all	main_psp.c (inproc.a): every core of the six profiles defines it; weak for variant cores (XLAT_NO_SCANFN, XLAT_NO_GATEMAP)
 smc_fallback_stats	none	main_psp.c (inproc.b): SMC_FALLBACK_STATS cores only; no profile builds one
+rom_entry_gates	none	main_psp.c (session): ROM_ENTRY_GATES cores only (root make ROM_ENTRY_GATES=1); no profile builds one by default

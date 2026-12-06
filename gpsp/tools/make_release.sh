@@ -109,6 +109,13 @@ python3 "$REPO/tools/check_flags.py" --build "$EBOOT_DIR" || die "the build flag
 python3 -I "$SCRIPT_DIR/make_release_check.py" "$BUILD_MANIFEST" "$EBOOT" "$ME_PRX" "$REPO/gpsp_features.h" "$REPO/psp/Makefile" \
   "$HOME_PRX" "$ONLINE_PRX" "$HEAD_COMMIT" || die "build manifest does not describe a release built by: tools/build.sh release"
 BUILD_ID=$(python3 -I "$SCRIPT_DIR/make_release_buildid.py" "$BUILD_MANIFEST")
+# THE LINK STAMP: the EBOOT must present exactly GPSP_VERSION-<LINK_STAMP>, the
+# string link admission, online rooms and save-state sharing compare.
+LINK_STAMP=$(grep -v '^[[:space:]]*#' "$REPO/LINK_STAMP" 2>/dev/null | tr -d ' \t\r\n')
+[ -n "$LINK_STAMP" ] || die "no link stamp in $REPO/LINK_STAMP"
+GPSP_VER=$(sed -n 's/^#define GPSP_VERSION *"\(.*\)"/\1/p' "$REPO/gpsp_config.h")
+[ -n "$GPSP_VER" ] || die "cannot read GPSP_VERSION from gpsp_config.h"
+grep -aq "$GPSP_VER-$LINK_STAMP" "$EBOOT" || die "the EBOOT does not carry the link stamp $GPSP_VER-$LINK_STAMP (LINK_STAMP)"
 
 # ---------------------------------------------------------- version/stamp --
 if [ -z "$VERSION" ]; then
@@ -128,13 +135,14 @@ BUILT="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 
 note "packaging $PRODUCT v$VERSION (commit ${COMMIT}${DIRTY})"
 note "EBOOT: $EBOOT ($EBOOT_SIZE bytes)"
+note "link stamp: $GPSP_VER-$LINK_STAMP (links with every build that carries it)"
 
 # ------------------------------------------------------------- staging -----
 REL="$PRODUCT-$VERSION"
 STAGE="$OUTDIR/$REL"
 APP="$STAGE/PSP/GAME/$APPDIR_NAME"
 rm -rf "$STAGE"
-mkdir -p "$APP/roms" "$APP/saves" "$APP/log"
+mkdir -p "$APP/roms" "$APP/saves" "$APP/states" "$APP/log"
 
 cp "$EBOOT" "$APP/EBOOT.PBP"
 [ -f "$ME_PRX" ] || die "no Media Engine module at '$ME_PRX' — build the PSP frontend before packaging"
@@ -142,13 +150,21 @@ cp "$ME_PRX" "$APP/gbadhoc_me.prx"
 cp "$HOME_PRX" "$APP/gbadhoc_home.prx"
 [ "$WANT_ONLINE" = 1 ] && cp "$ONLINE_PRX" "$APP/gbadhoc_online.prx"
 # Keep the empty folders alive through zip/unzip on every extractor.
-: > "$APP/roms/.keep"; : > "$APP/saves/.keep"; : > "$APP/log/.keep"
+: > "$APP/roms/.keep"; : > "$APP/saves/.keep"; : > "$APP/states/.keep"; : > "$APP/log/.keep"
 # cheats/: where a player's own per-game cheat files go (docs/CHEATS.md).
 # Only the how-to ships -- never a cheat database.
 if [ -f "$REPO/assets/cheats/README.txt" ]; then
   mkdir -p "$APP/cheats"
   cp "$REPO/assets/cheats/README.txt" "$APP/cheats/README.txt"
 fi
+# boxart/ and hero/: the browser's optional artwork, matched to a ROM by
+# filename (ui_psp.c art_load_any).  Shipped empty but for the how-to, so a
+# player never has to guess the folder names.  Never any art itself.
+for d in boxart hero; do
+  [ -f "$REPO/assets/$d/README.txt" ] || die "no assets/$d/README.txt"
+  mkdir -p "$APP/$d"
+  cp "$REPO/assets/$d/README.txt" "$APP/$d/README.txt"
+done
 
 # woodblock/: the loading screen's and the Shelf list's backgrounds, read
 # from the memory stick (psp/ui_psp.c, WOODBLOCK BACKGROUNDS), so they cost
@@ -205,9 +221,12 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         gbadhoc_online.prx  online play module (experimental; loaded only online)
         roms/         <- put your own .gba, .gb and .gbc files here
         cheats/       your own per-game cheat files (see cheats/README.txt)
+        boxart/       optional game covers (see boxart/README.txt)
+        hero/         optional full-screen backdrops (see hero/README.txt)
         woodblock/    background pictures for the game list and loading screen
-        saves/        battery saves (save states go in states/, made on first run)
-        log/          frontend.log lands here
+        saves/        battery saves
+        states/       save states
+        log/          empty: release builds write no log file
 
 Put your legally dumped ROMs in roms/ (subfolders are fine).
 Optional: a real GBA BIOS dump as gba_bios.bin in the $APPDIR_NAME folder.
@@ -299,6 +318,7 @@ echo
 echo "================ MANIFEST — $PRODUCT v$VERSION ================"
 printf '%-12s %s\n' "version:" "$VERSION"
 printf '%-12s %s\n' "commit:"  "${COMMIT}${DIRTY}"
+printf '%-12s %s\n' "stamp:""$GPSP_VER-$LINK_STAMP"
 printf '%-12s %s\n' "built:"   "$BUILT"
 echo "---------------------------------------------------------------"
 printf '%12s  %-64s  %s\n' "BYTES" "SHA256" "PATH"

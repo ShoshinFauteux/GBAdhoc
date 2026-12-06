@@ -28,14 +28,13 @@
 +8 dump x-scan-another-game
 +2 press CIRCLE
 +6 press CIRCLE
-+6 press CIRCLE
 +6 press DOWN
 +4 press DOWN
 +4 press DOWN
 +4 press CROSS
 +8 press UP
-+4 press UP
 +4 press CROSS
++4 press DOWN
 +14 dump settings-auto
 +2 press RIGHT
 +10 dump settings-override
@@ -52,8 +51,8 @@
 +4 press DOWN
 +4 press CROSS
 +8 press UP
-+4 press UP
 +4 press CROSS
++4 press DOWN
 +4 press RIGHT
 +4 press CIRCLE
 +4 press CIRCLE

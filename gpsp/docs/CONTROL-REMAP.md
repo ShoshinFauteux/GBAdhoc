@@ -1,6 +1,6 @@
 # Control remapping (Settings > Controls)
 
-> Since 5.1 these pages open from Settings > Controls (*Button mapping*, *Turbo buttons*), and the fast-forward rows are Settings > Audio & speed (docs/design/UI-OVERHAUL.md).
+> Since 5.1 these pages open from Settings > Controls (*Button mapping*, *Turbo buttons*), and the fast-forward rows are Settings > Features (docs/design/UI-OVERHAUL.md).
 
 Branch `claude/control-remap`, from `claude/candidate-3.1` (d7df3bb). 2026-10-01.
 
@@ -33,7 +33,7 @@ Turbo buttons (four more actions, each with a rate and a mode) are section 13.
 This inventory comes from a full sweep of `sceCtrlPeekBufferPositive` callers
 (`main_psp.c`, `ui_psp.c` x3, `usb_handoff.c`) and every `PSP_CTRL_*` test.
 
-### 1a. Game buttons (remappable, one PSP button each, or none)
+### 1a. Game buttons (remappable, up to two PSP buttons each, or none; section 15)
 
 These reach the GBA core, the GB/GBC core (TGB Dual) and the GB link lockstep.
 All three read the same `input_bitmask` callback.
@@ -172,7 +172,8 @@ their own page (section 13).
 
 **Conflict means an identical input.** The same single button, or the same set
 of chord buttons in any order. **The new binding steals it, the old holder
-becomes none, and the note line says so.** Nothing else moves.
+loses it, and the note line says so.** A game button with two buttons keeps the
+other one (section 15); any other holder becomes none. Nothing else moves.
 `ctl_assign()` is the only writer. A host fuzz of 200,000 random edits checks
 that the table never holds a duplicate or an illegal binding.
 
@@ -1237,3 +1238,42 @@ as `OFF` and reloaded off, through `ctl_load_ini` and through the real
 `pcfg_load`/`pcfg_save`; default and Reset return to auto; an explicit binding
 clears it; a stolen binding becomes auto; repair; `ctl_parse("OFF")` (the old
 builds' parser) refuses the word.
+
+---
+
+## 15. Two PSP buttons for one game button (GitHub #39)
+
+Each of the ten game buttons takes up to two PSP inputs; either one presses it.
+Shortcuts (which are chords) and turbo buttons keep one binding each.
+
+**The page.** On a game button's row SELECT captures a second button; the row
+then shows `L / []` (`/` is "or", `+` is a chord). SELECT again replaces the
+second. X rebinds the row to one button, Square blanks it, Triangle restores
+its default. On an unbound row SELECT sets the first button.
+
+**One input, one job.** The conflict rule of section 3 is unchanged: adding
+Square to L takes it from Fast-forward, which goes blank, so no press fires a
+shortcut and a game button through the same single input. A game button that
+loses one of two keeps the other as its first. A chord over the same buttons
+(L+Square) is not a conflict: alternatives are not a chord. Chords overlap game
+buttons as before.
+
+**The model.** `ctl_map.bind[a]` of a game button is the union of its buttons,
+so `ctl_game_mask()` and the per-frame path are unchanged. `ctl_map.alt[a]`
+marks the second one. Menus never read the bindings, and link play sends the
+resulting GBA/GB button state, so neither changes. Turbo taking a button from a
+two-button row leaves that row's other button.
+
+**CONFIG.INI.** `bind_l` keeps the first button; `bind_l_2` holds the second
+(`bind_a_2` ... `bind_right_2`; one button name or `NONE`). The key is written
+only once a second has been set, so other files stay byte-identical. `bind_l`
+still refuses `L+SQUARE`. Load settles all first bindings exactly as before,
+then the seconds in table order: a second gives way to whatever already holds
+its button, except a default that is not written in the file.
+
+**An older build** ignores `bind_*_2` and leaves the lines in the file. It uses
+the first button only, and a shortcut whose button was taken stays `NONE`
+there. Upgrading again restores the second unless the older build gave that
+button to something else.
+
+**Tests.** `test_two_buttons` in `tools/tests/test_ctl_map.c`.

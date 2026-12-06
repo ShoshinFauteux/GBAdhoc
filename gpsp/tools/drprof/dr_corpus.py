@@ -344,6 +344,40 @@ if os.environ.get("DRCORPUS_BB") == "1":
     MUTANTS = {}
 
 
+# ---- DRCORPUS_REG=1 (with FEATURES=baked): ROM_ENTRY_GATES (GitHub #42) -----
+# Reference = what ships, on the PSP's SMALL tier (2 MiB ROM, 384 KiB RAM).
+# "reg" acts only after a ROM-cache exhaustion (its host.log has an
+# `EVT rom_gates` line at the first one): a title without one must match base
+# frame for frame, and a title with one must match it up to that frame.
+# "regoff" (compiled in, kill switch 0) must match everywhere.  The t* pair is
+# the stress arm: a 256 KiB ROM cache that most titles fill, so the mechanism
+# acts library-wide (differences there are timing by design; what must not
+# happen is a crash, a bad jump or a hang -- and the mutant must be caught).
+SMALL = "-DSMALL_TRANSLATION_CACHE"
+TINY = SMALL + " -DROM_CACHE_KB=256"
+if os.environ.get("DRCORPUS_REG") == "1":
+    VARIANTS = {
+        "base":   (SMALL, "ref", "shipped flags, SMALL tier"),
+        "reg":    (SMALL + " -DROM_ENTRY_GATES", "switch",
+                   "ROM_ENTRY_GATES (acts after a ROM exhaustion only)"),
+        "regoff": (SMALL + " -DROM_ENTRY_GATES -DROM_ENTRY_GATES_DEFAULT=0", "switch",
+                   "ROM_ENTRY_GATES compiled in, kill switch 0"),
+        "tbase":  (TINY, "switch", "stress reference: 256 KiB ROM cache"),
+        "treg":   (TINY + " -DROM_ENTRY_GATES", "switch",
+                   "stress: ROM_ENTRY_GATES with a 256 KiB ROM cache"),
+        "reg4k":  (SMALL + " -DROM_ENTRY_GATES -DROM_GATE_MAX=4096u", "switch",
+                   "sizing arm: a 4096-address table"),
+        "reg16k": (SMALL + " -DROM_ENTRY_GATES -DROM_GATE_MAX=16384u", "switch",
+                   "sizing arm: a 16384-address table"),
+    }
+    ORDER = list(VARIANTS)
+    REF_PATCHES = {}
+    MUTANTS = {
+        "m_reg_skip": (TINY + " -DROM_ENTRY_GATES", "reg_gate_skip.patch", "treg",
+                       "a ROM gate exit jumps one instruction past the gate"),
+    }
+
+
 # ---- DRCORPUS_SF=1 (with FEATURES=baked): SMC_STM_FIXED (PR #27) -----------
 # Reference = what ships minus SMC_STM_FIXED.  Not an exact switch: a title
 # whose IWRAM writer is a fixed-base STMIA (ipatix's mixer: TMGC, MonoMyth)

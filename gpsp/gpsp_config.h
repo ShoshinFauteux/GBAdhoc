@@ -32,6 +32,13 @@
   #undef RAM_TRANSLATION_CACHE_SIZE
   #define RAM_TRANSLATION_CACHE_SIZE (1024 * RAM_CACHE_KB)
 #endif
+/* ROM_CACHE_KB (twin only, never in a PSP build): override the ROM code
+ * cache size, e.g. -DROM_CACHE_KB=256 so most games fill it (the corpus
+ * oracle's stress arm for ROM_ENTRY_GATES, tools/drprof/dr_corpus.py). */
+#ifdef ROM_CACHE_KB
+  #undef ROM_TRANSLATION_CACHE_SIZE
+  #define ROM_TRANSLATION_CACHE_SIZE (1024 * ROM_CACHE_KB)
+#endif
 
 /* RUNTIME_JIT_CACHE (PSP): the sizes above are the SMALL tier, always present
  * as static arrays.  A console whose heap can afford it gets these instead,

@@ -13,8 +13,8 @@
 +4 press DOWN
 +4 press CROSS
 +8 press UP
-+4 press UP
 +4 press CROSS
++4 press DOWN
 +8 dump s_settings_auto
 +4 press RIGHT
 +8 dump s_settings_override
@@ -33,8 +33,8 @@
 +4 press DOWN
 +4 press CROSS
 +8 press UP
-+4 press UP
 +4 press CROSS
++4 press DOWN
 +4 press RIGHT
 +4 press CIRCLE
 +4 press CIRCLE

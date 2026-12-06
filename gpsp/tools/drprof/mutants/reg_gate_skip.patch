@@ -1,0 +1,14 @@
+# MUTANT reg_gate_skip -- a deliberately broken twin build (tools/drprof/dr_corpus.py
+# mutants).  Never applied to a real build; dr_build.sh DRPROF_PATCH only.
+# A Thumb ROM entry-gate exit jumps one instruction past the gate.
+--- a/cpu_threaded.c
++++ b/cpu_threaded.c
+@@ -8686,7 +8686,7 @@ bool translate_block_thumb(u32 pc, bool ram_region)
+   if (ram_region && entry_gate_stop && block_exit_position < MAX_EXITS) {
+ #endif
+     generate_cycle_update();
+-    entry_gate_branch_target = pc;
++    entry_gate_branch_target = ram_region ? pc : pc + 2;
+     mips_emit_j_filler(entry_gate_branch_source);
+     mips_emit_nop();
+   } else

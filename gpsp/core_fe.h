@@ -93,6 +93,7 @@ void dynarec_heap_tables_release(void);
 extern u32 rom_cache_watermark;
 extern u32 irq_io_fast;
 extern u32 msr_fast;
+extern u32 rom_entry_gates;               /* ROM_ENTRY_GATES builds */
 extern u32 platform_cache_paranoid;       /* PSP (and JITCOH_PSP_CACHE) builds */
 u32 jit_coherency_scan(u32 *first);       /* PSP (and JITCOH_PSP_CACHE) builds */
 extern u32 smc_fallback_stats[16];
@@ -102,7 +103,7 @@ extern u32 dma_smc_flushes;
 extern u32 xlat_depth_max;                /* XLAT_DEPTH_PROBE builds */
 extern u32 xlat_sp_min;                   /* XLAT_DEPTH_PROBE builds */
 void xlat_depth_probe_reset(void);        /* XLAT_DEPTH_PROBE builds */
-extern u32 xlat_scan_fast;                /* a constant (1u) in XLAT_FAST builds */
+extern u32 xlat_scan_fast;                /* all six profiles; JIT_COST_KEYS sets it */
 extern u32 jit_code_mode;                 /* JIT_CODE_AB builds */
 extern u32 jit_pub_inline;
 extern u32 translation_gate_targets;
