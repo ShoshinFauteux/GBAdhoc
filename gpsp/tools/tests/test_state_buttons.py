@@ -255,11 +255,11 @@ int main(void)
 
    /* 3. what it says */
    page(1);
-   CHECK(!strcmp(foot, VID_GLYPH_X " save     " VID_GLYPH_SQ " load     "
-                       VID_GLYPH_TRI " delete     " VID_GLYPH_O " back"));
+   CHECK(!strcmp(foot, VID_GLYPH_X " Save     " VID_GLYPH_SQ " Load     "
+                       VID_GLYPH_TRI " Delete     " VID_GLYPH_O " Back"));
    page(0);
-   CHECK(!strcmp(foot, VID_GLYPH_X " save     " VID_GLYPH_O " back"));
-   CHECK(was_drawn(VID_GLYPH_X " save") && !was_drawn(VID_GLYPH_SQ " save"));
+   CHECK(!strcmp(foot, VID_GLYPH_X " Save     " VID_GLYPH_O " Back"));
+   CHECK(was_drawn(VID_GLYPH_X " Save") && !was_drawn(VID_GLYPH_SQ " Save"));
 
    puts("page: X saves (asks over a saved slot), SQUARE loads (asks), "
         "TRIANGLE deletes (asks); the footer and panel say so");
@@ -468,16 +468,16 @@ PAGE_MUTANTS = (
               "{ g_slot_saving = g_state_slot; act = UI_ACT_SAVESTATE; }"),
      "UI_ACT_NONE && !g_slot_ask"),
     ("the footer still says X load",
-     text('footer(VID_GLYPH_X " save     " VID_GLYPH_SQ " load     "',
-          'footer(VID_GLYPH_X " load     " VID_GLYPH_SQ " save     "'),
+     text('footer(VID_GLYPH_X " Save     " VID_GLYPH_SQ " Load     "',
+          'footer(VID_GLYPH_X " Load     " VID_GLYPH_SQ " Save     "'),
      "foot"),
     ("the empty slot's footer says SQUARE save",
-     text('      footer(VID_GLYPH_X " save     " VID_GLYPH_O " back");',
-          '      footer(VID_GLYPH_SQ " save     " VID_GLYPH_O " back");'),
+     text('      footer(VID_GLYPH_X " Save     " VID_GLYPH_O " Back");',
+          '      footer(VID_GLYPH_SQ " Save     " VID_GLYPH_O " Back");'),
      "foot"),
     ("the empty panel says SQUARE save",
-     text('static const char l2[] = VID_GLYPH_X " save";',
-          'static const char l2[] = VID_GLYPH_SQ " save";'),
+     text('static const char l2[] = VID_GLYPH_X " Save";',
+          'static const char l2[] = VID_GLYPH_SQ " Save";'),
      "was_drawn"),
 )
 for label, mutate, expect in PAGE_MUTANTS:

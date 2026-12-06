@@ -3139,7 +3139,7 @@ static ui_action screen_settings(unsigned edges)
    else if (id == SET_ROOM)
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
              VID_GLYPH_RIGHT " Change room   L/R Category   " VID_GLYPH_O
-             " back");
+             " Back");
    else
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
              VID_GLYPH_RIGHT " Change   L/R Category   " VID_GLYPH_O " Back");
@@ -5212,7 +5212,7 @@ static ui_action screen_mgift(unsigned edges)
              VID_GLYPH_O " Back");
    else if (running)
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_O
-             " back (keeps listening)");
+             " Back (keeps listening)");
    else
       footer(VID_GLYPH_UP VID_GLYPH_DOWN " Move   " VID_GLYPH_LEFT
              VID_GLYPH_RIGHT " Network   " VID_GLYPH_O " Back");
@@ -9404,7 +9404,7 @@ static void browser_state_panel(const char *rom_dir, int cur, int n)
    {
       vid_text(x + 14, 241, g_browser_state_exists[g_browser_state_slot - 1]
                   ? VID_GLYPH_UP VID_GLYPH_DOWN " Slot   " VID_GLYPH_TRI
-                    " delete"
+                    " Delete"
                   : VID_GLYPH_UP VID_GLYPH_DOWN " Slot", C_DIM);
       vid_text(x + 14, 254, VID_GLYPH_X " Load   " VID_GLYPH_O " Close",
                C_DIM);

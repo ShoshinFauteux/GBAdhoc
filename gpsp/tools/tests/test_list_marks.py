@@ -135,33 +135,33 @@ int main(void)
    browser_marks(0);
    CHECK(stats == 0 && g_mark_states == -1 && g_mark_cheats == -1);
    foot();
-   CHECK(col_of(VID_GLYPH_LEFT " states") == C_DIM);
-   CHECK(col_of(VID_GLYPH_X " play") == C_DIM && col_of("START settings") == C_DIM);
-   CHECK(col_of("R wireless") == C_DIM);
+   CHECK(col_of(VID_GLYPH_LEFT " States") == C_DIM);
+   CHECK(col_of(VID_GLYPH_X " Play") == C_DIM && col_of("START Settings") == C_DIM);
+   CHECK(col_of("R Online") == C_DIM);
    g_roms[0].marks = LM_ST_K | LM_ST | LM_CHT_K | LM_CHT | LM_SAV_K;
    browser_marks(0);
    CHECK(g_mark_states == 1);
    foot();
-   CHECK(col_of(VID_GLYPH_LEFT " states") == C_VALUE);
+   CHECK(col_of(VID_GLYPH_LEFT " States") == C_VALUE);
 #ifdef GPSP_CHEATS
-   CHECK(g_mark_cheats == 1 && col_of(VID_GLYPH_RIGHT " cheats") == C_VALUE);
+   CHECK(g_mark_cheats == 1 && col_of(VID_GLYPH_RIGHT " Cheats") == C_VALUE);
 #else
    CHECK(col_of("L page") == C_DIM);
 #endif
-   CHECK(col_of(VID_GLYPH_SQ " star") == C_DIM);
+   CHECK(col_of(VID_GLYPH_SQ " Star") == C_DIM);
    g_roms[1].marks = LM_ST_K | LM_CHT_K;        /* known: neither */
    browser_marks(1);
    CHECK(g_mark_states == 0 && g_mark_cheats == 0);
    foot();
-   CHECK(col_of(VID_GLYPH_LEFT " states") == C_DIM);
+   CHECK(col_of(VID_GLYPH_LEFT " States") == C_DIM);
 #ifdef GPSP_CHEATS
-   CHECK(col_of(VID_GLYPH_RIGHT " cheats") == C_DIM);
+   CHECK(col_of(VID_GLYPH_RIGHT " Cheats") == C_DIM);
    g_roms[1].marks = LM_ST_K | LM_CHT_K | LM_CHT;   /* cheats, no states */
    browser_marks(1);
    CHECK(g_mark_cheats == 1 && g_mark_states == 0);
    foot();
-   CHECK(col_of(VID_GLYPH_RIGHT " cheats") == C_VALUE);
-   CHECK(col_of(VID_GLYPH_LEFT " states") == C_DIM);
+   CHECK(col_of(VID_GLYPH_RIGHT " Cheats") == C_VALUE);
+   CHECK(col_of(VID_GLYPH_LEFT " States") == C_DIM);
 #endif
    g_roms[1].marks = LM_ST;                     /* a value without KNOWN */
    browser_marks(1);
@@ -254,7 +254,7 @@ MUTANTS = (
     ("states always lit", in_fn(FOOT, "if (g_mark_states > 0)", "if (1)"),
      "C_DIM", True),
     ("cheats hint lit by states", in_fn(FOOT, "if (g_mark_cheats > 0)", "if (g_mark_states > 0)"),
-     "cheats", True),
+     "Cheats", True),
     ("unknown states read as there", in_fn(MARKS, "(m & LM_ST) != 0) : -1;", "(m & LM_ST) != 0) : 1;"),
      "g_mark_states == -1", True),
     ("cheats from the states bit", in_fn(MARKS, "(m & LM_CHT) != 0", "(m & LM_ST) != 0"),

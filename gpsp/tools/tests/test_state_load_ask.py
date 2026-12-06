@@ -306,7 +306,7 @@ static int asks_for(int n)
 {
    char q[96], row[16];
    snprintf(q, sizeof(q), "Load Slot %d?      " VID_GLYPH_UP VID_GLYPH_DOWN
-            " choose     " VID_GLYPH_X " load     " VID_GLYPH_O " back", n);
+            " Choose     " VID_GLYPH_X " Load     " VID_GLYPH_O " Back", n);
    snprintf(row, sizeof(row), "Slot %d", n);
    return !strcmp(plate, q) && !strcmp(sel_row, row) &&
           g_slot_ask_n == n && g_state_slot == n &&
@@ -364,7 +364,7 @@ int main(void)
    page();
    CHECK(press(PSP_CTRL_SQUARE) == UI_ACT_NONE);
    CHECK(!strncmp(plate, "Load Slot 1? Unsaved progress is lost.", 38));
-   CHECK(strstr(plate, VID_GLYPH_X " load") && strstr(plate, VID_GLYPH_O " cancel"));
+   CHECK(strstr(plate, VID_GLYPH_X " Load") && strstr(plate, VID_GLYPH_O " Cancel"));
    CHECK(press(0) == UI_ACT_NONE && plate[0]);        /* it waits */
    CHECK(press(PSP_CTRL_CROSS) == UI_ACT_LOADSTATE);
    CHECK(g_state_slot == 1 && !g_slot_ask);
