@@ -5,7 +5,25 @@
 # gbadhoc-relay on 127.0.0.1 and a free port, stopped by its own PID.
 #   arm 1: direct path allowed;  arm 2: --relay-only;  arm 3: 1 batch in 9
 #   lost on the cable each way (netdrv retransmits).
+#
+# A NETWORK NAMESPACE OF ITS OWN (unshare -rn, when the kernel allows it): the
+# host side binds UDP 27500 as a PSP does (relay_client's default; the helper
+# opens that port on the PC), and on a shared machine another program can
+# hold it -- a PPSSPP running GBAdhoc online, e.g. a Lab job.  The client then
+# stops at bind, the joiner finds no room ("no_room"), and the test fails for
+# a reason outside the code.  (The online module itself falls back to any
+# port when 27500 is taken, online/main.c; this test client does not.)  In
+# its own namespace the run sees only its own sockets.
 set -uo pipefail
+if [ "${USBL_NS:-}" != 1 ] && command -v unshare >/dev/null && command -v ip >/dev/null &&
+   unshare -rn true 2>/dev/null; then
+  exec unshare -rn env USBL_NS=1 bash "$0" "$@"
+fi
+if [ "${USBL_NS:-}" = 1 ]; then
+  ip link set lo up || { echo "FAIL e2e: no loopback in the private namespace"; exit 1; }
+else
+  echo "  note: no private network namespace here; ports are shared with this machine"
+fi
 B="${1:-/tmp/usbl}"
 PORT=$(( 30000 + RANDOM % 20000 ))
 LOG="$B/e2e"
