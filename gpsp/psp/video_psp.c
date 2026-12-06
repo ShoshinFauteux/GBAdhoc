@@ -471,6 +471,8 @@ static unsigned int rgb565_to_abgr(uint16_t c, int alpha)
    return ((unsigned)alpha << 24) | (b << 16) | (g << 8) | r;
 }
 
+static void uib_load(void);   /* ui_bake.inc.c */
+
 void vid_init(void)
 {
    /* Staging has a home before the game asks for a mode. */
@@ -504,6 +506,7 @@ void vid_init(void)
    sceGuDisplay(GU_TRUE);
 
    g_draw_off = 0;
+   uib_load();
 }
 
 void vid_term(void)
@@ -1354,12 +1357,22 @@ static void fu_clut_build(void)
 typedef struct {
    const fu_glyph      *g;
    const unsigned char *a;
-   int                  aw, ah, asc;
+   int                  aw, ah, asc, last, psm;
+   const unsigned int  *clut;
 } fu_face;
+
+/* ui_bake.inc.c: the baked faces, logo and pieces (ui.pak in VRAM). */
+static int  uib_face(int hd, fu_face *f);
+static int  uib_logo(int x, int y, uint16_t ink, int alpha);
 
 static fu_face fu_get(int hd)
 {
    fu_face f;
+   if (uib_face(hd, &f))
+      return f;
+   f.last = FU_LAST;
+   f.psm  = GU_PSM_T8;
+   f.clut = fu_clut;
    if (hd) {
       f.g = fu_hd_g; f.a = fu_hd_a;
       f.aw = FU_HD_W; f.ah = FU_HD_H; f.asc = FU_HD_ASC;
@@ -1379,7 +1392,7 @@ static int fu_measure(const fu_face *f, const char *s)
    while (*s)
    {
       unsigned char c = utf8_fold_next(&s);
-      if (c < FU_FIRST || c > FU_LAST)
+      if (c < FU_FIRST || c > f->last)
          c = '?';
       w += f->g[c - FU_FIRST].xadv;
    }
@@ -1562,7 +1575,7 @@ static void fu_draw(const fu_face *f, int x, int y, const char *str,
    for (s = str; *s; )
    {
       unsigned char c = utf8_fold_next(&s);
-      if (c < FU_FIRST || c > FU_LAST)
+      if (c < FU_FIRST || c > f->last)
          c = '?';
       if (f->g[c - FU_FIRST].w)
          n++;
@@ -1574,8 +1587,8 @@ static void fu_draw(const fu_face *f, int x, int y, const char *str,
 
    sceGuEnable(GU_TEXTURE_2D);
    sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
-   sceGuClutLoad(256 / 8, fu_clut);
-   sceGuTexMode(GU_PSM_T8, 0, 0, GU_FALSE);
+   sceGuClutLoad(f->psm == GU_PSM_T4 ? 16 / 8 : 256 / 8, f->clut);
+   sceGuTexMode(f->psm, 0, 0, GU_FALSE);
    sceGuTexImage(0, f->aw, f->ah, f->aw, f->a);
    /* NEAREST: the atlas is baked at its display size, so any filtering can
     * only blur glyphs that are already correctly sampled 1:1. */
@@ -1589,7 +1602,7 @@ static void fu_draw(const fu_face *f, int x, int y, const char *str,
       unsigned char c = utf8_fold_next(&s);
       const fu_glyph *g;
       int gx, gy;
-      if (c < FU_FIRST || c > FU_LAST)
+      if (c < FU_FIRST || c > f->last)
          c = '?';
       g = &f->g[c - FU_FIRST];
       if (!g->w)
@@ -1629,6 +1642,8 @@ void vid_logo(int x, int y, uint16_t rgb565, int alpha)
 {
    tcvtx_t *v;
    unsigned int col = rgb565_to_abgr(rgb565, alpha & 0xFF);
+   if (uib_logo(x, y, rgb565, alpha))
+      return;
    if (!fu_clut_ready)
       fu_clut_build();
    sceKernelDcacheWritebackRange((void *)logo_a, sizeof(logo_a));
@@ -2797,3 +2812,5 @@ AMB_SMALL const uint16_t *vid_cap_frame(unsigned *w, unsigned *h,
    }
    return pix;
 }
+
+#include "ui_bake.inc.c"

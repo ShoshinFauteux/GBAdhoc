@@ -1,6 +1,6 @@
 {
  "file": "ui.pak",
- "bytes": 57856,
+ "bytes": 49664,
  "vram": "all of it, in the free VRAM above the screenshot buffer; 0 heap",
  "parts": {
   "piece table": {
@@ -15,32 +15,32 @@
    "offset": 4416,
    "bytes": 64
   },
-  "logo (T8 256x64)": {
+  "logo (T8 128x64)": {
    "offset": 4480,
-   "bytes": 16384
+   "bytes": 8192
   },
   "logo palette night": {
-   "offset": 20864,
+   "offset": 12672,
    "bytes": 1024
   },
   "logo palette day": {
-   "offset": 21888,
+   "offset": 13696,
    "bytes": 1024
   },
   "body glyphs": {
-   "offset": 22912,
+   "offset": 14720,
    "bytes": 1080
   },
   "body atlas (T4 256x128)": {
-   "offset": 24000,
+   "offset": 15808,
    "bytes": 16384
   },
   "title glyphs": {
-   "offset": 40384,
+   "offset": 32192,
    "bytes": 1080
   },
   "title atlas (T4 256x128)": {
-   "offset": 41472,
+   "offset": 33280,
    "bytes": 16384
   }
  },
@@ -213,6 +213,7 @@
  "logo": {
   "w": 114,
   "h": 33,
+  "tex_w": 128,
   "tex_h": 64
  },
  "faces": {

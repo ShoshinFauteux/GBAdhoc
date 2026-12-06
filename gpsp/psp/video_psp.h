@@ -289,6 +289,19 @@ void vid_text_center(int y, const char *str, uint16_t rgb565);
 #define VID_LOGO_W 151
 #define VID_LOGO_H 24
 void vid_logo(int x, int y, uint16_t rgb565, int alpha);
+/* THE BAKED UI (ui_bake.inc.c; tools/ui_assets/bake.py): ui.pak, read into
+ * VRAM at boot.  With it, vid_logo draws the logo in its own colours (the
+ * day palette for a dark ink, else night) and vid_text / vid_text_hd draw
+ * the baked faces (Inter 15, Shippori Mincho 19), which add UI_GLYPH_*
+ * (ui_pak.h).  vid_ui_ready: 1 when it loaded.  vid_logo_w: the logo's
+ * width (VID_LOGO_W without the pack). */
+int  vid_ui_ready(void);
+int  vid_logo_w(void);
+/* A piece (UIP_*, ui_pak.h) at x,y, tinted and faded: ui_piece 1:1;
+ * ui_box w x h, a 9-slice piece's corners 1:1 and its edges stretched.
+ * Inside an overlay pass; nothing without the pack. */
+void ui_piece(int id, int x, int y, uint16_t tint, int alpha);
+void ui_box(int id, int x, int y, int w, int h, uint16_t tint, int alpha);
 /* vid_text with an alpha: the vertex alpha multiplies the glyph coverage
  * exactly as vid_logo's does (T8 + alpha CLUT, MODULATE, GU_TCC_RGBA).
  * The game-list crossfade (docs/INPROC-RETURN.md). */

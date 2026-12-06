@@ -7,7 +7,7 @@
 #define UI_PAK_H
 
 #define UIPK_MAGIC   0x31504955u
-#define UIPK_BYTES   57856u   /* this bake */
+#define UIPK_BYTES   49664u   /* this bake */
 #define UIPK_FIRST   32
 #define UIPK_LAST    139
 

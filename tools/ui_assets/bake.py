@@ -27,10 +27,10 @@ THE FILE is the VRAM image itself: the EBOOT copies it in and points the GE at i
   0   'UIP1'          4  size            8  version (1)      12 piece count
   16  pieces          (8 B each: x, y, w, h, l, t, r, b; atlas texels and 9-slice insets, 0 = none)
   20  mask texture    (T4, MASK_W x MASK_H)                  24 ramp (16 x 8888: alpha i * 17, white)
-  28  logo texture    (T8, 256 x LOGO_TH)                    32 logo palette night   36 logo palette day (256 x 8888)
+  28  logo texture    (T8, LOGO_TW x TH)                   32 logo palette night   36 logo palette day (256 x 8888)
   40  body glyphs     44 body texture (T4 256 x 128)         48 u16 w, h     52 u8 ascent, line, first, last
   56  title glyphs    60 title texture                       64 u16 w, h     68 u8 ascent, line, first, last
-  72  u16 mask w, h   76 u16 logo w, h   80 u16 logo texture h, baseline row
+  72  u16 mask w, h   76 u16 logo w, h   80 u16 logo texture w, h   84 u16 baseline row
   every part 64-byte aligned; a glyph is psp/font_ui.h's fu_glyph (u16 x, y; u8 w, h; s8 xoff, yoff, xadv; pad).
 
 Needs numpy and Pillow (user site).
@@ -164,7 +164,8 @@ def main():
     lidx = np.asarray(Image.open(os.path.join(SNAP, 'pieces', logo['index'])))
     lh, lw = lidx.shape
     lth = 1 << (lh - 1).bit_length()
-    ltex = np.zeros((lth, 256), np.uint8)
+    ltw = 1 << (lw - 1).bit_length()
+    ltex = np.zeros((lth, ltw), np.uint8)
     ltex[:lh, :lw] = lidx
     pals = json.load(open(os.path.join(SNAP, 'pieces', logo['palettes'])))
 
@@ -197,7 +198,7 @@ def main():
     o_pieces = put('piece table', ptab)
     o_mask = put('mask atlas (T4 %dx%d)' % (mw, mh), t4(matlas))
     o_ramp = put('alpha ramp (16 x 8888)', b''.join(struct.pack('<I', (i * 17) << 24 | 0xFFFFFF) for i in range(16)))
-    o_logo = put('logo (T8 256x%d)' % lth, ltex.tobytes())
+    o_logo = put('logo (T8 %dx%d)' % (ltw, lth), ltex.tobytes())
     o_pn = put('logo palette night', b''.join(abgr(c) for c in (pals['night'] + [[0, 0, 0, 0]] * 256)[:256]))
     o_pd = put('logo palette day', b''.join(abgr(c) for c in (pals['day'] + [[0, 0, 0, 0]] * 256)[:256]))
     fo = []
@@ -210,7 +211,7 @@ def main():
     hdr += struct.pack('<6I', o_pieces, o_mask, o_ramp, o_logo, o_pn, o_pd)
     for (og, ot), f in zip(fo, faces):
         hdr += struct.pack('<2I2H4B', og, ot, 256, 128, f['asc'], f['lh'], FIRST, LAST)
-    hdr += struct.pack('<6H', mw, mh, lw, lh, lth, logo.get('baseline_row', 0))
+    hdr += struct.pack('<7H', mw, mh, lw, lh, ltw, lth, logo.get('baseline_row', 0))
     assert len(hdr) <= HDR_BYTES
     blob[:len(hdr)] = hdr
 
@@ -222,7 +223,7 @@ def main():
                   parts={k: dict(offset=v[0], bytes=v[1]) for k, v in parts.items()},
                   pieces=[dict(name=p['name'], w=p['w'], h=p['h'], slice=p['slice'], bytes_t4=(p['w'] * p['h'] + 1) // 2)
                           for p in masks],
-                  logo=dict(w=lw, h=lh, tex_h=lth), faces={f['name']: dict(rows_used=f['rows']) for f in faces})
+                  logo=dict(w=lw, h=lh, tex_w=ltw, tex_h=lth), faces={f['name']: dict(rows_used=f['rows']) for f in faces})
     json.dump(report, open(os.path.join(OUT, 'ui-pak.json'), 'w'), indent=1)
 
     with open(HDR, 'w', newline='\n') as h:
