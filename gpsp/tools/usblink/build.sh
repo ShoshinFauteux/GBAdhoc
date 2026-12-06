@@ -23,7 +23,7 @@ gcc "${CF[@]}" -o "$OUT/relay_client" "$RL/relay_client.c" "$ND/transport_relay.
 gcc "${CF[@]}" -O2 -o "$OUT/gbadhoc-relay" "$RL/relay_server.c" "$ND/relay_core.c" "$ND/relay_dirclient.c"
 if pkg-config --exists libusb-1.0 2>/dev/null; then
   gcc -std=gnu11 -O2 -Wall -Wextra $(pkg-config --cflags libusb-1.0) -o "$OUT/gbadhoc-link" \
-      "$HERE/glh_main.c" "$HERE/glh_usb.c" "$HERE/glh_core.c" $(pkg-config --libs libusb-1.0) -lpthread
+      "$HERE/glh_main.c" "$HERE/glh_link.c" "$HERE/glh_usb.c" "$HERE/glh_core.c" $(pkg-config --libs libusb-1.0) -lpthread
   echo "built $OUT/gbadhoc-link"
 fi
 echo "built $OUT/{test_usblink,relay_client_usb,relay_client,gbadhoc-relay}"

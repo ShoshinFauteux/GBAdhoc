@@ -29,6 +29,7 @@ static inline int glh_thread_start(glh_thread *t, DWORD (WINAPI *fn)(void *), vo
    *t = CreateThread(NULL, 0, fn, arg, 0, NULL);
    return *t ? 0 : -1;
 }
+static inline void glh_thread_join(glh_thread t) { WaitForSingleObject(t, INFINITE); CloseHandle(t); }
 #  define GLH_THREAD_FN(name) DWORD WINAPI name(void *arg)
 #  define GLH_THREAD_RET 0
 static inline uint64_t glh_now_us(void)
@@ -69,6 +70,7 @@ static inline int glh_thread_start(glh_thread *t, void *(*fn)(void *), void *arg
 {
    return pthread_create(t, NULL, fn, arg);
 }
+static inline void glh_thread_join(glh_thread t) { pthread_join(t, NULL); }
 #  define GLH_THREAD_FN(name) void *name(void *arg)
 #  define GLH_THREAD_RET NULL
 static inline uint64_t glh_now_us(void)

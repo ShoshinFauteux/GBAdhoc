@@ -47,6 +47,9 @@ enum
    GLW_PING = 9,       /* PSP->PC: payload = u32 id, u32 PSP time (us), u32 last rtt (us) */
    GLW_PONG = 10,      /* PC->PSP: PING's payload echoed, + u32 helper nonce */
    GLW_BYE = 11,       /* either way: the session ends; close everything */
+   GLW_CTRL = 12,      /* RESERVED: control traffic beside the datagrams (a later PC could
+                          ask the PSP to "join room X"); aux = a command id, payload its
+                          data.  Not sent today; both ends ignore it */
    GLW_TYPES
 };
 

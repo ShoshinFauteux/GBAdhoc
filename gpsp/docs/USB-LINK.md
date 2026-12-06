@@ -11,13 +11,13 @@ so it is also the way to tell whether the radio is what makes a session slow.
 
 | piece | where | runs |
 |---|---|---|
-| the choice | `psp/mgift_net.c` (`mgnet_pick_saved`, `mgnet_config_label`) | the Online screen's Network row: saved Wi-Fi connections, then **USB (via PC)** (`online_wifi = 11`, `MGNET_USB` = `OL_NET_USB`) |
-| the EBOOT | `psp/online_psp.c` | skips Wi-Fi for USB; passes the app folder (`online_link.dir`, ABI v9) |
+| the choice | `psp/online_usb.c` (`mgnet_pick_saved`, the label; last in the tail group so nothing moves) | the Online screen's Network row: saved Wi-Fi connections, then **USB (via PC)** (`online_wifi = 11`, `MGNET_USB` = `OL_NET_USB`) |
+| the EBOOT | `psp/online_psp.c`, `psp/online_usb.c` | skips Wi-Fi for USB (`online_net_up`); passes the app folder (`online_link.dir`, ABI v9) |
 | the socket seam | `psp/online/ol_net.{h,c}` | force-included into the online PRX's `main.c` and `mm.c`: every `sceNetInet*` call goes to the radio, or in USB mode to `usbnet_core.c` |
 | the PSP side of the link | `psp/online/usbnet_core.{h,c}` | sockets as wire records, the HELLO/PING handshake; portable, the host tests run it |
 | the kernel module | `psp/usb/` (`gbadhoc_usb.prx`) | registers a vendor USB device (054C:01CF, two bulk endpoints) and moves bytes between the endpoints and two rings; loaded with `kuKernelLoadModule` only for a USB session |
 | the contract | `psp/usb/usblink.h` (shared block, rings), `psp/usb/usblink_wire.h` (the bytes) | |
-| GBAdhoc Link | `tools/usblink/glh_*.c` | libusb-1.0; `build.sh` (Linux), `build-win.sh` (Windows, static) |
+| GBAdhoc Link | `tools/usblink/` | a library (`glh_link.h`: start, stop, status and log callbacks, its own threads, no globals) and the `gbadhoc-link` command line over it (`glh_main.c`); libusb-1.0; `build.sh` (Linux), `build-win.sh` (Windows: the static `.exe` and `libgbadhoc_link.a`) |
 
 ## Data path
 
@@ -59,3 +59,27 @@ cable and the real helper core to local echo sockets, a helper restart, and a
 netdrv session through a private 127.0.0.1 relay with one side's sockets on
 the fake cable (direct, relay-only, and with 1 transfer in 9 lost).
 PPSSPP cannot do USB; choosing USB there fails cleanly ("USB: load ...").
+
+## Embedding GBAdhoc Link (the desktop app)
+
+`tools/usblink/glh_link.h` is the whole API:
+
+```c
+glh_link_cfg cfg = { 0 };          /* vid/pid 0 = 054C:01CF */
+cfg.log = my_log;                  /* (user, "line"), from the link's threads */
+cfg.status = my_status;            /* (user, &glh_link_status) every status_ms */
+cfg.status_ms = 1000; cfg.user = me;
+glh_link *l = glh_link_start(&cfg);   /* returns at once; NULL = libusb/threads */
+glh_link_status st; glh_link_status_get(l, &st);   /* any thread */
+glh_link_stop(l);                  /* joins its threads, closes sockets and device */
+```
+
+`glh_link_status`: state (waiting / no driver / cable / linked), USB speed,
+the PSP's cable round trip, the PC's address, open sockets, bytes and
+datagrams each way, failures, the PSP's build stamp, and the player's text
+when the driver is missing.  The callbacks must not block; a UI marshals them
+to its own thread.  Link `libgbadhoc_link.a` and `-lws2_32` (Windows).
+
+The wire reserves `GLW_CTRL` (usblink_wire.h) for control traffic beside the
+datagrams (a later PC could ask the PSP to join a room); nothing sends it yet
+and both ends ignore it.

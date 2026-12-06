@@ -36,6 +36,7 @@ typedef struct glh
    uint16_t port[GLW_SOCKS];
    uint64_t gone_us;               /* the PSP went quiet (cable) at; 0 = here */
    glh_mutex mu;
+   int mu_ready;                   /* glh_init ran */
    uint8_t out[GLW_XFER_MAX];
    uint32_t out_len;
    uint16_t seq;

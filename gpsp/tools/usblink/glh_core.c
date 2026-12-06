@@ -78,6 +78,7 @@ void glh_init(glh *g, int (*usb_write)(void *, const uint8_t *, uint32_t),
    g->out_len = GLW_BATCH_HDR;
    g->lan_ip = glh_lan_ip();
    glh_mutex_init(&g->mu);
+   g->mu_ready = 1;
 }
 
 static void close_locked(glh *g, unsigned i)
