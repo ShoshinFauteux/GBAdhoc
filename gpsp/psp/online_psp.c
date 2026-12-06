@@ -520,6 +520,12 @@ int  online_psp_mm_is_open(void) { return g_mm_open && O.loaded; }
 int online_psp_mm_open(int wifi, int adapter)
 {
    int rc;
+   /* LAYOUT: USB mode's online_net_up() made this function 4 B shorter (and
+    * online_psp_up 4 B shorter, prx_load 4 B longer), which moved every
+    * function after it, per-frame ones among them (online_psp_stats_evt,
+    * fe_gbadual_*, the Lab's lab_frame ..).  One nop, run once per list
+    * open, gives the 4 B back so they keep their addresses. */
+   __asm__ __volatile__("nop");
    O.why[0] = 0;
    if (g_mm_open && O.loaded)
       return 0;
