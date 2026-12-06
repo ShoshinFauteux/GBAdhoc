@@ -27,6 +27,9 @@ main.o mm.o transport_relay.o prx_libc.o: CFLAGS += -include prx_libc.h
 # the string routines themselves: gcc would turn their loops back into calls
 # to memset/memcpy -- that is, into themselves (infinite recursion)
 prx_libc.o: CFLAGS += -fno-builtin -fno-tree-loop-distribute-patterns
+# the matchmaking screens and protocol run once a menu frame: size, not speed
+# (the module loads into the partition Wi-Fi leaves, ~80 KiB at most in one block)
+mm.o: CFLAGS += -Os
 
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
