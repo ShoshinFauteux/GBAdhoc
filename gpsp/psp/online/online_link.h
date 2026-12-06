@@ -81,6 +81,7 @@ typedef struct online_ui2
     * list of many games keeps its covers */
    void (*logo)(int x, int y, uint16_t ink, int alpha);
    int  (*cover_ram)(void *pool, const char *word, int s, int x, int y, int alpha);
+   void (*toast_drop)(void);    /* v9: every queued toast goes (a card says why) */
 } online_ui2;
 #define OL_COVER_SLOTS 12
 #define OL_COVER_POOL  (64 + OL_COVER_SLOTS * 64 * 64 * 2)   /* 98,368 B */

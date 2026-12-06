@@ -112,7 +112,8 @@ static int osd_slip(int x, int y, int w, uint16_t dot)
 }
 
 /* The drawing, out of the hot order: it runs only while something is shown. */
-/* Cut `s` in place to `max` px (the slip's own width rule): toasts 300,
+/* Cut `s` in place to `max` px (the slip's own width rule): toasts 320
+ * (Open rooms' "Next: go upstairs in any Pokemon Center" is 290 px of text),
  * the chip 190, padding included. */
 __attribute__((section(".text.fe_cold"), noinline))
 static int osd_fit(char *s, int max)
@@ -133,6 +134,15 @@ int osd_toast_up(void)
    return toast_count != 0;
 }
 
+/* Every toast queued goes (Open rooms' card over the game says it all:
+ * online_link.h online_ui2.toast_drop). */
+__attribute__((section(".text.fe_cold"), noinline))
+void osd_toast_drop(void)
+{
+   toast_count = 0;
+   toast_timer = TOAST_FRAMES;
+}
+
 __attribute__((section(".text.fe_cold"), noinline))
 static void osd_draw_body(int list)
 {
@@ -141,7 +151,7 @@ static void osd_draw_body(int list)
    if (toast_count)
    {
       char *msg = toast_q[toast_head];
-      int tw = osd_fit(msg, 300 - 16);
+      int tw = osd_fit(msg, 320 - 16);
       int y = list ? 12 : chip_session_txt[0] ? 32 : 8;
       vid_text(osd_slip(list ? 146 : (VID_SCR_W - tw - 16) / 2, y, tw + 16, 0),
                vid_text_y_in(y, SLIP_H), msg, SLIP_INK);

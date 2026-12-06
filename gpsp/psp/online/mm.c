@@ -1048,6 +1048,11 @@ static void draw_rcard(online_mm_out *out)
    const char *l1, *l2;
    uint16_t dot = K->wait;
    int wa = pill_w("Find a match", 1), wb = pill_w("Host it yourself", 0), bx;
+   if (M.rcard == 1)
+   {
+      M.rcard = 2;
+      UI2.toast_drop();          /* the join's own toast: this card says why */
+   }
    UI.rect(0, 0, 480, 252, K->scrim, 168);
    UI2.box(UIP_SHADOW, 33, 57, 414, 160, K->black, 200);
    framed(UIP_ROUND10, UIP_ROUND10_LINE, 40, 60, 400, 146, K->panel, 255, K->line2, 255);

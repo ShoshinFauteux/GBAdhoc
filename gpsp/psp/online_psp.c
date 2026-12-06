@@ -671,7 +671,7 @@ static void cycle_test(int n)
 #define OL_COLD __attribute__((section(".text.fe_cold"), noinline, optimize("Os")))
 static const online_ui2 s_ui2 OL_RO = {
    sizeof(online_ui2), ui_piece, ui_box, ui_rooms_picture, ui_cover, vid_logo,
-   ui_cover_ram
+   ui_cover_ram, osd_toast_drop
 };
 
 static const online_ui2 *ol_ui2(void)

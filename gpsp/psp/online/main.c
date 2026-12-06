@@ -559,6 +559,8 @@ static int ol_recv(void *ctx, uint8_t mac[6], void *buf, size_t cap)
       next = mm_rooms_next(k != 0);
       if (next && O.next < (k ? 2 : 1))
       {
+         if (!O.next && g_ol_ui2->toast_drop)
+            g_ol_ui2->toast_drop();   /* "Joined Online ABCD": the chip says it */
          O.next = k ? 2 : 1;
          g_ol_host->toast("%s", next);
          evt("online_next \"%s\"", next);

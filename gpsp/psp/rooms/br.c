@@ -117,7 +117,7 @@ static struct
    uint8_t  buf[MM_REQ_LEN];
    void    *covers;             /* the cover cache (ui2.cover_ram), OL_COVER_POOL */
    /* the screen */
-   int sel, top, modal, msel, cand;
+   int sel, top, modal, msel, cand, how;
    int confirm;                 /* the Cable confirm under way: its nonce's tries */
    uint32_t c_nonce;
    uint64_t c_next_us;
@@ -711,6 +711,32 @@ static const char *stem(const char *rel, char *out, size_t cap)
    return out;
 }
 
+/* A file name as the sheet shows it: its region and version tags off
+ * ("Pokemon - FireRed Version (USA)" -> "Pokemon - FireRed Version"), cut
+ * with "..." to px. */
+static void fit_name(char *s, int px)
+{
+   size_t n = strlen(s);
+   while (n > 2 && s[n - 1] == ')')
+   {
+      size_t k = n;
+      while (k > 0 && s[k - 1] != '(')
+         k--;
+      if (k < 2 || s[k - 2] != ' ')
+         break;
+      n = k - 2;
+      s[n] = 0;
+   }
+   if (UI.text_w(s) <= px)
+      return;
+   while (n > 1 && (s[n] = 0, UI.text_w(s) + UI.text_w("...") > px))
+      n--;
+   s[n] = 0;
+   while (n > 0 && s[n - 1] == ' ')
+      s[--n] = 0;
+   memcpy(s + n, "...", 4);
+}
+
 /* A room's game by name: the link table's, else "Game ABCD". */
 static const char *game_name(const char *code, char *out, size_t cap)
 {
@@ -991,16 +1017,14 @@ static void draw_sheet(void)
       UI2.piece(UIP_DOT4, 65 + 8 * i, y + 60, K->wait, i == 0 ? 255 : i == 1 ? 165 : 90);
    cover(94, y + 44, 36, short_word(R->r.game), 255);
    UI.text(146, y + 38, "Your game", K->ink3);
-   stem(rom_name(r), g, sizeof(g));
-   w = UI.text_w(g);
-   if (w > 200)
-      g[30] = 0;                 /* a very long file name: its start */
-   UI.text(228, y + 38, g, K->ink);
+   c[0] = 0;
    if (R->ncand > 1)
-   {
       snprintf(c, sizeof(c), "%d of %d", B.cand + 1, R->ncand);
+   stem(rom_name(r), g, sizeof(g));
+   fit_name(g, 472 - 228 - (c[0] ? UI.text_w(c) + 10 : 0));   /* as the design, to x 472 */
+   UI.text(228, y + 38, g, K->ink);
+   if (c[0])
       UI.text(228 + UI.text_w(g) + 10, y + 38, c, K->ink3);
-   }
    UI.text(146, y + 56, "Your save", K->ink3);
    save_line(r, a, sizeof(a));
    UI.text(228, y + 56, a, K->ink);
@@ -1354,11 +1378,19 @@ void br_frame(const online_br_in *in, online_br_out *out)
    }
    else if (B.modal)
    {
-      /* version, no game: one or two pills */
-      if (E(K_LEFT | K_RIGHT) && B.modal == BM_VERSION)
+      /* version (Other rooms / How to update), no game (OK) */
+      if (E(K_LEFT | K_RIGHT) && B.modal == BM_VERSION && !B.how)
          B.msel = !B.msel;
-      if (E(K_O) || E(K_X))
+      if (E(K_X) && B.modal == BM_VERSION && B.msel == 1 && !B.how)
+      {
+         B.how = 1;
+         B.msel = 0;
+      }
+      else if (E(K_O) || E(K_X))
+      {
          B.modal = BM_NONE;
+         B.how = 0;
+      }
    }
    else if (empty)
    {
@@ -1452,9 +1484,14 @@ void br_frame(const online_br_in *in, online_br_out *out)
                             " hosts on another version than this PSP." };
       const char *l2[3] = { "This PSP has ", B.ver, ". Both need the same one to link." };
       const char *l2b[3] = { "Both PSPs need the same GBAdhoc to link.", NULL, NULL };
-      card(K->bad, "A different GBAdhoc version", l1, B.ver[0] ? l2 : l2b, "Other rooms",
-           NULL);
-      hints(H_CARD2, 2, 1, NULL);
+      const char *u1[3] = { "Copy the newer GBAdhoc to the other PSP:", NULL, NULL };
+      const char *u2[3] = { "the folder PSP/GAME/GBAdhoc, saves and all.", NULL, NULL };
+      if (B.how)
+         card(K->bad, "How to update", u1, u2, "Other rooms", NULL);
+      else
+         card(K->bad, "A different GBAdhoc version", l1, B.ver[0] ? l2 : l2b, "Other rooms",
+              "How to update");
+      hints(H_CARD2, B.how ? 2 : 3, 1, NULL);
    }
    else if (B.modal == BM_NOGAME && R)
    {
@@ -1463,10 +1500,27 @@ void br_frame(const online_br_in *in, online_br_out *out)
       const char *l1[3] = { "", R->r.host[0] ? R->r.host : "Someone", h };
       const char *l2[3] = { "To join, this PSP needs the same game.", NULL, NULL };
       const char *l2d[3] = { "This PSP's copy is not the same dump as theirs.", NULL, NULL };
+      int kk;
       game_name(R->r.game, g, sizeof(g));
       if (!strncmp(g, "Pok\x8Amon ", 8))
          memmove(g, g + 8, strlen(g + 8) + 1);
-      snprintf(t, sizeof(t), R->ncand ? "%s does not match" : "%s is not on this PSP", g);
+      /* the card's title fits: the name's first two words, else "This game" */
+      for (kk = 0; kk < 3; kk++)
+      {
+         snprintf(t, sizeof(t), R->ncand ? "%s does not match" : "%s is not on this PSP",
+                  kk < 2 ? g : "This game");
+         if (UI.text_hd_w(t) <= 400 - 30 - 16)
+            break;
+         if (kk == 0)
+         {
+            char *sp = strchr(g, ' ');
+            sp = sp ? strchr(sp + 1, ' ') : NULL;
+            if (sp)
+               *sp = 0;
+            else
+               kk = 1;
+         }
+      }
       snprintf(h, sizeof(h), " hosts%s%s%s%s.", k ? " " : "", k ? k : "", m ? " over " : "",
                m ? m : "");
       card(K->ink3, t, l1, R->ncand ? l2d : l2, "OK", NULL);
