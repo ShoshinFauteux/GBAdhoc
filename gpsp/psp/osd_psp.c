@@ -114,7 +114,7 @@ static int osd_slip(int x, int y, int w, uint16_t dot)
 /* The drawing, out of the hot order: it runs only while something is shown. */
 /* Cut `s` in place to `max` px (the slip's own width rule): toasts 320
  * (Open rooms' "Next: go upstairs in any Pokemon Center" is 290 px of text),
- * the chip 190, padding included. */
+ * the chip 300 (as toasts; the owner, 2026-12-06), padding included. */
 __attribute__((section(".text.fe_cold"), noinline))
 static int osd_fit(char *s, int max)
 {
@@ -183,7 +183,7 @@ static void osd_draw_body(int list)
 
    if (chip_session_txt[0])
    {
-      int w = 7 + 7 + 5 + osd_fit(chip_session_txt, 190 - 20) + 8;
+      int w = 7 + 7 + 5 + osd_fit(chip_session_txt, 300 - 20) + 8;
       /* the dot: red for the radio off, green once linked (or a room
        * joined, an adapter session), amber while it waits or joins */
       const char *t = chip_session_txt;

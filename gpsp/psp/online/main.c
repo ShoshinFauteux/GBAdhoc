@@ -564,8 +564,8 @@ static const char *ol_room(void) { return O.rt ? relay_transport_code(O.rt) : ""
 static int ol_room_mode(void) { return O.rt ? relay_transport_mode(O.rt) : 0; }
 static char ol_text(char *out, unsigned cap);
 
-/* THE CHIP'S FIT.  The session chip (osd_psp.c) is the design's 190 px paper
- * slip: 170 px of text, and its buffer holds 31 bytes; text past either is cut
+/* THE CHIP'S FIT.  The session chip (osd_psp.c) is the paper slip, at most 300 px
+ * (as toasts): 280 px of text, and its buffer holds 31 bytes; text past either is cut
  * from the end, at a whole word -- so a 7-letter host lost the "ms" ("Linked
  * · LABHOST · 19") and a longer one its whole name.  Here the parts that may
  * give way do, in this order, until it fits: the USB suffix " · USB 1 ms"
@@ -573,7 +573,7 @@ static char ol_text(char *out, unsigned cap);
  * letter); the name goes, with its dot; the USB suffix goes.  The status, the
  * code and the ms are never touched.  (Text that still does not fit is the
  * EBOOT's to cut, as before.) */
-#define OL_CHIP_W 170
+#define OL_CHIP_W 280
 #define OL_CHIP_B 31
 static int chip_fits(const char *s)
 {
