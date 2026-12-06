@@ -700,8 +700,9 @@ int mgnet_pick_saved(int sel, int dir)
    return s ? s : mgnet_pick(0, 1);
 }
 
-/* in the cold text, not .rodata (see s_ui2) */
-static const char s_usb[] __attribute__((section(".text.fe_cold"))) = "USB (via PC)";
+/* in the tail with its function: not .rodata (see s_ui2), and not the cold
+ * text, which sits in front of the import stubs (they would move) */
+static const char s_usb[] __attribute__((section(".text.mgnet_usb_label.s"))) = "USB (via PC)";
 void mgnet_usb_label(char *out, unsigned out_sz)
 {
    snprintf(out, out_sz, "%s", s_usb);
