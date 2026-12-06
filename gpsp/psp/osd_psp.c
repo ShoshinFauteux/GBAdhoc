@@ -116,8 +116,12 @@ static int osd_slip(int x, int y, int w, uint16_t dot)
 __attribute__((section(".text.fe_cold"), noinline))
 static int osd_fit(char *s, int max)
 {
-   size_t n = strlen(s);
+   size_t n = strlen(s), cut = 0;
    while (n > 1 && vid_text_w(s) > max)
+      s[--n] = '\0', cut = 1;
+   while (cut && n > 1 && s[n - 1] != ' ')   /* a whole word, not half */
+      s[--n] = '\0';
+   while (n > 1 && s[n - 1] == ' ')
       s[--n] = '\0';
    return vid_text_w(s);
 }
