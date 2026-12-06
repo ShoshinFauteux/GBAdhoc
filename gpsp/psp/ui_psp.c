@@ -57,6 +57,7 @@
 #include "list_marks.h"     /* the list's per-game facts, no I/O to draw */
 #ifdef GPSP_CHEATS
 #include "fe_cheats.h"
+#include "lab_harness.h"   /* lab_out_file (lab builds only) */
 #endif
 
 /* ----- theme (libretro RGB565) ------------------------------------------- */
@@ -9888,6 +9889,13 @@ static void browser_dump(const char *name)
    snprintf(gp, sizeof(gp), "%s/log", g_dir_base);
    sceIoMkdir(gp, 0777);
    snprintf(gp, sizeof(gp), "%s/log/%s.bmp", g_dir_base, name);
+#ifdef LAB_HARNESS
+   {
+      char fn[40];
+      snprintf(fn, sizeof(fn), "%.30s.bmp", name);
+      lab_out_file(gp, sizeof(gp), fn);   /* a Lab task: where the PC collects */
+   }
+#endif
    if (vid_dump_ge(gp) == 0)
       fe_evt("ge_dump file=%s.bmp ui=1", name);
 }

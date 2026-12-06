@@ -60,6 +60,30 @@ UIB_COLD static const uib_hdr *uib(void)
    return UIB_WORD == UIB_ST_OK ? UIB_HDR : NULL;
 }
 
+/* A file into VRAM through a 4 KiB stack buffer, copied by the CPU through
+ * the uncached 0x44000000 alias -- the way every other VRAM tenant is
+ * written.  NOT sceIoRead straight into VRAM: on a PSP-1000 and a PSP-3000
+ * that killed the boot (the console went dark; PPSSPP accepts it), proved
+ * on the Lab 2026-12-06 with journal markers on claude/ui-bake-hwdiag.
+ * No heap.  Returns the bytes read, at most room. */
+UIB_COLD static int uib_read_vram(SceUID f, void *dst, int room)
+{
+   unsigned char buf[4096] __attribute__((aligned(64)));
+   int got = 0;
+   while (got < room)
+   {
+      int want = room - got < (int)sizeof(buf) ? room - got : (int)sizeof(buf);
+      int n = sceIoRead(f, buf, want);
+      if (n <= 0)
+         break;
+      memcpy((char *)dst + got, buf, (size_t)n);
+      got += n;
+      if (n < want)
+         break;
+   }
+   return got;
+}
+
 #define UIB_AT(h, off) ((const void *)((const char *)(h) + (off)))
 
 /* At boot (vid_init, after the base directory is known): <base>/ui/ui.pak
@@ -76,7 +100,7 @@ UIB_COLD static void uib_load(void)
    f = sceIoOpen(path, PSP_O_RDONLY, 0);
    if (f < 0 || room <= 0)
       return;
-   got = sceIoRead(f, (void *)UIB_HDR, room);
+   got = uib_read_vram(f, (void *)UIB_HDR, room);
    sceIoClose(f);
    if (got >= (int)sizeof(uib_hdr) && UIB_HDR->magic == UIPK_MAGIC &&
        UIB_HDR->size == (uint32_t)got && UIB_HDR->npieces == UIP_COUNT)
@@ -256,7 +280,7 @@ UIB_COLD static const uib_pic *uib_pictures(int light)
    f = sceIoOpen(path, PSP_O_RDONLY, 0);
    if (f < 0)
       return NULL;
-   got = sceIoRead(f, (void *)p, room);
+   got = uib_read_vram(f, (void *)p, room);
    sceIoClose(f);
    if (got < (int)sizeof(uib_pic) || p->magic != UIB_PIC_MAGIC ||
        p->size != (uint32_t)got)

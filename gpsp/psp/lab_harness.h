@@ -37,6 +37,8 @@ void lab_set_eboot_crc(unsigned crc);
 void lab_sidecars(char *save_path, size_t save_sz, char *state_path, size_t state_sz);
 /* script / pad_script: resolve in tasks/<tid>/ instead of next to the EBOOT. */
 void lab_task_file(char *out, size_t out_sz, const char *name);
+/* out/<tid>/<name> (collected by the PC); out unchanged when no task runs. */
+void lab_out_file(char *out, size_t out_sz, const char *name);
 /* Once per main-loop frame.  Returns nonzero when the task's wall-clock
  * limit is reached (the caller ends the loop with exit 6 lab_wall_limit). */
 int  lab_frame(unsigned frame, unsigned wall_us, unsigned work_us,

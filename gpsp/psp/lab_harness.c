@@ -591,6 +591,14 @@ void lab_event(int code, unsigned arg, const char *text)
       memcpy(r + 20, text, strnlen(text, 43));
 }
 
+/* A file in this task's out/ dir (collected by the PC): the browser's GE dumps. */
+void lab_out_file(char *out, size_t out_sz, const char *name)
+{
+   if (!L_active || !name || !name[0] || strchr(name, '/'))
+      return;
+   snprintf(out, out_sz, "%s/%s", L_out, name);
+}
+
 static void tlm_header(void)
 {
    unsigned char h[32];
