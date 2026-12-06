@@ -96,7 +96,7 @@ typedef struct {
 
 static const ui_theme THM_DARK = {
    0x0000, 0x0000,           /* pure black field (the in-game backdrop)   */
-   0x1082, 0x1082,           /* #101010 header bar   (r5 2, g6 4, b5 2)   */
+   RGB565(0x0E, 0x0E, 0x13), RGB565(0x0E, 0x0E, 0x13),   /* header, footer strip */
    RGB565(0xEC, 0xEB, 0xE4), RGB565(0x8A, 0x89, 0x96),   /* night ink / ink3 */
    RGB565(0xEC, 0xEB, 0xE4), RGB565(0xEC, 0xEB, 0xE4),   /* title / selected */
    RGB565(0xC2, 0xC1, 0xC9), RGB565(0x8A, 0x89, 0x96),   /* item ink2 / dim  */
@@ -107,7 +107,7 @@ static const ui_theme THM_DARK = {
 
 static const ui_theme THM_LIGHT = {
    RGB565(0xEB, 0xE2, 0xCB), RGB565(0xEB, 0xE2, 0xCB),   /* the day paper    */
-   0xE71C, 0xE71C,           /* #E3E3E1 header bar                        */
+   RGB565(0xEB, 0xE2, 0xCB), RGB565(0xEB, 0xE2, 0xCB),   /* header, footer strip */
    RGB565(0x25, 0x21, 0x3B), RGB565(0x62, 0x5D, 0x74),   /* indigo ink / ink3*/
    RGB565(0x25, 0x21, 0x3B), RGB565(0x25, 0x21, 0x3B),   /* title / selected */
    RGB565(0x45, 0x3F, 0x5E), RGB565(0x62, 0x5D, 0x74),   /* item ink2 / dim  */
@@ -1442,10 +1442,21 @@ static void ov_title_take(void)
 
 /* The picture, held back by a scrim, then the ramp out of the bottom edge
  * (the wake overlay's own three layers). */
+static const uint16_t *ov_list_plate(void);   /* the Shelf's list plate (below) */
+
 static void ov_backdrop(int scrim)
 {
+   const uint16_t *plate;
    ov_theme();
-   if (g_ov_browse)
+   if (g_ov_browse && !g_pcfg.ui_shell && (plate = ov_list_plate()) != NULL)
+   {
+      /* Settings from the Shelf keeps the Shelf's paper: its list plate,
+       * still in VRAM, under a light scrim (the design's settings_over_plate,
+       * 96). */
+      vid_image_px(0, 0, VID_SCR_W, VID_SCR_H, plate, 512, 512);
+      scrim = 96;
+   }
+   else if (g_ov_browse)
    {
       /* Settings from the ROM browser: no game frame exists, so the
        * selected game's ambient bake stands in for it -- the loading
@@ -8591,6 +8602,12 @@ static void wb_launch(void)
       w->shown = 1;
 }
 
+/* Settings from the Shelf: the list plate, read if it is not held. */
+static const uint16_t *ov_list_plate(void)
+{
+   return wb_plate(WB_LIST);
+}
+
 /* The cover on the moon, WB_COVER on its longer side, over its shadow. */
 static void wb_cover_draw(int aw, int ah)
 {
@@ -9435,7 +9452,7 @@ static void shell_marquee(const char *rom_dir, int cur, int n, int n_scan,
        * such treatment and still needs the heavy one.  Using 205 on both
        * turns the good art black. */
       vid_rect(0, 0, 480, 272, C_BG_TOP,
-               g_hero_precomposed ? 85 : 205);
+               g_hero_precomposed ? (g_thm == &THM_LIGHT ? 140 : 85) : 205);
 
       /* Footer band, drawn HERE rather than baked into the art -- baking it
        * put a hard horizontal seam across every image.  ONE alpha ramp, not
