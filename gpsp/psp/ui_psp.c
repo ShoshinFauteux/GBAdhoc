@@ -4672,6 +4672,7 @@ static ui_action screen_online(unsigned edges)
    }
 
    ov_backdrop(OV_SCRIM_DENSE);         /* the design's dark page (matchmaking) */
+   vid_rect(0, 0, VID_SCR_W, VID_SCR_H, C_BG_TOP, 220);
    ov_head(NULL, s_ol_title);
    {
       const char *t = g_pcfg.console == FE_CONSOLE_GBA ? link_game_title(g_game_code) : NULL;
