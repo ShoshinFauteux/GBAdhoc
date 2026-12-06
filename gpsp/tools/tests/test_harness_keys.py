@@ -36,9 +36,11 @@ CG = os.path.join(ROOT, "tools", "refactor", "ci_greps.py")
 # 326 keys on 353 sites, rfu_sched_ni (the adapter's NI-rule A/B arm, online_psp.c, rig builds only;
 # release 181, lab 323, harness 300).  online-cart: 327 keys on 354 sites, gblink_bulk_rate_max
 # (the online side lane's pace cap A/B arm, online_psp.c, rig builds only; release 181, lab 324,
-# harness 301).
-EXPECT_KEYS = 328
-EXPECT_SITES = 355
+# harness 301).  sb-lab-follow (claude/release-next): 329 keys on 356 sites, lab_follow_gamelist (a Lab
+# task follows Quit Game's relaunch into a phase 2; lab_harness.c follow_go, lab only; release 181,
+# lab 326, harness 302).
+EXPECT_KEYS = 329
+EXPECT_SITES = 356
 
 fails = 0
 

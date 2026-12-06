@@ -841,7 +841,7 @@ static void task_infra(const char *tid, const char *bid, const char *why)
 #define LF_COLD __attribute__((section(".fe_tail_cold"), noinline, optimize("Os")))
 #define LF_COLD2 __attribute__((section(".text.fe_cold2"), noinline, optimize("Os")))
 #define LF_RO   __attribute__((section(".text.fe_cold2_ro")))
-static const char s_lf_key[] LF_RO = "lab_follow_gamelist";
+/* the task key is a literal at its read (follow_go), as every lab key: tools/refactor/harness_keys.py reads it there */
 static const char s_lf_reason[] LF_RO = "game_list";
 static const char s_lf_file[] LF_RO = "%s/sys/FOLLOW.TXT";
 static const char s_lf_cur[] LF_RO = "%s/sys/CURRENT.TXT";
@@ -882,7 +882,7 @@ LF_COLD2 static void follow_go(const char *reason)
    char p[160], a0[136], b[64], arg[192];
    struct SceKernelLoadExecVSHParam param;
    int n = (int)strlen(L_self) + 1;
-   if (!reason || strcmp(reason, s_lf_reason) || !fe_ini_get_int(L_ini, s_lf_key, 0) ||
+   if (!reason || strcmp(reason, s_lf_reason) || !fe_ini_get_int(L_ini, "lab_follow_gamelist", 0) ||
        n + (int)sizeof(s_lf_argv1) > (int)sizeof(arg))
       return;
    snprintf(p, sizeof(p), s_lf_ini2, L_root, L_tid);
