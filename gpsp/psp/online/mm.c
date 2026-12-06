@@ -25,6 +25,7 @@
 #include "mm.h"
 #include "../../frontend-common/link_games.h"
 #include "../ui_pak.h"
+#include "ui_ink.h"          /* the capitals' ink, for the code tiles (GENERATED) */
 
 extern const online_host *g_ol_host;
 extern const online_ui *g_ol_ui;
@@ -655,20 +656,31 @@ static void cover(int x, int y, int s, const char *code, int alpha)
    UI2.box(UIP_ROUND2_LINE, x - 1, y - 1, s + 2, s + 2, K->shadow, alpha);
 }
 
-/* The room code as four tiles from x 392 (pitch 16): linkable ones in the
- * button ink, others as hairlines. */
-static void code_tiles(int y, const char *code, int dim)
+/* The room code as four tiles 17 x 19 from x (pitch 18): linkable ones in
+ * the button ink, others as hairlines.  A letter is centred on its ink, not
+ * its advance (ui_ink.h, from the bake), and its 11 px caps sit 4 px from the
+ * tile's top and bottom (the pen at the tile's y).  Inter's W is 15 px of
+ * ink: 1 px each side. */
+#define CODE_W    17
+#define CODE_P    18
+#define CODE_SPAN (3 * CODE_P + CODE_W)
+
+static void code_tiles(int x0, int y, const char *code, int dim)
 {
    int i;
    for (i = 0; i < 4; i++)
    {
       char ch[2] = { code[i], 0 };
-      int x = 392 + i * 16;
-      if (dim)
-         UI2.box(UIP_ROUND3_LINE, x, y, 15, 19, K->line2, 255);
+      int x = x0 + i * CODE_P, px;
+      if (ch[0] >= 'A' && ch[0] <= 'Z')
+         px = x + (CODE_W - ui_caps_ink[ch[0] - 'A'][1]) / 2 - ui_caps_ink[ch[0] - 'A'][0];
       else
-         UI2.box(UIP_ROUND3, x, y, 15, 19, K->btn, 255);
-      text_center(x + 8, y + 1, ch, dim ? K->ink3 : K->on_btn);
+         px = x + (CODE_W - UI.text_w(ch)) / 2;
+      if (dim)
+         UI2.box(UIP_ROUND3_LINE, x, y, CODE_W, 19, K->line2, 255);
+      else
+         UI2.box(UIP_ROUND3, x, y, CODE_W, 19, K->btn, 255);
+      UI.text(px, y, ch, dim ? K->ink3 : K->on_btn);
    }
 }
 
@@ -728,7 +740,7 @@ static void room_row(int y, const mm_row *r, int sel, int dim)
       text_right(384, y + 7, a, K->ink3);
       UI2.piece(UIP_DOT7, 384 - UI.text_w(a) - 12, y + 13, K->ok, 255);
    }
-   code_tiles(y + 6, r->code, dim || ver);
+   code_tiles(392, y + 6, r->code, dim || ver);
 }
 
 static void spinner(int cx, int cy, uint16_t c)

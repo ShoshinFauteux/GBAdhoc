@@ -248,13 +248,29 @@ def cover(S, game, size, x, y, alpha=255):
     S.slice('round2-line', x - 1, y - 1, size + 2, size + 2, 'shadow', alpha)
 
 
+CODE_W, CODE_P = 17, 18                   # a code tile and the pitch: Inter's W is 15 px of ink, so 1 px each side
+CODE_SPAN = 3 * CODE_P + CODE_W           # four tiles, 71 px
+
+
+def ink(ch, face='body'):
+    """A glyph's ink box across: (left edge from the pen, width), from the coverage the PSP draws (the bake's
+    16 levels: a texel shows from 9/255).  tools/ui_assets/bake.py writes the same numbers for the PRX."""
+    g, xo, _yo, adv = U._glyph(face, ch)
+    cols = [i for i in range(g.shape[1]) if (g[:, i] >= 9).any()] if g.size else []
+    return (xo + cols[0], cols[-1] - cols[0] + 1) if cols else (0, adv)
+
+
 def code(S, x, y, letters, linkable):
+    """The four letters in tiles 17 x 19 at an 18 px pitch, each centred on its ink (not its advance); the 11 px caps
+    sit 4 px from the tile's top and bottom (pen y = the tile's y)."""
     for k, ch in enumerate(letters):
-        tx = x + 16 * k
+        tx = x + CODE_P * k
+        lx, iw = ink(ch)
+        px = tx + (CODE_W - iw) // 2 - lx
         if linkable:
-            S.slice('round3', tx, y, 15, 19, 'btn'); S.text(tx + (15 - text_w(ch)) // 2, y + 1, ch, 'on_btn')
+            S.slice('round3', tx, y, CODE_W, 19, 'btn'); S.text(px, y, ch, 'on_btn')
         else:
-            S.slice('round3-line', tx, y, 15, 19, 'line2'); S.text(tx + (15 - text_w(ch)) // 2, y + 1, ch, 'ink3')
+            S.slice('round3-line', tx, y, CODE_W, 19, 'line2'); S.text(px, y, ch, 'ink3')
 
 
 def dialog(S, x, y, w, h):
