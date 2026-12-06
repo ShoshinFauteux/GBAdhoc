@@ -9928,9 +9928,9 @@ static void ret_chip(int a, unsigned now)
    int tw = vid_text_w(msg), w = 12 + 16 + 10 + tw + 14, i;
    int x = (VID_SCR_W - w) / 2, y = (VID_SCR_H - RET_CHIP_H) / 2;
    int cx = x + 12 + 8, cy = y + RET_CHIP_H / 2;
-   vid_rect(x, y, w, RET_CHIP_H, C_BG_BOT, (200 * a) / 255);
-   vid_rect(x, y, w, RET_CHIP_H, C_ACCENT, ((g_pcfg.theme == 1 ? 28 : 40) * a) / 255);
-   vid_rect(x, y + RET_CHIP_H - 2, w, 2, skin_of(g_pcfg.console)->accent, a);
+   /* the paper slip (osd_psp.c): panel at 240, its line2 hairline */
+   ui_box(UIP_ROUND3, x, y, w, RET_CHIP_H, RGB565(0x16, 0x16, 0x1D), (240 * a) / 255);
+   ui_box(UIP_ROUND3_LINE, x, y, w, RET_CHIP_H, RGB565(0x3D, 0x3C, 0x4C), a);
    for (i = 0; i < 8; i++)
       vid_rect(cx + ring[i][0] - 1, cy + ring[i][1] - 1, 3, 3, C_TITLE,
                ((50 + 25 * ((i + 8 - (now / 100000) % 8) % 8)) * a) / 255);
