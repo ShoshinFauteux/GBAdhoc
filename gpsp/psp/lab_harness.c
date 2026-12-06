@@ -835,8 +835,11 @@ static void task_infra(const char *tid, const char *bid, const char *why)
  * kept as out/<tid>.a0 with a RESULT.TXT of its own, so the PC collects it as evidence (as an attempt's .a1); its
  * CURRENT.TXT is removed, so the relaunch is not taken for a crash; sys/FOLLOW.TXT names the task across it.
  * Cold code after the frontend tail (.fe_tail_cold), its constants after the syscall stubs (.text.fe_cold2_ro);
- * lab_audit_keys moves there too and lab_follow_pad keeps this file's text its size, so nothing after it moves. */
+ * lab_audit_keys moves there too and lab_follow_pad keeps this file's text its size, so nothing after it moves.
+ * follow_go (616 B) is after the stubs too (.text.fe_cold2): with USB mode's tail code (claude/release-next) the
+ * frontend tail's gap before `pin core` holds the rest but not all of it (lab: 1,072 B free, 1,320 B asked). */
 #define LF_COLD __attribute__((section(".fe_tail_cold"), noinline, optimize("Os")))
+#define LF_COLD2 __attribute__((section(".text.fe_cold2"), noinline, optimize("Os")))
 #define LF_RO   __attribute__((section(".text.fe_cold2_ro")))
 static const char s_lf_key[] LF_RO = "lab_follow_gamelist";
 static const char s_lf_reason[] LF_RO = "game_list";
@@ -874,7 +877,7 @@ LF_COLD static void lf_put(const char *p, const char *d, int n)
 
 /* lab_finish: Quit to game list in a following task -> the relaunch.  Returns only if it does not apply or the
  * LoadExec returned (the task then ends as any other, in a fresh out dir). */
-LF_COLD static void follow_go(const char *reason)
+LF_COLD2 static void follow_go(const char *reason)
 {
    char p[160], a0[136], b[64], arg[192];
    struct SceKernelLoadExecVSHParam param;
