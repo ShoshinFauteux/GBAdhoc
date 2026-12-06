@@ -124,6 +124,7 @@ static struct
    uint8_t  c_id[4];
    char     ver[24];            /* this PSP's version (VERSION.txt) */
    int      light;
+   int      usb;                /* v10: the list came up over USB (via PC) */
 } B;
 
 /* tokens.json colour.night / colour.day, RGB565 (as mm.c's) */
@@ -1033,7 +1034,8 @@ static void draw_sheet(void)
    UI.text(228, y + 74, a, K->ink);
    w = pill(16, y + 114, B.confirm ? "Checking..." : "Join", 1, 1, B.msel == 0);
    pill(16 + w + 12, y + 114, "Not now", 0, 0, B.msel == 1);
-   text_right(464, y + 115, "Wi-Fi stays connected", K->ink2);
+   text_right(464, y + 115, B.usb ? "USB link stays connected" : "Wi-Fi stays connected",
+              K->ink2);
 }
 
 /* ---- a pick ------------------------------------------------------------------- */
@@ -1292,17 +1294,23 @@ static const char *const H_NOWIFI[] = { "\x81", "Select", "\x80", "Back to games
                                         "\x85\x86", "Move" };
 void br_screen(const online_br_in *in, int which, const char *why, online_br_out *out)
 {
+   /* v10: Network is USB (via PC): no radio was asked, the USB build of the
+    * online module (usb_up) said why the cable link did not come up */
+   const int usb = which != OL_BR_NOWIFI && in->usb;
    const char *t = which == OL_BR_NOWIFI ? "No Wi-Fi connection on this PSP"
-                                         : "Wi-Fi did not connect";
+                 : usb ? "The USB link did not connect"
+                       : "Wi-Fi did not connect";
    /* the bring-up's reason in plain words (online_psp.c s_wifi_fmt: the
     * stage first): the switch, the access point, else the reason as it is */
-   int sw = why && strstr(why, "wlan_switch"), ap = why && strstr(why, "apctl");
+   int sw = !usb && why && strstr(why, "wlan_switch"),
+       ap = !usb && why && strstr(why, "apctl");
    const char *l1 = which == OL_BR_NOWIFI
                        ? "Add one in the PSP menu: Settings, Network Settings,"
                        : sw ? "The PSP's WLAN switch is off."
                        : ap ? "The PSP could not join its saved network."
                        : why && why[0] ? why : "The connection did not come up.";
    const char *l2 = which == OL_BR_NOWIFI ? "Infrastructure Mode. Then open this again."
+                  : usb ? "Plug in the cable and start GBAdhoc Link on the PC."
                   : sw ? "Turn it on, then try again."
                        : "Check that the network is in range, then try again.";
    int w = UI.text_hd_w(t), x = 240 - (w + 14) / 2;
@@ -1321,7 +1329,7 @@ void br_screen(const online_br_in *in, int which, const char *why, online_br_out
       return;
    }
    UI2.picture(4, B.light, 0, 0, 480, 272, 255);
-   head(K->bad, "No Wi-Fi");
+   head(K->bad, usb ? "No USB link" : "No Wi-Fi");
    UI2.piece(UIP_DOT7, x, 113, K->bad, 255);
    UI.text_hd(x + 14, 104, t, K->ink);
    text_center(240, 134, l1, K->ink2);
@@ -1346,6 +1354,7 @@ void br_frame(const online_br_in *in, online_br_out *out)
    memset(out, 0, sizeof(*out));
    K = in->light ? &INK_DAY : &INK_NIGHT;
    B.light = in->light;
+   B.usb = in->usb;
    if (!B.open)
    {
       out->act = OL_BR_OFFLINE;

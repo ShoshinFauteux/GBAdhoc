@@ -45,7 +45,8 @@
                                  (claude/usb-link).  Both branches took 9.
                               10: both 9s together (claude/release-next): the
                                  Open rooms tables and link.dir/USB mode in one
-                                 EBOOT and its three user modules */
+                                 EBOOT and its three user modules; online_br_in.usb
+                                 (Open rooms over USB (via PC)) */
 #define OL_ERR_ABI    (-0x4F4C)
 
 /* v9: online_cfg.wifi's value for Network: USB (via PC), above the XMB's ten
@@ -265,6 +266,9 @@ typedef struct online_br_in
    unsigned edges;              /* the menu's pad edges this frame */
    int      light;              /* the light theme (woodblock day) */
    const char *net;             /* the network's name, for the chip */
+   int      usb;                /* v10: Network is USB (via PC): the list's socket
+                                 * is the USB build's (gbadhoc_usbnet.prx, the same
+                                 * online_gw), and the words say USB, not Wi-Fi */
 } online_br_in;
 typedef struct online_br_out
 {

@@ -59,7 +59,7 @@ and HOME modules start after it into the 1 MiB of partition the heap leaves. On 
 Wi-Fi up its largest free block is 81,920 B (measured, `builds/sb-memgate-out`). The list's code
 would make the online module half as big again; as a module of its own it is gone before the boot.
 
-**ABI v9** (`psp/online/online_link.h`, `OL_VERSION 9`): `online_rooms_link` and `online_br_api` (the
+**ABI v10** (`psp/online/online_link.h`, `OL_VERSION 10`; Open rooms took 9 on its own branch, USB mode took 9 on its, and the two together are 10): `online_rooms_link` and `online_br_api` (the
 rooms module), `online_mm_ext` (the online module's part for it, answered by `mm.panel(NULL)` so
 the EBOOT's table keeps its v8 size), `online_gw` (the room list's socket and the pick),
 `online_ui2.logo / cover_ram / toast_drop`, pictures 3 and 4 (the game list's and the loading
@@ -68,6 +68,29 @@ rooms module ship together; a mismatch is refused.
 
 **The wire is unchanged** (`PROTOCOL.md` v1 + A1-A5): `scope 1` lists all games with the asker's
 build compared (`compat 2` = another version), `scope 0` with a fingerprint confirms a Cable room.
+
+## 2a. Open rooms over USB (via PC)
+
+When the Online page's Network is **USB (via PC)** (`online_wifi = 11`, `docs/USB-LINK.md`), R
+opens the same list over the cable. Nothing in the rooms module talks to the network itself:
+the list's socket is `online_gw` (`mm.c` `mm_gw_*`), and `mm.c` is built twice, into
+`gbadhoc_online.prx` (Wi-Fi) and into `gbadhoc_usbnet.prx` with `ol_net.h` force-included, where
+every `sceNetInet*` call is the USB build's table (`usbnet.c`). So the path is the same as a USB
+session's: `rooms_run` asks `online_psp_mm_open(11, 0)`, which leaves the radio off
+(`online_net_up`), loads the USB build (`online_prx_path`), whose `mm.open` brings the cable link
+up (`usb_up`: `gbadhoc_usb.prx`, GBAdhoc Link's HELLO) and holds it while the list is open
+(`g_mm_live`); `gbadhoc_rooms.prx` is then loaded over it and gets that module's `online_gw`.
+The pick, the boot and the join keep the same module, so the game links over USB too.
+
+* `online_br_in.usb` (v10) tells the rooms module, only for its words: the sheet says "USB link
+  stays connected", a failed bring-up is "No USB link / The USB link did not connect" with the
+  USB build's reason and "Plug in the cable and start GBAdhoc Link on the PC."
+* USB is never chosen unasked: with no Network chosen, R takes the first saved Wi-Fi connection
+  (`mgnet_pick`), and with none saved it shows "No Wi-Fi" as before. (The Online page's picker,
+  `mgnet_pick_saved`, offers USB after the saved ones.)
+* PPSSPP has no USB: choosing USB there fails at the bring-up, which is the screen above. The
+  USB socket layer under it is the usblink host suite's (sockets over the fake cable and the real
+  helper core); the room list over a real cable is a hardware check.
 
 ## 3. Memory and layout
 

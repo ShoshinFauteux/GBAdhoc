@@ -12,7 +12,7 @@ so it is also the way to tell whether the radio is what makes a session slow.
 | piece | where | runs |
 |---|---|---|
 | the choice | `psp/online_usb.c` (`mgnet_pick_saved`, the label; last in the tail group so nothing moves) | the Online screen's Network row: saved Wi-Fi connections, then **USB (via PC)** (`online_wifi = 11`, `MGNET_USB` = `OL_NET_USB`) |
-| the EBOOT | `psp/online_psp.c`, `psp/online_usb.c` | skips Wi-Fi for USB (`online_net_up`); loads the online module's USB build instead of the Wi-Fi one (`online_prx_path`); passes the app folder (`online_link.dir`, ABI v9) |
+| the EBOOT | `psp/online_psp.c`, `psp/online_usb.c` | skips Wi-Fi for USB (`online_net_up`); loads the online module's USB build instead of the Wi-Fi one (`online_prx_path`); passes the app folder (`online_link.dir`, ABI v10) |
 | the USB build of the online module | `psp/usbnet/` (`gbadhoc_usbnet.prx`) | the online sources (`psp/online/`) built with `-DOL_USB` plus `usbnet.c` and `usbnet_core.c`; loaded only for USB, so `gbadhoc_online.prx` (Wi-Fi) has no USB code and the same load size as before |
 | the socket seam | `psp/online/ol_net.h` | force-included into `main.c` and `mm.c` of the USB build only: every `sceNetInet*` call goes to `usbnet.c`, whose functions have sceNetInet's shapes |
 | the PSP side of the link | `psp/usbnet/usbnet_core.{h,c}` | sockets as wire records, the HELLO/PING handshake; portable, the host tests run it |
@@ -33,6 +33,12 @@ online PRX's next socket call reads it.
 
 A transfer whose length is a multiple of 64 gets a PAD record, so every
 transfer ends with a short packet and no zero-length packets are needed.
+
+## Open rooms over USB
+
+Open rooms (`docs/OPEN-ROOMS.md` 2a) works over USB with no code of its own: its socket is the
+online module's room-list socket (`online_gw`, `mm.c`), and the USB build routes `mm.c`'s
+sockets over the cable like the session's.
 
 ## Memory
 

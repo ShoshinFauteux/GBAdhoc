@@ -200,9 +200,10 @@ static int rooms_cancel_poll(void)
 
 /* ---- the module's frames ------------------------------------------------------- */
 /* The list (list 1), or the no-Wi-Fi screen `which` (list 0, the module
- * alone), until it answers.  Its act; a sleep ends it with OL_BR_NONE. */
+ * alone), until it answers.  Its act; a sleep ends it with OL_BR_NONE.
+ * usb: the Network is USB (via PC) (online_br_in.usb). */
 static int rooms_loop(int list, int which, const char *why, const char *net,
-                      online_br_out *o)
+                      int usb, online_br_out *o)
 {
    online_br_api br;
    online_br_in in;
@@ -222,6 +223,7 @@ static int rooms_loop(int list, int which, const char *why, const char *net,
       in.edges = edges & 0xFFFFu;
       in.light = g_pcfg.theme == 1;
       in.net = net;
+      in.usb = usb;
       vid_overlay_begin(1);
       if (list)
          br.frame(&in, o);
@@ -242,10 +244,13 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
    online_br_out o;
    char net[48], why[64];
    int rc, wifi, act;
-   /* a saved connection: the Online page's, else the first */
+   /* a saved connection: the Online page's (USB (via PC) included: the same
+    * room-list socket, in the online module's USB build), else the first
+    * saved Wi-Fi one.  Never USB unasked: mgnet_pick, not the Online
+    * picker's mgnet_pick_saved, which offers USB when nothing is saved. */
    while ((wifi = g_pcfg.online_wifi > 0 ? g_pcfg.online_wifi
-                                         : mgnet_pick_saved(0, 1)) <= 0)
-      if (rooms_loop(0, OL_BR_NOWIFI, NULL, NULL, &o) != OL_BR_RETRY)
+                                         : mgnet_pick(0, 1)) <= 0)
+      if (rooms_loop(0, OL_BR_NOWIFI, NULL, NULL, 0, &o) != OL_BR_RETRY)
          return 0;
    ui_rooms_wifi(wifi);
    /* this console, with no game yet: the build stamp and the nickname */
@@ -263,14 +268,14 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
          break;
       snprintf(why, sizeof(why), "%s", online_psp_why());
       if (!strcmp(why, s_cancelled) || ui_rooms_quit() ||
-          rooms_loop(0, OL_BR_WIFIFAIL, why, NULL, &o) != OL_BR_RETRY)
+          rooms_loop(0, OL_BR_WIFIFAIL, why, NULL, wifi == OL_NET_USB, &o) != OL_BR_RETRY)
       {
          ui_rooms_pad(1);
          return 0;
       }
    }
    mgnet_config_label(wifi, net, sizeof(net));
-   act = rooms_loop(1, 0, NULL, net, &o);
+   act = rooms_loop(1, 0, NULL, net, wifi == OL_NET_USB, &o);
    if (act != OL_BR_BOOT || ui_rooms_quit() ||
        psp_rom_path_join(out, out_sz, rom_dir, o.rom) != 0)
    {
