@@ -726,7 +726,15 @@ static int task_ini_int(const char *key, int def)
    return (int)fe_ini_get_int(L_ini, key, def);
 }
 
-void lab_audit_keys(void)
+/* lab_audit_keys runs at boot only: it went to the cold tail with the follow code (below pick_task), and this pad
+ * takes its old place: its 268 bytes less the 28 the follow hooks added to pick_task and lab_finish, so the file's
+ * text keeps its size and the link code after it (fe_gbadual, gbalink_bus) does not move. */
+__attribute__((used, noinline)) static void lab_follow_pad(void)
+{
+   __asm__ __volatile__(".space %0" : : "i"(232));   /* + its own jr/nop = 240 */
+}
+
+__attribute__((section(".fe_tail_cold"))) void lab_audit_keys(void)
 {
    static const char *const keys[] = { "lab_v", "lab_task", "lab_build", "lab_fixture", "lab_files", "lab_state",
                                        "lab_sav", "lab_attempts", "lab_wall_limit_s", "lab_tlm_every",
@@ -817,11 +825,116 @@ static void task_infra(const char *tid, const char *bid, const char *why)
    write_result(tid, bid, "infra", 2, why, 0, 0, 0, 0, 0);
 }
 
+/* ---- the player's way back to Open rooms, in a task (task key lab_follow_gamelist = 1) ------------------------
+ * Quit Game after an online session relaunches the EBOOT with argv[1] = "gamelist" (relaunch_eboot: the process
+ * used the network, docs/INPROC-RETURN.md section 4), and the relaunched game list reopens Open rooms
+ * (docs/OPEN-ROOMS.md, the .rooms-return marker).  In a task that exit reaches lab_finish, which would end the task
+ * there.  With the key, lab_finish makes that same relaunch instead (the same LoadExec, argv[1] "gamelist"), and
+ * the next boot runs THE SAME TASK again as its phase 2, from tasks/<tid>/TASK2.INI (the PC writes it: the task's
+ * lab keys, phase 2's harness keys, no lab_follow_gamelist), whose own exit ends the task.  Phase 1's out dir is
+ * kept as out/<tid>.a0 with a RESULT.TXT of its own, so the PC collects it as evidence (as an attempt's .a1); its
+ * CURRENT.TXT is removed, so the relaunch is not taken for a crash; sys/FOLLOW.TXT names the task across it.
+ * Cold code after the frontend tail (.fe_tail_cold), its constants after the syscall stubs (.text.fe_cold2_ro);
+ * lab_audit_keys moves there too and lab_follow_pad keeps this file's text its size, so nothing after it moves. */
+#define LF_COLD __attribute__((section(".fe_tail_cold"), noinline, optimize("Os")))
+#define LF_RO   __attribute__((section(".text.fe_cold2_ro")))
+static const char s_lf_key[] LF_RO = "lab_follow_gamelist";
+static const char s_lf_reason[] LF_RO = "game_list";
+static const char s_lf_file[] LF_RO = "%s/sys/FOLLOW.TXT";
+static const char s_lf_cur[] LF_RO = "%s/sys/CURRENT.TXT";
+static const char s_lf_ini2[] LF_RO = "%s/tasks/%s/TASK2.INI";
+static const char s_lf_a0[] LF_RO = "%s.a0";
+static const char s_lf_res[] LF_RO = "%s/RESULT.TXT";
+static const char s_lf_body[] LF_RO = "v=1\ntask=%s\nphase=1\n";
+static const char s_lf_task[] LF_RO = "task";
+static const char s_lf_argv1[] LF_RO = "gamelist";
+static const char s_lf_game[] LF_RO = "game";
+static const char s_lf_go[] LF_RO = "%s: game-list relaunch, phase 2 next";
+static const char s_lf_back[] LF_RO = "%s: phase 2 (TASK2.INI)";
+static const char s_lf_fail[] LF_RO = "%s: relaunch returned, task ends";
+
+/* Its own two file calls: calling the file's wr()/exists() from here makes GCC emit out-of-line copies of
+ * them (and fsize) in this file's text, which is what must not grow. */
+LF_COLD static int lf_there(const char *p)
+{
+   SceIoStat st;
+   memset(&st, 0, sizeof(st));
+   return sceIoGetstat(p, &st) >= 0;
+}
+
+LF_COLD static void lf_put(const char *p, const char *d, int n)
+{
+   int fd = sceIoOpen(p, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
+   if (fd >= 0)
+   {
+      sceIoWrite(fd, d, n);
+      sceIoClose(fd);
+   }
+}
+
+/* lab_finish: Quit to game list in a following task -> the relaunch.  Returns only if it does not apply or the
+ * LoadExec returned (the task then ends as any other, in a fresh out dir). */
+LF_COLD static void follow_go(const char *reason)
+{
+   char p[160], a0[136], b[64], arg[192];
+   struct SceKernelLoadExecVSHParam param;
+   int n = (int)strlen(L_self) + 1;
+   if (!reason || strcmp(reason, s_lf_reason) || !fe_ini_get_int(L_ini, s_lf_key, 0) ||
+       n + (int)sizeof(s_lf_argv1) > (int)sizeof(arg))
+      return;
+   snprintf(p, sizeof(p), s_lf_ini2, L_root, L_tid);
+   if (!lf_there(p))
+      return;
+   tlm_flush();
+   snprintf(a0, sizeof(a0), s_lf_a0, L_out);
+   rmtree(a0, 0);
+   sceIoRename(L_out, a0);
+   snprintf(p, sizeof(p), s_lf_res, a0);
+   lf_put(p, b, snprintf(b, sizeof(b), s_lf_body, L_tid));
+   snprintf(p, sizeof(p), s_lf_cur, L_root);
+   sceIoRemove(p);
+   snprintf(p, sizeof(p), s_lf_file, L_root);
+   lf_put(p, b, snprintf(b, sizeof(b), s_lf_body, L_tid));
+   journal(s_lf_go, L_tid);
+   boot_save();
+   memcpy(arg, L_self, (size_t)n);
+   memcpy(arg + n, s_lf_argv1, sizeof(s_lf_argv1));
+   memset(&param, 0, sizeof(param));
+   param.size = sizeof(param);
+   param.args = (SceSize)(n + (int)sizeof(s_lf_argv1));
+   param.argp = arg;
+   param.key  = s_lf_game;
+   sctrlKernelLoadExecVSHMs2(L_self, &param);
+   sceIoRemove(p);
+   sceIoMkdir(L_out, 0777);
+   journal(s_lf_fail, L_tid);
+}
+
+/* pick_task: the boot after that relaunch takes the task back, with TASK2.INI as its ini. */
+LF_COLD static int follow_pick(void)
+{
+   char p[96], b[96], tid[48];
+   snprintf(p, sizeof(p), s_lf_file, L_root);
+   if (rd(p, b, sizeof(b)) <= 0)
+      return 0;
+   sceIoRemove(p);
+   if (!kv(b, s_lf_task, tid, sizeof(tid)) || !tid[0])
+      return 0;
+   snprintf(L_ini, sizeof(L_ini), s_lf_ini2, L_root, tid);
+   if (!lf_there(L_ini))
+      return 0;
+   memcpy(L_tid, tid, sizeof(L_tid));
+   journal(s_lf_back, L_tid);
+   return 1;
+}
+
 /* Pick the first queued task without a RESULT.TXT.  Returns 1 and fills L_tid. */
 static int pick_task(void)
 {
    static char q[4096];
    char p[160], *line, *save = NULL;
+   if (follow_pick())
+      return 1;
    path2(p, sizeof(p), L_root, "QUEUE.TXT");
    if (rd(p, q, sizeof(q)) <= 0)
       return 0;
@@ -1272,6 +1385,7 @@ void lab_finish(int exit_code, const char *reason)
    const char *outcome;
    if (!L_active)
       return;
+   follow_go(reason);          /* lab_follow_gamelist: does not return when it relaunches */
    t_ms = (unsigned)((sceKernelGetSystemTimeWide() - L_t0_us) / 1000ull);
    if (lab_instr_exit)
       lab_instr_exit();
