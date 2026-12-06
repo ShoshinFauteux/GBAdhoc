@@ -1,0 +1,52 @@
+{
+ "about": "Two faces, both 8-bit coverage atlases drawn 1:1 and tinted live, as today. No new atlas: the title face REPLACES today's Inter SemiBold 19 headline atlas.",
+ "glyphs": {
+  "ascii": "32-126",
+  "buttons": "0x7F-0x88: triangle, circle, cross, square, star, outline star, left, right, up, down (the project's own glyphs, kept in both faces)",
+  "extra": [
+   {
+    "char": "·",
+    "codepoint": "U+00B7",
+    "slot": "0x89"
+   },
+   {
+    "char": "é",
+    "codepoint": "U+00E9",
+    "slot": "0x8A"
+   },
+   {
+    "char": "›",
+    "codepoint": "U+203A",
+    "slot": "0x8B"
+   }
+  ],
+  "note": "Strings in the screen specs are UTF-8. The extra glyphs take the three slots after the button glyphs (FU_LAST 136 becomes 139)."
+ },
+ "faces": {
+  "body": {
+   "file": "gpsp/assets/fonts/Inter-Regular.ttf",
+   "px": 15,
+   "ascent": 15,
+   "line_height": 19,
+   "atlas": "256x128 T8",
+   "bytes": 32768,
+   "replaces": "itself (fu_ui): unchanged but for three more glyphs",
+   "fit": "today's glyphs end at row 62 of 128; the three extra glyphs need one row of 11 px"
+  },
+  "title": {
+   "file": "ShipporiMincho-ExtraBold.ttf (SIL OFL 1.1; the latin subset is in src/assets, 18 KB)",
+   "px": 19,
+   "ascent": 19,
+   "line_height": 24,
+   "atlas": "256x128 T8",
+   "bytes": 32768,
+   "replaces": "fu_hd (Inter SemiBold 19), in place",
+   "fit": "all 108 glyphs pack into 256 x 104 with a 1 px gutter (this folder's packer, not tools/bake_font.py)"
+  }
+ },
+ "memory": {
+  "today_bytes": 65536,
+  "proposed_bytes": 65536,
+  "net_new_bytes": 0
+ }
+}

@@ -176,6 +176,15 @@ for p in $WB_PLATES; do
   cp "$REPO/assets/woodblock/$p.565" "$APP/woodblock/$p.565"
 done
 
+# ui/: the menus' baked pieces, logo and fonts, read into VRAM (psp/
+# ui_bake.inc.c), so they cost the EBOOT and the heap nothing.  Made by
+# tools/ui_assets/bake.py at the repo root; the fonts' licences go with them.
+mkdir -p "$APP/ui"
+for f in ui.pak OFL.txt OFL-ShipporiMincho.txt; do
+  [ -f "$REPO/assets/ui/$f" ] || die "no UI asset assets/ui/$f (python -I tools/ui_assets/bake.py)"
+  cp "$REPO/assets/ui/$f" "$APP/ui/$f"
+done
+
 [ -f "$REPO/COPYING" ] || die "no COPYING in the repo — refusing to ship unlicensed"
 cp "$REPO/COPYING" "$STAGE/LICENSE"
 
@@ -224,6 +233,7 @@ Copy the "PSP" folder in this zip to the ROOT of your memory stick.  You get:
         boxart/       optional game covers (see boxart/README.txt)
         hero/         optional full-screen backdrops (see hero/README.txt)
         woodblock/    background pictures for the game list and loading screen
+        ui/           the menus' pictures and fonts (fonts: SIL Open Font License)
         saves/        battery saves
         states/       save states
         log/          empty: release builds write no log file

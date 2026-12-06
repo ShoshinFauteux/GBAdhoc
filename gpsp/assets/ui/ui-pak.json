@@ -1,0 +1,226 @@
+{
+ "file": "ui.pak",
+ "bytes": 57856,
+ "vram": "all of it, in the free VRAM above the screenshot buffer; 0 heap",
+ "parts": {
+  "piece table": {
+   "offset": 128,
+   "bytes": 136
+  },
+  "mask atlas (T4 128x64)": {
+   "offset": 320,
+   "bytes": 4096
+  },
+  "alpha ramp (16 x 8888)": {
+   "offset": 4416,
+   "bytes": 64
+  },
+  "logo (T8 256x64)": {
+   "offset": 4480,
+   "bytes": 16384
+  },
+  "logo palette night": {
+   "offset": 20864,
+   "bytes": 1024
+  },
+  "logo palette day": {
+   "offset": 21888,
+   "bytes": 1024
+  },
+  "body glyphs": {
+   "offset": 22912,
+   "bytes": 1080
+  },
+  "body atlas (T4 256x128)": {
+   "offset": 24000,
+   "bytes": 16384
+  },
+  "title glyphs": {
+   "offset": 40384,
+   "bytes": 1080
+  },
+  "title atlas (T4 256x128)": {
+   "offset": 41472,
+   "bytes": 16384
+  }
+ },
+ "pieces": [
+  {
+   "name": "round2",
+   "w": 5,
+   "h": 5,
+   "slice": {
+    "l": 2,
+    "t": 2,
+    "r": 2,
+    "b": 2
+   },
+   "bytes_t4": 13
+  },
+  {
+   "name": "round2-line",
+   "w": 5,
+   "h": 5,
+   "slice": {
+    "l": 2,
+    "t": 2,
+    "r": 2,
+    "b": 2
+   },
+   "bytes_t4": 13
+  },
+  {
+   "name": "round3",
+   "w": 7,
+   "h": 7,
+   "slice": {
+    "l": 3,
+    "t": 3,
+    "r": 3,
+    "b": 3
+   },
+   "bytes_t4": 25
+  },
+  {
+   "name": "round3-line",
+   "w": 7,
+   "h": 7,
+   "slice": {
+    "l": 3,
+    "t": 3,
+    "r": 3,
+    "b": 3
+   },
+   "bytes_t4": 25
+  },
+  {
+   "name": "round10",
+   "w": 21,
+   "h": 21,
+   "slice": {
+    "l": 10,
+    "t": 10,
+    "r": 10,
+    "b": 10
+   },
+   "bytes_t4": 221
+  },
+  {
+   "name": "round10-line",
+   "w": 21,
+   "h": 21,
+   "slice": {
+    "l": 10,
+    "t": 10,
+    "r": 10,
+    "b": 10
+   },
+   "bytes_t4": 221
+  },
+  {
+   "name": "focus13",
+   "w": 27,
+   "h": 27,
+   "slice": {
+    "l": 13,
+    "t": 13,
+    "r": 13,
+    "b": 13
+   },
+   "bytes_t4": 365
+  },
+  {
+   "name": "band",
+   "w": 8,
+   "h": 15,
+   "slice": {
+    "l": 1,
+    "t": 7,
+    "r": 7,
+    "b": 7
+   },
+   "bytes_t4": 60
+  },
+  {
+   "name": "shadow",
+   "w": 33,
+   "h": 33,
+   "slice": {
+    "l": 16,
+    "t": 16,
+    "r": 16,
+    "b": 16
+   },
+   "bytes_t4": 545
+  },
+  {
+   "name": "dot7",
+   "w": 7,
+   "h": 7,
+   "slice": null,
+   "bytes_t4": 25
+  },
+  {
+   "name": "dot4",
+   "w": 4,
+   "h": 4,
+   "slice": null,
+   "bytes_t4": 8
+  },
+  {
+   "name": "btn-cross",
+   "w": 15,
+   "h": 15,
+   "slice": null,
+   "bytes_t4": 113
+  },
+  {
+   "name": "btn-circle",
+   "w": 15,
+   "h": 15,
+   "slice": null,
+   "bytes_t4": 113
+  },
+  {
+   "name": "btn-triangle",
+   "w": 15,
+   "h": 15,
+   "slice": null,
+   "bytes_t4": 113
+  },
+  {
+   "name": "btn-square",
+   "w": 15,
+   "h": 15,
+   "slice": null,
+   "bytes_t4": 113
+  },
+  {
+   "name": "battery",
+   "w": 16,
+   "h": 10,
+   "slice": null,
+   "bytes_t4": 80
+  },
+  {
+   "name": "bolt",
+   "w": 5,
+   "h": 7,
+   "slice": null,
+   "bytes_t4": 18
+  }
+ ],
+ "logo": {
+  "w": 114,
+  "h": 33,
+  "tex_h": 64
+ },
+ "faces": {
+  "body": {
+   "rows_used": 62
+  },
+  "title": {
+   "rows_used": 104
+  }
+ }
+}
