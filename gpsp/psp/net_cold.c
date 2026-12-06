@@ -179,17 +179,32 @@ NC_CODE void rooms_relaunch(void)
    sctrlKernelLoadExecVSHMs2(eboot, &param);
 }
 
-/* ---- Settings > Wireless > Network ---------------------------------------------
- * The row's value: the chosen saved connection (or USB (via PC)), else the
- * first saved one, which Open rooms takes, else "none saved". */
-static const char s_none[] NC_RO = "none saved";
+/* ---- the saved connections, and Settings > Wireless > Network ------------------
+ * mgnet_pick knows the XMB's saved slots only after a visit's read
+ * (mgnet_pick(sel, 0)); a pick before it sees none. */
+NC_CODE int net_first_saved(void)
+{
+   mgnet_pick(0, 0);
+   return mgnet_pick(0, 1);
+}
+
+/* The row's step: the Online page's picker after its visit read. */
+NC_CODE int ui_network_step(int wifi, int dir)
+{
+   mgnet_pick_saved(wifi, 0);
+   return mgnet_pick_saved(wifi, dir);
+}
+
+/* The row's value: the chosen saved connection (or USB (via PC)); with none
+ * chosen, "first saved" (what Open rooms takes; read on a step, not every
+ * frame: a read with none saved loads a net module). */
+static const char s_first[] NC_RO = "first saved";
 NC_CODE const char *ui_network_value(char *v, unsigned n)
 {
-   int w = g_pcfg.online_wifi > 0 ? g_pcfg.online_wifi : mgnet_pick(0, 1);
-   if (w > 0)
-      mgnet_config_label(w, v, n);
+   if (g_pcfg.online_wifi > 0)
+      mgnet_config_label(g_pcfg.online_wifi, v, n);
    else
-      snprintf(v, n, "%s", s_none);
+      snprintf(v, n, "%s", s_first);
    return v;
 }
 

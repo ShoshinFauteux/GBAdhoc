@@ -2451,7 +2451,7 @@ static void settings_adjust(int id, int dir)
 #ifdef GBADHOC_ONLINE
    if (id == SET_NETWORK)
    {
-      g_pcfg.online_wifi = mgnet_pick_saved(g_pcfg.online_wifi, dir);
+      g_pcfg.online_wifi = ui_network_step(g_pcfg.online_wifi, dir);
       g_settings_dirty = 1;
       return;
    }

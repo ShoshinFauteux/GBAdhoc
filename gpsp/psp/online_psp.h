@@ -65,6 +65,10 @@ int  online_net_is_up(int wifi);
 int  online_net_other_used(int wifi);
 void rooms_relaunch(void);
 void rooms_mark(void);
+/* net_cold.c: the first saved Wi-Fi connection, the slots read first (0 =
+ * none); the Settings row's step (the Online picker, after a visit's read) */
+int  net_first_saved(void);
+int  ui_network_step(int wifi, int dir);
 /* prx_load's path (192 bytes) for the choice `wifi`: wifi_fmt
  * ("%s/gbadhoc_online.prx"), or the USB build "%s/gbadhoc_usbnet.prx" for
  * USB (via PC).  Out of line, so prx_load keeps its size and the session

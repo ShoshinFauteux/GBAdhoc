@@ -251,23 +251,25 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
     * room-list socket, in the online module's USB build), else the first
     * saved Wi-Fi one.  Never USB unasked: mgnet_pick, not the Online
     * picker's mgnet_pick_saved, which offers USB when nothing is saved.
-    * With none saved, the No Wi-Fi screen offers USB (OL_BR_SWITCH). */
-   wifi = g_pcfg.online_wifi > 0 ? g_pcfg.online_wifi : mgnet_pick(0, 1);
-   while (wifi <= 0)
-   {
-      act = rooms_loop(0, OL_BR_NOWIFI, NULL, NULL, 0, &o);
-      if (act == OL_BR_SWITCH)
-         wifi = OL_NET_USB;
-      else if (act == OL_BR_RETRY)
-         wifi = mgnet_pick(0, 1);
-      else
-         return 0;
-   }
-   ui_rooms_wifi(wifi);
+    * With none saved, the No Wi-Fi screen offers USB (OL_BR_SWITCH).
+    * net_first_saved reads the slots first (mgnet_pick knows them only
+    * after a visit's read). */
+   wifi = g_pcfg.online_wifi > 0 ? g_pcfg.online_wifi : net_first_saved();
    /* this console, with no game yet: the build stamp and the nickname */
    online_psp_ident(NULL, s_empty, s_empty, 1, 0);
    for (;;)
    {
+      while (wifi <= 0)
+      {
+         act = rooms_loop(0, OL_BR_NOWIFI, NULL, NULL, 0, &o);
+         if (act == OL_BR_SWITCH)
+            wifi = OL_NET_USB;
+         else if (act == OL_BR_RETRY)
+            wifi = net_first_saved();
+         else
+            return 0;
+      }
+      ui_rooms_wifi(wifi);
       if (online_net_other_used(wifi))
          rooms_relaunch();             /* the other transport: a fresh process */
       ui_rooms_pad(1);
@@ -284,13 +286,9 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
           : rooms_loop(0, OL_BR_WIFIFAIL, why, NULL, wifi == OL_NET_USB, &o);
       if (act == OL_BR_SWITCH)
       {
-         /* Use Wi-Fi instead (the first saved) / Use USB instead */
-         int other = wifi == OL_NET_USB ? mgnet_pick(0, 1) : OL_NET_USB;
-         if (other > 0)
-         {
-            wifi = other;
-            ui_rooms_wifi(wifi);
-         }
+         /* Use Wi-Fi instead (the first saved; none: the No Wi-Fi screen,
+          * which offers USB again) / Use USB instead */
+         wifi = wifi == OL_NET_USB ? net_first_saved() : OL_NET_USB;
          continue;
       }
       if (act != OL_BR_RETRY)
