@@ -70,7 +70,13 @@ int sceNetApctlConnect(int slot) { assert(apctl_ready);if(!profiles[slot].exists
 int sceNetApctlDisconnect(void) { connected_slot=0;return 0; }
 static int never_ip, cancel_polls;   /* HW-1 r4-L3: an AP that never answers */
 int sceNetApctlGetState(int *s) { *s=connected_slot&&!never_ip?PSP_NET_APCTL_STATE_GOT_IP:PSP_NET_APCTL_STATE_DISCONNECTED;return 0; }
-static int cancel_on_third(void) { return ++cancel_polls >= 3; }
+/* The hook answers "cancel" on its cancel_at-th call (0: never). */
+static int cancel_at;
+static int cancel_hook(void) { ++cancel_polls; return cancel_at && cancel_polls >= cancel_at; }
+/* Since 458aa95e the bring-up asks the hook once after each rung (mod_common,
+ * mod_inet, net_init, inet_init, apctl_init, apctl_connect) -- the WLAN switch
+ * reads on at once here -- then once per association poll. */
+#define MG_RUNG_POLLS 6
 int sceNetApctlGetInfo(int code,union SceNetApctlInfo *info) { (void)code;strcpy(info->ip,"192.168.1.20");return 0; }
 unsigned sceKernelGetSystemTimeLow(void) { return fake_us; }
 int sceKernelDelayThread(SceUInt delay) { fake_us += delay;return 0; }
@@ -222,17 +228,25 @@ int main(void)
       assert(mgnet_wifi_up(1, 0) == MGNET_ERR_CONNECT);
       assert(mgnet_last_sce() == 0x80410A0Bu && !strcmp(mgnet_stage(), "apctl_connect"));
       assert(!common_loaded && !apctl_ready);
-      /* HW-1 r4-L3: the cancel hook (online play's LINKING screen) ends the
-       * association wait as a failure with everything unwound; a connection
-       * that is up at the first look never asks it. */
-      reset(); add(1, "Home", "Home", 0); cancel_polls = 0;
-      mgnet_set_cancel(cancel_on_third);
-      assert(mgnet_wifi_up(1, 0) == MGNET_OK && cancel_polls == 0);
+      /* HW-1 r4-L3 + 458aa95e: the cancel hook (the LINKING screen, Open
+       * rooms, Find a match) is asked between every rung and in the
+       * association wait; a "cancel" ends the bring-up as a failure with
+       * everything unwound.  A hook that never cancels is asked once per rung
+       * and the connection that is up at the first look succeeds. */
+      mgnet_set_cancel(cancel_hook);
+      reset(); add(1, "Home", "Home", 0); cancel_polls = 0; cancel_at = 0;
+      assert(mgnet_wifi_up(1, 0) == MGNET_OK && cancel_polls == MG_RUNG_POLLS);
       mgnet_wifi_down();
-      reset(); add(1, "Home", "Home", 0); never_ip = 1; cancel_polls = 0;
+      /* cancelled at a rung (the third: after net_init) */
+      reset(); add(1, "Home", "Home", 0); cancel_polls = 0; cancel_at = 3;
       assert(mgnet_wifi_up(1, 0) == MGNET_ERR_CANCELLED && cancel_polls == 3);
       assert(!strcmp(mgnet_stage(), "cancelled") && !common_loaded && !apctl_ready);
-      never_ip = 0;
+      /* cancelled in the association wait (its third poll) */
+      reset(); add(1, "Home", "Home", 0); never_ip = 1; cancel_polls = 0;
+      cancel_at = MG_RUNG_POLLS + 3;
+      assert(mgnet_wifi_up(1, 0) == MGNET_ERR_CANCELLED && cancel_polls == MG_RUNG_POLLS + 3);
+      assert(!strcmp(mgnet_stage(), "cancelled") && !common_loaded && !apctl_ready);
+      never_ip = 0; cancel_at = 0;
       mgnet_set_cancel(NULL);
    }
 
