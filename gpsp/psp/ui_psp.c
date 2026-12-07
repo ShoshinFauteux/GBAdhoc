@@ -3050,11 +3050,12 @@ static void set_page(int c, int cur)
                   k == c ? 255 : 70);
    }
    /* Eight rows (Wireless) close up to an 18 px pitch and a 19 px band, so
-    * the info line keeps its place (owner, 2026-12-06). */
+    * the info line keeps its place (owner, 2026-12-06); nine (Wireless with
+    * Network) start 14 px higher at the same pitch. */
    for (i = 0; i < n; i++)
    {
       int rid = set_cat_first[c] + i, ren = set_row_enabled(rid);
-      set_item(SET_ROW_Y0 + i * (n > 7 ? 18 : SET_PITCH), cur == i, ren,
+      set_item(SET_ROW_Y0 - (n > 8 ? 14 : 0) + i * (n > 7 ? 18 : SET_PITCH), cur == i, ren,
                rid == SET_GBPAL && pcfg_display_console() != FE_CONSOLE_GBA
                   ? "GB palette" : set_label[rid],
                set_value(rid, v, sizeof(v)),
@@ -5074,9 +5075,9 @@ static ui_action mm_act(const online_mm_out *out)
    return UI_ACT_NONE;
 }
 
-/* 48 B less with SET_NETWORK (set_value and its neighbours grew 48 B in
- * front of ui_capturing; claude/release-next) */
-#define UI_MM_PAD 176
+/* 72 B less with SET_NETWORK (set_value and its neighbours grew 48 B, the
+ * nine-row Wireless page 24 B, in front of ui_capturing; claude/release-next) */
+#define UI_MM_PAD 152
 static ui_action screen_mm(unsigned edges)
 {
    char net[48];

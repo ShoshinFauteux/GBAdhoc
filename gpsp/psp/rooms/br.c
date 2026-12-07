@@ -1319,7 +1319,9 @@ void br_screen(const online_br_in *in, int which, const char *why, online_br_out
                        : sw ? "The PSP's WLAN switch is off."
                        : ap ? "The PSP could not join its saved network."
                        : why && why[0] ? why : "The connection did not come up.";
+   const int used = why && strstr(why, "was used") != NULL;   /* one transport per process */
    const char *l2 = which == OL_BR_NOWIFI ? "Infrastructure Mode. Then open this again."
+                  : used ? "Exit GBAdhoc and start it again to switch."
                   : usb ? "Plug in the cable and start GBAdhoc Link on the PC."
                   : sw ? "Turn it on, then try again."
                        : "Check that the network is in range, then try again.";
