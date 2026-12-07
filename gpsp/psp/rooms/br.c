@@ -65,7 +65,7 @@ extern const online_ui2 *g_ol_ui2;
 #define LIST_BOT 242
 
 enum { BR_L_WAIT, BR_L_OK, BR_L_NONE };
-enum { BM_NONE, BM_SHEET, BM_VERSION, BM_NOGAME, BM_SERVER };
+enum { BM_NONE, BM_SHEET, BM_VERSION, BM_NOGAME, BM_SERVER, BM_HOST, BM_HSHEET };
 
 typedef struct
 {
@@ -125,6 +125,9 @@ static struct
    char     ver[24];            /* this PSP's version (VERSION.txt) */
    int      light;
    int      usb;                /* v10: the list came up over USB (via PC) */
+   /* v11: Host a game -- this PSP's games that link, the pick, its link type */
+   int16_t  hlist[BR_ROMS];
+   int      hn, hsel, htop, hcable;
 } B;
 
 /* tokens.json colour.night / colour.day, RGB565 (as mm.c's) */
@@ -1365,6 +1368,165 @@ static const char *const H_SHEET[] = { "\x81", "Join", "\x80", "Back", "\x85\x86
 static const char *const H_EMPTY[] = { "\x81", "Select", "\x82", "Refresh", "\x80", "Go offline" };
 static const char *const H_WAIT[] = { "\x80", "Go offline" };
 
+/* ---- Host a game (v11) -----------------------------------------------------------
+ * This PSP's games that link (a GB / GBC game by Link Cable; a GBA game the
+ * link table knows: Link Cable, Wireless Adapter or either), picked, its link
+ * type chosen, then booted as a join is: the online module keeps the pick
+ * with no room code (online_gw.pick), and the first menu frame after the
+ * boot is today's Host (Create room), so the room is made and announced as
+ * from the game's own Online screen. */
+static const char *const H_HOST[] = { "\x81", "Select", "\x80", "Back", "\x87\x88", "Move" };
+static const char *const H_HSHEET[] = { "\x81", "Host", "\x80", "Back", "\x85\x86", "Link type" };
+
+static int host_mode(int r)
+{
+   if (B.rom[r].console != 0)
+      return LINK_CABLE;                    /* GB / GBC: the Link Cable */
+   return link_game_mode(B.rom[r].code);    /* -1: not a game that links */
+}
+
+static void host_build(void)
+{
+   int i;
+   B.hn = 0;
+   for (i = 0; i < B.nrom && B.hn < BR_ROMS; i++)
+      if (host_mode(i) >= 0)
+         B.hlist[B.hn++] = (int16_t)i;
+   if (B.hsel >= B.hn)
+      B.hsel = B.hn ? B.hn - 1 : 0;
+}
+
+static void host_open(void)
+{
+   B.modal = BM_HOST;
+   B.hsel = B.htop = 0;
+   B.msel = 0;
+   host_build();
+   evt("br_host_open games=%d", B.hn);
+}
+
+static void host_out(online_br_out *out)
+{
+   int r = B.hlist[B.hsel];
+   char w[64], code[5];
+   memcpy(code, B.rom[r].code, 4);
+   code[4] = 0;
+   out->act = OL_BR_BOOT;
+   snprintf(out->rom, sizeof(out->rom), "%s", rom_name(r));
+   out->console = B.rom[r].console;
+   out->code[0] = 0;                          /* no room: a host */
+   out->mode = B.hcable ? 0 : 1;
+   out->host[0] = 0;
+   memcpy(out->game, code, 5);
+   g_gw->pick("", "", code, out->mode, stem(rom_name(r), w, sizeof(w)));
+   evt("br_host rom=\"%s\" console=%d mode=%u", out->rom, out->console, (unsigned)out->mode);
+   B.modal = BM_NONE;
+}
+
+static void host_frame(const online_br_in *in, online_br_out *out)
+{
+   int i, y, r, m;
+   char g[64], a[96];
+   host_build();                              /* the walk may still be finding games */
+   r = B.hn ? B.hlist[B.hsel] : -1;
+   m = r >= 0 ? host_mode(r) : -1;
+   /* ---- input ---- */
+   if (B.modal == BM_HOST)
+   {
+      if (E(K_O))
+         B.modal = BM_NONE;
+      else if (B.hn)
+      {
+         if (E(K_UP))
+            B.hsel = (B.hsel + B.hn - 1) % B.hn;
+         if (E(K_DOWN))
+            B.hsel = (B.hsel + 1) % B.hn;
+         if (E(K_X))
+         {
+            r = B.hlist[B.hsel];
+            m = host_mode(r);
+            B.hcable = m != LINK_ADAPTER;         /* either way: Link Cable first */
+            B.msel = 0;
+            B.modal = BM_HSHEET;
+         }
+      }
+   }
+   else
+   {
+      if (E(K_LEFT | K_RIGHT) && m == LINK_BOTH)
+         B.hcable = !B.hcable;
+      if (E(K_UP | K_DOWN))
+         B.msel = !B.msel;
+      if (E(K_O) || (E(K_X) && B.msel == 1))
+         B.modal = BM_HOST;
+      else if (E(K_X))
+      {
+         host_out(out);
+         return;
+      }
+   }
+   if (!B.modal)
+      return;                                 /* back to the rooms next frame */
+   /* ---- drawing: the list's ground, this PSP's games ---- */
+   UI2.picture(3, B.light, 0, 0, 480, 272, 255);
+   head(K->ok, in->net);
+   section(TOP, "Host a game", B.hn);
+   if (B.hsel * ROW_H - B.htop > LIST_BOT - TOP - 19 - ROW_H)
+      B.htop = B.hsel * ROW_H - (LIST_BOT - TOP - 19 - ROW_H);
+   if (B.hsel * ROW_H < B.htop)
+      B.htop = B.hsel * ROW_H;
+   for (i = 0; i < B.hn; i++)
+   {
+      int ri = B.hlist[i], mi = host_mode(ri);
+      y = TOP + 19 + i * ROW_H - B.htop;
+      if (y < TOP + 19 || y + ROW_H > LIST_BOT + 2)
+         continue;
+      if (i == B.hsel && B.modal == BM_HOST)
+      {
+         UI2.box(UIP_BAND, 0, y, LIST_W, ROW_H, K->card, 255);
+         UI.rect(0, y, 3, ROW_H, K->ink, 255);
+      }
+      stem(rom_name(ri), g, sizeof(g));
+      cover(20, y + 3, 28, g, 255);
+      fit_name(g, 288 - 56);
+      UI.text(56, y, g, K->ink);
+      UI.text(56, y + 15, mi == LINK_BOTH ? "Link Cable or Wireless Adapter"
+                          : mi == LINK_ADAPTER ? "Wireless Adapter" : "Link Cable", K->ink2);
+   }
+   UI.rect(DIV_X, 44, 2, 198, K->card, 255);
+   moon();
+   if (!B.hn)
+   {
+      text_center(150, 104, B.scan ? "None of the games on this PSP link."
+                                   : "Looking at the games on this PSP...", K->ink2);
+      hints(H_HOST, 2, 1, NULL);
+      return;
+   }
+   if (B.modal == BM_HOST)
+   {
+      hints(H_HOST, 3, 1, NULL);
+      return;
+   }
+   /* the sheet: the game, its link type, your save, Host / Not now */
+   dialog(40, 52, 400, 170);
+   stem(rom_name(r), g, sizeof(g));
+   snprintf(a, sizeof(a), "Host %s", g);
+   fit_name(a, 400 - 32);
+   UI.text_hd(56, 62, a, K->ink);
+   cover(56, 96, 36, g, 255);
+   UI.text(108, 92, "Link type", K->ink3);
+   snprintf(a, sizeof(a), m == LINK_BOTH ? "\x85 %s \x86" : "%s",
+            B.hcable ? "Link Cable" : "Wireless Adapter");
+   UI.text(190, 92, a, K->ink);
+   UI.text(108, 110, "Your save", K->ink3);
+   save_line(r, a, sizeof(a));
+   UI.text(190, 110, a, K->ink);
+   UI.text(108, 128, "Others see the room once the game is up.", K->ink3);
+   i = pill(56, 182, "Host", 1, 1, B.msel == 0);
+   pill(56 + i + 12, 182, "Not now", 0, 0, B.msel == 1);
+   hints(H_HSHEET, m == LINK_BOTH ? 3 : 2, 1, NULL);
+}
+
 void br_frame(const online_br_in *in, online_br_out *out)
 {
    const br_room *R;
@@ -1382,6 +1544,11 @@ void br_frame(const online_br_in *in, online_br_out *out)
    poll(out);
    if (out->act)
       return;
+   if (B.modal == BM_HOST || B.modal == BM_HSHEET)
+   {
+      host_frame(in, out);
+      return;
+   }
    empty = B.lst == BR_L_OK && !B.nroom;
    R = B.nroom ? &B.room[B.order[B.sel]] : NULL;
    /* ---- input ---- */
@@ -1432,7 +1599,7 @@ void br_frame(const online_br_in *in, online_br_out *out)
       if (E(K_O) || (E(K_X) && B.msel == 1))
          out->act = OL_BR_OFFLINE;
       else if (E(K_X) || E(K_TRI))
-         out->act = OL_BR_HOST;
+         host_open();
       else if (E(K_SQ) && !B.req_live)
          list_ask();
    }
@@ -1441,7 +1608,7 @@ void br_frame(const online_br_in *in, online_br_out *out)
       if (E(K_O))
          out->act = OL_BR_OFFLINE;
       else if (E(K_TRI))
-         out->act = OL_BR_HOST;
+         host_open();
       else if (E(K_SQ) && !B.req_live)
          list_ask();
       if (B.nroom)

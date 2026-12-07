@@ -5067,7 +5067,10 @@ static ui_action mm_act(const online_mm_out *out)
       else
          g_ol_random = 1;
       online_psp_mm_ticket(out->ticket);
-      g_host_cable = ui_online_cable();
+      /* a host Open rooms booted says its link type ('C' / 'A'); else the
+       * Online page's */
+      g_host_cable = out->act == OL_MM_HOST && out->code[0] ? out->code[0] == 'C'
+                                                            : ui_online_cable();
       snprintf(g_join_group, sizeof(g_join_group), "%s", g_pcfg.group);
       screen_to(SCR_MENU);
       return g_ol_req == 1 ? UI_ACT_NET_HOST : UI_ACT_NET_JOIN;

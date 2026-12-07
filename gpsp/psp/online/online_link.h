@@ -31,7 +31,7 @@
 #define OL_MAGIC_HOST 0x474F4C48u   /* 'GOLH' */
 #define OL_MAGIC_API  0x474F4C41u   /* 'GOLA' */
 /* Bump on ANY change to either table or to the semantics of a call. */
-#define OL_VERSION    10u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
+#define OL_VERSION    11u   /* 3: room[16] (invite codes), api.slot; the host chip/toast. 4: both (beta.4 fix 1).
                               5: host.cancel (HW-1 r4-L3: the LINKING screen's O cancel).
                               6: api.side_* (the link session's side lane online).
                               7: matchmaking: link.ui, link.mm (the v6 tables keep
@@ -46,7 +46,11 @@
                               10: both 9s together (claude/release-next): the
                                  Open rooms tables and link.dir/USB mode in one
                                  EBOOT and its three user modules; online_br_in.usb
-                                 (Open rooms over USB (via PC)) */
+                                 (Open rooms over USB (via PC))
+                              11: hosting from Open rooms: online_gw.pick with an
+                                 empty code = host (game, mode); the first menu
+                                 frame then answers OL_MM_HOST with code "C" or
+                                 "A" (the link type) */
 #define OL_ERR_ABI    (-0x4F4C)
 
 /* v9: online_cfg.wifi's value for Network: USB (via PC), above the XMB's ten

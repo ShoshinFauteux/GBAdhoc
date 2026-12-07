@@ -119,6 +119,20 @@ The pick, the boot and the join keep the same module, so the game links over USB
   fires (its own 30 s limit applies). Verified in PPSSPP with a test-only stall at each rung
   (`ROOMS_STALL_TEST`, never in a shipped build).
 
+## 2d. Hosting from Open rooms (ABI v11)
+
+Triangle (or the empty list's "Host a game") lists this PSP's games that link: a GB / GBC game by
+Link Cable, a GBA game the link table knows (`link_games.h`: Link Cable, Wireless Adapter or
+either). X opens the sheet: the game, its link type (LEFT / RIGHT when it has both; Link Cable
+first), your save. Host boots the game exactly as a join does; the online module keeps the pick
+with no room code (`online_gw.pick`), and the first menu frame after the boot is today's Host
+(`OL_MM_HOST`, its link type in `code`: "C" / "A"), so the room is created and announced as
+from the game's own Online screen, and other PSPs see it in Open rooms. The loading chip says
+"Hosting a room"; in the game the chip is the plain online one ("Online ABCD  waiting"). The
+EBOOT's part is one condition in `mm_act` (the link type), 40 B in the frontend tail's cold
+section. PPSSPP: host from Open rooms on one instance, join that room from Open rooms on the
+other, the cable link starts on both.
+
 ## 3. Memory and layout
 
 * **Boot heap unchanged**: PSP-1000 release 11,146,652 B, lab 10,499,484 B. No new boot reservation.
@@ -144,8 +158,6 @@ The pick, the boot and the join keep the same module, so the game links over USB
 
 ## 5. Limits
 
-* Hosting from Open rooms (Triangle, "Host a game") tells the player how to host from a game
-  (Wireless > Online > Create room); it does not yet boot a game to host.
 * "N in quick match" is not shown: the gateway counts quick-match tickets per link group, and the
   list asks with no game.
 * PPSSPP cannot relaunch an EBOOT, so the way back to Open rooms after Quit Game is a hardware check.

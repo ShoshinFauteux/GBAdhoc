@@ -492,7 +492,7 @@ void mm_rooms_pick(const char *code, const char *host, const char *game, int mod
  * rooms (NULL otherwise: the chip keeps its own words). */
 const char *mm_rooms_host(void)
 {
-   return M.from_rooms ? M.r_host : NULL;
+   return M.from_rooms && M.r_code[0] ? M.r_host : NULL;   /* a host's: the plain chip */
 }
 
 static int gen3_group(const char *code);
@@ -1099,10 +1099,13 @@ int mm_rooms_loading(int light, int shown, int draw)
    if (!draw)
       return 1;
    K = light ? &INK_DAY : &INK_NIGHT;
-   snprintf(a, sizeof(a), "Joining %s " DOT " %s", M.r_code, M.r_host);
+   if (!M.r_code[0])
+      snprintf(a, sizeof(a), "%s", "Hosting a room");
+   else
+      snprintf(a, sizeof(a), "Joining %s " DOT " %s", M.r_code, M.r_host);
    /* a long name (the wire allows 20 bytes) is cut with "...", so the chip
     * stays within 250 px of text; the code is never cut */
-   for (k = (int)strlen(M.r_host) - 1; k >= 1 && UI.text_w(a) > 250; k--)
+   for (k = (int)strlen(M.r_host) - 1; M.r_code[0] && k >= 1 && UI.text_w(a) > 250; k--)
       snprintf(a, sizeof(a), "Joining %s " DOT " %.*s...", M.r_code, k, M.r_host);
    w = 7 + 7 + 5 + UI.text_w(a) + 8;
    framed(UIP_ROUND3, UIP_ROUND3_LINE, 460 - w, 38, w, 20, K->panel, 240, K->line2, 255);
@@ -1197,10 +1200,18 @@ void mm_frame(const online_mm_in *in, online_mm_out *out)
    if (M.scr == S_AUTO)
    {
       /* Open rooms' pick, right after the boot: today's Join, nothing drawn
-       * (the EBOOT's LINKING screen follows at once) */
+       * (the EBOOT's LINKING screen follows at once); a pick with no code is
+       * a game to host: today's Host (Create room), its link type in code */
       M.scr = S_LIST;
       out->crumb = "";
-      act_join(out, M.r_code);
+      if (M.r_code[0])
+         act_join(out, M.r_code);
+      else
+      {
+         out->act = OL_MM_HOST;
+         out->code[0] = M.r_mode == 1 ? 'A' : 'C';
+         evt("mm_rooms_host game=%s mode=%d", M.r_game, M.r_mode);
+      }
       return;
    }
    if (M.rcard && M.modal)
