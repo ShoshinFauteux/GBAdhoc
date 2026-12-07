@@ -196,7 +196,9 @@ RS_DRAW static void rooms_draw_enter(void)
 /* The bring-up's cancel poll (online_psp_cancel_hook): a frame, and O. */
 static int rooms_cancel_poll(void)
 {
-   unsigned edges = ui_rooms_pad(0);
+   unsigned edges;
+   rooms_guard_beat();                 /* the main thread is alive (net_cold.c) */
+   edges = ui_rooms_pad(0);
    rooms_draw_enter();
    return (edges & (PSP_CTRL_CIRCLE | 0x80000000u)) != 0 || ui_rooms_quit();
 }
@@ -246,6 +248,7 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
 {
    online_br_out o;
    char net[48], why[64];
+   const char *stalled = rooms_stall_why();
    int rc, wifi, act;
    /* a saved connection: the Online page's (USB (via PC) included: the same
     * room-list socket, in the online module's USB build), else the first
@@ -267,21 +270,41 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
          else if (act == OL_BR_RETRY)
             wifi = net_first_saved();
          else
+         {
+            if (!ui_rooms_quit())
+               rooms_leave();
             return 0;
+         }
       }
       ui_rooms_wifi(wifi);
-      if (online_net_other_used(wifi))
-         rooms_relaunch();             /* the other transport: a fresh process */
-      ui_rooms_pad(1);
-      rooms_draw_enter();
-      pwr_hold(s_net);
-      online_psp_cancel_hook(rooms_cancel_poll);
-      rc = online_psp_mm_open(wifi, 0);
-      online_psp_cancel_hook(NULL);
-      pwr_release();
-      if (rc == 0)
-         break;
-      snprintf(why, sizeof(why), "%s", online_psp_why());
+      /* A bring-up runs only in a process that has not used the network
+       * (net_cold.c): the PSP's net stack is not brought up twice in one, and
+       * USB and Wi-Fi never share one.  Retry, a switch or a second visit
+       * relaunch straight back here (the Network choice saved). */
+      if (!stalled && rooms_net_used())
+         rooms_relaunch();
+      if (stalled)
+      {
+         /* the last process's bring-up never came back: say so first */
+         snprintf(why, sizeof(why), "%s", stalled);
+         stalled = NULL;
+         rc = -1;
+      }
+      else
+      {
+         ui_rooms_pad(1);
+         rooms_draw_enter();
+         pwr_hold(s_net);
+         online_psp_cancel_hook(rooms_cancel_poll);
+         rooms_guard_begin();
+         rc = online_psp_mm_open(wifi, 0);
+         rooms_guard_end();
+         online_psp_cancel_hook(NULL);
+         pwr_release();
+         if (rc == 0)
+            break;
+         snprintf(why, sizeof(why), "%s", online_psp_why());
+      }
       act = !strcmp(why, s_cancelled) || ui_rooms_quit() ? OL_BR_OFFLINE
           : rooms_loop(0, OL_BR_WIFIFAIL, why, NULL, wifi == OL_NET_USB, &o);
       if (act == OL_BR_SWITCH)
@@ -294,6 +317,8 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
       if (act != OL_BR_RETRY)
       {
          ui_rooms_pad(1);
+         if (!ui_rooms_quit())
+            rooms_leave();             /* the network was tried: a fresh list */
          return 0;
       }
    }
@@ -304,6 +329,8 @@ int rooms_run(const char *rom_dir, char *out, size_t out_sz, int *console_out)
    {
       online_psp_mm_close();           /* offline again, said once */
       osd_toast(act == OL_BR_HOST ? s_hostmsg : act ? s_offline : s_slept);
+      if (!ui_rooms_quit())
+         rooms_leave();                /* and back in a fresh process */
       return 0;
    }
    /* the boot: Wi-Fi, the online module and the room stay up; the way back

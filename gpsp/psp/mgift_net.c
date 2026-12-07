@@ -190,6 +190,17 @@ static int fail(int rc, const char *where, unsigned sce)
    return rc;
 }
 
+/* Between every rung of the bring-up, not only while the association is
+ * awaited: the caller's poll draws a frame (Open rooms' "Going online" moves)
+ * and O cancels; each call is also the heartbeat Open rooms' bring-up guard
+ * watches (net_cold.c).  A rung that blocks inside the firmware stops both,
+ * which is what the guard is for. */
+#define STEP_POLL()                                                        \
+   do {                                                                    \
+      if (g_mgnet_cancel && g_mgnet_cancel())                              \
+         return fail(MGNET_ERR_CANCELLED, "cancelled", 0);                 \
+   } while (0)
+
 int mgnet_wifi_up(int conf, unsigned timeout_us)
 {
    int rc, state;
@@ -208,18 +219,20 @@ int mgnet_wifi_up(int conf, unsigned timeout_us)
       /* transport_adhoc.c; weak, so a host test of this file links alone. */
       extern volatile int gbadhoc_net_touched __attribute__((weak));
       if (&gbadhoc_net_touched)
-         gbadhoc_net_touched = 1;
+         gbadhoc_net_touched |= 1;          /* net_cold.c keeps other bits in it */
    }
    rc = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
    if (rc < 0)
       return fail(MGNET_ERR_MODULES, "mod_common", (unsigned)rc);
    N.progress = ST_MOD_COMMON;
+   STEP_POLL();
 
    stage("mod_inet");
    rc = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
    if (rc < 0)
       return fail(MGNET_ERR_MODULES, "mod_inet", (unsigned)rc);
    N.progress = ST_MOD_INET;
+   STEP_POLL();
 
    /* The WLAN switch, read only once the modules are loaded and waited for:
     * a PSP Go read 0 about 0.4 s after its net modules loaded, with the
@@ -231,6 +244,7 @@ int mgnet_wifi_up(int conf, unsigned timeout_us)
       {
          if ((unsigned)sceKernelGetSystemTimeLow() - t0 >= 5000000u)
             return fail(MGNET_ERR_WLAN_OFF, "wlan_switch", 0);
+         STEP_POLL();
          sceKernelDelayThread(100000);
       }
    }
@@ -241,18 +255,21 @@ int mgnet_wifi_up(int conf, unsigned timeout_us)
    if (rc < 0)
       return fail(MGNET_ERR_NET_INIT, "net_init", (unsigned)rc);
    N.progress = ST_NET;
+   STEP_POLL();
 
    stage("inet_init");
    rc = sceNetInetInit();
    if (rc < 0)
       return fail(MGNET_ERR_INET_INIT, "inet_init", (unsigned)rc);
    N.progress = ST_INET;
+   STEP_POLL();
 
    stage("apctl_init");
    rc = sceNetApctlInit(MGNET_APCTL_STACK, MGNET_APCTL_PRIO);
    if (rc < 0)
       return fail(MGNET_ERR_APCTL_INIT, "apctl_init", (unsigned)rc);
    N.progress = ST_APCTL;
+   STEP_POLL();
 
    /* Automatic means this exact open hotspot, not the first saved network.
     * Initialize the network stack before reading/writing its parameters. */
@@ -267,6 +284,7 @@ int mgnet_wifi_up(int conf, unsigned timeout_us)
    rc = sceNetApctlConnect(conf);
    if (rc < 0)
       return fail(MGNET_ERR_CONNECT, "apctl_connect", (unsigned)rc);
+   STEP_POLL();
 
    /* Poll rather than take a handler: the handler runs on apctl's own thread,
     * and the adhoc driver's rule is that library-thread callbacks may only

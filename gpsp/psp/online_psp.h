@@ -68,6 +68,16 @@ void rooms_mark(void);
 /* net_cold.c: the first saved Wi-Fi connection, the slots read first (0 =
  * none); the Settings row's step (the Online picker, after a visit's read) */
 int  net_first_saved(void);
+/* net_cold.c, Open rooms' way in and out: 1 = this process used the network;
+ * leaving relaunches into the game list after it did (returns only if the
+ * LoadExec did not happen); the bring-up guard's begin / heartbeat / end; the
+ * reason to show when the last process's bring-up was cut by the guard */
+int  rooms_net_used(void);
+void rooms_leave(void);
+void rooms_guard_begin(void);
+void rooms_guard_beat(void);
+void rooms_guard_end(void);
+const char *rooms_stall_why(void);
 int  ui_network_step(int wifi, int dir);
 /* prx_load's path (192 bytes) for the choice `wifi`: wifi_fmt
  * ("%s/gbadhoc_online.prx"), or the USB build "%s/gbadhoc_usbnet.prx" for

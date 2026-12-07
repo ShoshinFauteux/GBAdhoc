@@ -125,7 +125,7 @@ compiled in, and the check costs about 30 malloc/free probes once per quit.
 | `config`: `quick_return = 0` in CONFIG.INI | the kill switch (default 1) |
 | `build`: `GPSP_INPROC_RETURN=0` | compile-time kill switch |
 | `variant` | baked single-ROM installs have no browser to return to |
-| `wireless`: any network module was ever loaded (ad-hoc host/join/scan, Mystery Gift, the GB link), or USB (via PC) was chosen (`psp/net_cold.c`: its kernel module and the USB stack are not something this proves it can unload either) | the firmware's net modules, their threads and the heap they touched are not something this proves it can unload |
+| `wireless`: any network module was ever loaded (ad-hoc host/join/scan, Mystery Gift, the GB link), or USB (via PC) was chosen (`psp/net_cold.c`: its kernel module and the USB stack are not something this proves it can unload either); Open rooms keeps the same rule on its own way in and out (`docs/OPEN-ROOMS.md` 2c) | the firmware's net modules, their threads and the heap they touched are not something this proves it can unload |
 | `guest_fault`: `badjump_recoveries > 0` | a contained guest fault: do not reuse the process |
 | `me_watchdog`: the ME's watchdog declared it dead | the second core's state is unknown |
 | `standby`: the console slept during this process | sleep invalidates handles and parks the ME; not proven in-process |

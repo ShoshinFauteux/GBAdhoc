@@ -104,6 +104,21 @@ The pick, the boot and the join keep the same module, so the game links over USB
   relaunches the EBOOT straight back into Open rooms (`rooms_relaunch`: the Network choice saved,
   the `.rooms-return` marker, argv "gamelist").
 
+## 2c. One bring-up per process, and the bring-up guard
+
+* The PSP's net stack is brought up once per process (`docs/INPROC-RETURN.md`, "wireless"). Leaving
+  Open rooms after it used the network (Back, Host, a failure card's Back) relaunches into the game
+  list (`net_cold.c rooms_leave`); R in a process that has used the network relaunches straight back
+  into Open rooms (`rooms_relaunch`). A second bring-up in one process hung on "Connecting"
+  (rc.next2, PSP Go).
+* "Going online" moves and O cancels between every rung of the Wi-Fi bring-up (`mgift_net.c
+  STEP_POLL`), not only while the association is awaited; each poll is the heartbeat of the
+  **bring-up guard** (the exit watchdog's thread, `net_cold.c`): 20 s with no heartbeat (a firmware
+  call that never returns), or 2 s with none and O held, relaunches into Open rooms, whose card then
+  says "Wi-Fi did not answer, GBAdhoc restarted". A slow association keeps polling, so it never
+  fires (its own 30 s limit applies). Verified in PPSSPP with a test-only stall at each rung
+  (`ROOMS_STALL_TEST`, never in a shipped build).
+
 ## 3. Memory and layout
 
 * **Boot heap unchanged**: PSP-1000 release 11,146,652 B, lab 10,499,484 B. No new boot reservation.
