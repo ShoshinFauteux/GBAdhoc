@@ -4,6 +4,7 @@
 # handoff_run; x2 §1).  They are the thing fe_priv.h's wrapper calls, not its callers.
 R1	psp/usb_handoff.c	*	handoff_run's own implementation (ADR-0053); reached only via the hijacked handoff_run
 R1	psp/lab_harness.c	*	lab build's lab_finish / ownership loss (x2 E3); reached via LAB_HANDOFF
+R1	psp/net_cold.c	sceKernelExitGame@exit_watch	the exit watchdog leaves from its own thread while main is wedged in a firmware call (HOME confirmed 15 s before); it drops the kernel power locks first (scePowerUnlock until refused), as FE_EXIT_GAME_STALL does, since pwr_release_all is main-only
 # (R4: both fe_evt-argument calls T11 knew of -- r6-B3's sceCtrlSetSamplingCycle and
 # sleep_sim's fe_host_sram_test_kill_handle -- were moved out of the EVT in HW-2.)
 # R7 (tier C, C2-1): the frame loop's one harness read stays raw in every build: a player build folds

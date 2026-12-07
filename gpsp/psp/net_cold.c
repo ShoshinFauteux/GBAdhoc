@@ -15,6 +15,7 @@
 
 #include <pspkernel.h>
 #include <pspthreadman.h>
+#include <psppower.h>
 #include <stdio.h>
 #include <string.h>
 #include <systemctrl.h>
@@ -66,7 +67,8 @@ static const char s_quit_usb[] NC_RO = "Wi-Fi was used, Quit Game first";
  * priority that sleeps 250 ms at a time and, 15 s after HOME was confirmed,
  * calls sceKernelExitGame itself.  A normal exit is over long before (its SRAM
  * flush included); in the stuck case that flush is lost, as a hard power-off
- * would lose it.  Its only state is the NC_WATCH bit. */
+ * would lose it; the kernel's power locks are dropped first.  Its only state
+ * is the NC_WATCH bit.  (ci_greps R1 knows this exit: ci_greps.known.) */
 /* exit_cb's flag, static in the main TU: its address, kept in the cold text
  * (fe/power.a.inc.c g_exit_req_at), so no data symbol moved for it */
 extern volatile int *const g_exit_req_at;
@@ -80,7 +82,16 @@ NC_CODE static int exit_watch(SceSize args, void *argp)
    {
       sceKernelDelayThread(250000);
       if (*g_exit_req_at && ++seen >= 60)  /* 60 x 250 ms after HOME */
+      {
+         /* main is wedged: drop what the kernel holds for us (the gameplay
+          * lock, a hold's scePowerLock) before leaving, as the harness stall
+          * exit does (FE_EXIT_GAME_STALL; main's own counts are main's),
+          * so the switch is not left held */
+         int i;
+         for (i = 0; i < 8 && scePowerUnlock(0) >= 0; i++)
+            ;
          sceKernelExitGame();
+      }
    }
    return 0;
 }
