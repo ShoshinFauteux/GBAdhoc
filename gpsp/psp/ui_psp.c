@@ -2846,7 +2846,7 @@ static const char *set_info(int id, char *f, size_t n)
               : "GB and GBC link by Link Cable only.";
 #ifdef GBADHOC_ONLINE
    if (id == SET_NETWORK)
-      return "Open rooms and Online: a saved Wi-Fi connection, or USB (via PC).";
+      return "For Open rooms and Online: saved Wi-Fi or USB (via PC).";
 #endif
    switch (id)
    {
