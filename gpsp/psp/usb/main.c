@@ -165,9 +165,13 @@ static int stop_func(int size, void *p)
    return 0;
 }
 
+/* The four descriptor pointers are the stack's only route to usbdata (high
+ * speed, then full speed); start_func fills what they point to.  NULL here
+ * makes sceUsbStart refuse the driver: 0x80243002, invalid argument. */
 static struct UsbDriver g_driver = {
    GL_DRIVER_NAME, 3, endp, &intp,
-   NULL, NULL, NULL, NULL,
+   &usbdata[0].devdesc[0], &usbdata[0].config,
+   &usbdata[1].devdesc[0], &usbdata[1].config,
    &strdesc,
    cb_recvctl, cb_func28, cb_attach, cb_detach,
    0, start_func, stop_func, NULL
