@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../psp/online/mm_wire.h"
+#include "../netdrv/relay_proto.h"      /* RL_MODE_*: mm_room_mode's input */
 
 static mm_ident ident(void)
 {
@@ -94,6 +95,23 @@ int main(void)
    assert(!memcmp(b + 60, "ABCD", 4) && mm_get32(b + 64) == 0xCAFEF00Du);
    assert(b[64] == 0x0D && b[67] == 0xCA);           /* little-endian */
    assert(all_zero(b + 68, MM_REQ_LEN - 68));
+
+   /* a host's ANNOUNCE carries the room's link type (mm_room_mode), not the
+    * ident's: an Adapter room hosted from Open rooms while the Online page
+    * says Link Cable is listed as Adapter, and the other way round */
+   assert(RL_MODE_ANY == 0 && RL_MODE_CABLE == 1 && RL_MODE_ADAPTER == 2);
+   assert(mm_room_mode(0, RL_MODE_ADAPTER) == 1);
+   assert(mm_room_mode(1, RL_MODE_CABLE) == 0);
+   assert(mm_room_mode(0, RL_MODE_CABLE) == 0 && mm_room_mode(1, RL_MODE_ADAPTER) == 1);
+   assert(mm_room_mode(0, RL_MODE_ANY) == 0 && mm_room_mode(1, RL_MODE_ANY) == 1);
+   assert(mm_room_mode(1, 3) == 1);                  /* no such mode: the ident's */
+   id.mode = mm_room_mode(0, RL_MODE_ADAPTER);
+   mm_req_announce(b, 8, &id, "ABCD", 0);
+   assert(b[12 + 24] == 1);
+   id.mode = mm_room_mode(id.mode, RL_MODE_CABLE);
+   mm_req_announce(b, 8, &id, "ABCD", 0);
+   assert(b[12 + 24] == 0);
+   id = ident();
 
    assert(mm_req_withdraw(b, 9, "ABCD") == MM_REQ_LEN);
    check_hdr(b, MM_WITHDRAW, 9);

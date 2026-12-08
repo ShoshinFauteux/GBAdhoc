@@ -130,8 +130,13 @@ with no room code (`online_gw.pick`), and the first menu frame after the boot is
 from the game's own Online screen, and other PSPs see it in Open rooms. The loading chip says
 "Hosting a room"; in the game the chip is the plain online one ("Online ABCD  waiting"). The
 EBOOT's part is one condition in `mm_act` (the link type), 40 B in the frontend tail's cold
-section. PPSSPP: host from Open rooms on one instance, join that room from Open rooms on the
-other, the cable link starts on both.
+section. The room is listed with the sheet's link type: the module announces the relay room's
+mode (`mm_host_up`, `mm_wire.h mm_room_mode`), not the ident's, which is the Online page's
+(rc.next4 listed an Adapter room picked on the sheet as Cable when the Online page said Cable,
+and the other way round, so the joiner was sent to the other link type's room in the game).
+PPSSPP: host from Open rooms on one instance, join that room from Open rooms on the other, the
+link starts on both: Cable and Adapter from the sheet, each with the Online page's default the
+same and the other.
 
 ## 3. Memory and layout
 

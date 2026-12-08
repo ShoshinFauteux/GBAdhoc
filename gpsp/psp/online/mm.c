@@ -401,17 +401,21 @@ void mm_config(const online_mm_cfg *mm)
 int mm_announcing(void) { return C.announce; }
 
 /* ---- the host's room ------------------------------------------------------- */
-void mm_host_up(uint32_t ip, uint16_t relay_port, const char *code)
+void mm_host_up(uint32_t ip, uint16_t relay_port, const char *code, int relay_mode)
 {
    me_take(ip, relay_port);
+   /* the room is listed with its own link type, not the ident's (mm_wire.h
+    * mm_room_mode) */
+   M.me.mode = mm_room_mode(M.me.mode, relay_mode);
+   M.who.mode = M.me.mode;
    if (sock_open() != 0)
       return;
    memcpy(M.ann_code, code, 4);
    M.ann_ticket = C.ticket;
    M.ann = 1;
    announce_send();
-   evt("mm_announce code=%.4s ticket=%08X port=%u", code, (unsigned)M.ann_ticket,
-       (unsigned)M.port);
+   evt("mm_announce code=%.4s ticket=%08X port=%u mode=%u", code, (unsigned)M.ann_ticket,
+       (unsigned)M.port, (unsigned)M.me.mode);
 }
 
 void mm_host_tick(int partner)

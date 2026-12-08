@@ -90,7 +90,10 @@ Client timers: a LIST is sent again after 500 ms, three times; QUEUE every 2 s w
 (its first answer, like LIST's, within three tries); ANNOUNCE as soon as the host's room exists and
 every 10 s while it waits, WITHDRAW when a partner is in the room or the room goes down. The
 announcement rides on the session's once-a-second display tick inside the module (`ol_recv`):
-nothing new runs in the EBOOT per frame, and nothing at all in single-player.
+nothing new runs in the EBOOT per frame, and nothing at all in single-player. The ANNOUNCE's
+ident carries the room's link type as the relay made it (`mm_wire.h mm_room_mode`), the type every
+joiner is put into, not the ident's: a host Open rooms booted chose its link type on the sheet,
+and the ident's is the Online page's.
 
 ## 4. Tests
 

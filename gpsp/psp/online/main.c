@@ -553,7 +553,7 @@ have_server:
     * invite's room is a desktop host's, not ours to list) */
    if (is_host && mm_announcing() && !O.invite)
    {
-      mm_host_up(sip, sport, relay_transport_code(O.rt));
+      mm_host_up(sip, sport, relay_transport_code(O.rt), relay_transport_mode(O.rt));
       O.mm_tick_us = now_us() + 1000000u;
    }
    return 0;

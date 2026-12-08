@@ -190,6 +190,17 @@ static inline size_t mm_req_list(uint8_t *b, uint32_t nonce, const mm_ident *id,
    return n;
 }
 
+/* The link type a host's ANNOUNCE carries (mm_ident.mode): the room's, as
+ * the relay made it (relay_mode: netdrv/relay_proto.h RL_MODE_CABLE 1,
+ * RL_MODE_ADAPTER 2), the mode every joiner of the room is put into; the
+ * ident's own only when the relay named none (RL_MODE_ANY 0).  A host Open
+ * rooms booted picked its link type on the sheet; the ident is the Online
+ * page's. */
+static inline uint8_t mm_room_mode(uint8_t ident_mode, int relay_mode)
+{
+   return relay_mode == 1 ? 0 : relay_mode == 2 ? 1 : ident_mode;
+}
+
 static inline size_t mm_req_announce(uint8_t *b, uint32_t nonce, const mm_ident *id,
                                      const char code[4], uint32_t ticket)
 {

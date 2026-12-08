@@ -18,8 +18,9 @@ void mm_close(void);
 
 /* The host's room (main.c): announced once it is up, again every 10 s from
  * the session's display tick while no partner is in it, withdrawn when one
- * arrives or the room goes down. */
-void mm_host_up(uint32_t ip, uint16_t relay_port, const char *code);
+ * arrives or the room goes down.  relay_mode: the room's link type as the
+ * relay made it (RL_MODE_*), the one the room is listed with. */
+void mm_host_up(uint32_t ip, uint16_t relay_port, const char *code, int relay_mode);
 void mm_host_tick(int partner);
 void mm_host_down(void);
 
