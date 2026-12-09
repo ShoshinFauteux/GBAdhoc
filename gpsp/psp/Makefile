@@ -57,6 +57,9 @@ GB_OBJS = ../gbcore/gbcore_dual.o \
        ../gbcore/tgbdual/tgb_shared.o \
        ../gbcore/gbcore_tgbdual_linked.o \
        ../gbcore/gbcore_tgbdual_linked_b.o
+# The menus' clock (ui_clock.c): last in this group, so its code takes bytes
+# from the gap before pin fe_tail and moves no pinned or GB code.
+GB_OBJS += ui_clock.o
 FE_TAIL_OBJS =
 
 # Vendored TGB Dual (GB/GBC; gbcore/tgbdual/, from MasterBoy).  Its flags are
@@ -531,7 +534,7 @@ $(TGB_OBJS) ../gbcore/tgbdual/tgb_shared.o: CFLAGS += $(TGB_CFLAGS)
 ../frontend-common/fe_share.o share_psp.o: CFLAGS += -Os
 # The menus, the pad map, the config file, Mystery Gift and the cheat parser
 # are on no hot path either (none is in layout/hot.ord).
-ui_psp.o sidecar_dirs.o ctl_map.o config_psp.o mgift_cart.o mgift_net.o mgift_payload.o ../frontend-common/fe_cheats.o: CFLAGS += -Os
+ui_psp.o ui_clock.o sidecar_dirs.o ctl_map.o config_psp.o mgift_cart.o mgift_net.o mgift_payload.o ../frontend-common/fe_cheats.o: CFLAGS += -Os
 # The box-art / screenshot-viewer PNG and JPEG decoder (stb_image) runs in
 # the ROM browser only, at most one decode a frame, never in a game.
 stb_impl.o: CFLAGS += -Os

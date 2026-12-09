@@ -43,6 +43,7 @@
 #include "transport_adhoc.h"
 #include "ambient_look.h"
 #include <psppower.h>   /* the header battery (ov_battery) */
+#include "ui_clock.h"    /* the header clock */
 #include "room_label.h"
 #include "link_games.h"
 #include "fe_linkmode.h"
@@ -1604,7 +1605,8 @@ static int ov_battery(int xr, int y, int x_min)
  * the raw group id on a line under it in Settings and Wireless: the same
  * text twice).  Without a battery reading the room is on the top line, as
  * in 3.5.0. */
-static int g_ov_room2_w;   /* > 0: the room is on line 2 and this wide */
+static int g_ov_room2_w;   /* > 0: line 2's right end is taken this wide
+                            * (the clock; the room left of it) */
 /* With the battery in the room's old place the room is only shown where it
  * means something: on the wireless screens (and LINKING), and everywhere
  * while a session is up (LINKED / HOSTING).  The menu, save states,
@@ -1649,6 +1651,7 @@ static int ov_cluster_text(const char *room)
       vid_text(room_x, y + 2, room, C_DIM);
       g_ov_room2_w = 0;
    }
+   g_ov_room2_w = ui_clock_draw(g_ov_room2_w, BATT_ROOM_Y, C_DIM);
    ui_box(UIP_ROUND3, x, y, bw, 20, C_CON, g_thm == &THM_LIGHT ? 20 : 26);
    for (k = 0; k < s->pal_n; k++)
       vid_rect(x + (k * bw) / s->pal_n, y + 18,

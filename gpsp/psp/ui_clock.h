@@ -1,0 +1,13 @@
+/* ui_clock.h -- the time in the menus' header (ui_clock.c). */
+#ifndef UI_CLOCK_H
+#define UI_CLOCK_H
+
+#include <stdint.h>
+
+/* Draws the local time at row y, right-aligned at the header's right edge
+ * (x 460), or 14 px left of the `used` px already drawn there (0: none).
+ * Returns the width now taken at that edge: `used` unchanged when there is
+ * no time to show. */
+int ui_clock_draw(int used, int y, uint16_t col);
+
+#endif
