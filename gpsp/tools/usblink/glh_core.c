@@ -3,6 +3,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void say(glh *g, const char *fmt, ...)
@@ -63,6 +64,115 @@ uint32_t glh_lan_ip(void)
    return ip;
 }
 
+/* ---- "is this server address this PC?" (GLW_LOCALQ) --------------------------- */
+static int bind_probe(uint32_t ip_be, uint16_t port, int *err)
+{
+   struct sockaddr_in a;
+   int rc;
+   glh_sock s = socket(AF_INET, SOCK_DGRAM, 0);   /* no SO_REUSEADDR: a holder makes it fail */
+   *err = 0;
+   if (s == GLH_BADSOCK)
+      return -1;
+   memset(&a, 0, sizeof(a));
+   a.sin_family = AF_INET;
+   a.sin_port = htons(port);
+   a.sin_addr.s_addr = ip_be;
+   rc = bind(s, (struct sockaddr *)&a, sizeof(a));
+   if (rc != 0)
+      *err = glh_sockerr();
+   glh_closesock(s);
+   return rc == 0 ? 0 : -1;
+}
+
+#ifdef _WIN32
+/* GetExtendedUdpTable's UDP_TABLE_BASIC rows (udpmib.h), declared here so
+ * nothing more is linked: iphlpapi.dll is loaded when asked. */
+typedef struct { DWORD addr, port; } glh_udp4_row;
+typedef struct { DWORD n; glh_udp4_row row[1]; } glh_udp4_table;
+typedef struct { uint8_t addr[16]; DWORD scope, port; } glh_udp6_row;
+typedef struct { DWORD n; glh_udp6_row row[1]; } glh_udp6_table;
+typedef DWORD (WINAPI *glh_get_udp_fn)(PVOID, PDWORD, BOOL, ULONG, int, ULONG);
+
+/* the table of one family, malloc'd; NULL = not read */
+static void *udp_table(glh_get_udp_fn fn, ULONG af)
+{
+   int tries;
+   for (tries = 0; tries < 4; tries++)
+   {
+      DWORD n = 0;
+      void *t;
+      if (fn(NULL, &n, FALSE, af, 0 /* UDP_TABLE_BASIC */, 0) != ERROR_INSUFFICIENT_BUFFER || !n)
+         return NULL;
+      n += 64 * sizeof(glh_udp6_row);       /* room for sockets opened meanwhile */
+      if (!(t = malloc(n)))
+         return NULL;
+      if (fn(t, &n, FALSE, af, 0, 0) == NO_ERROR)
+         return t;
+      free(t);
+   }
+   return NULL;
+}
+
+/* 1 = a socket can receive on ip:port, 0 = none, -1 = the table is not readable */
+static int port_held(uint32_t ip_be, uint16_t port)
+{
+   static const uint8_t any6[16], v4m[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF };
+   HMODULE m = LoadLibraryA("iphlpapi.dll");
+   glh_get_udp_fn fn = m ? (glh_get_udp_fn)(void (*)(void))GetProcAddress(m, "GetExtendedUdpTable")
+                         : NULL;
+   glh_udp4_table *t4;
+   glh_udp6_table *t6;
+   int held = 0;
+   DWORD i;
+   if (!fn || !(t4 = (glh_udp4_table *)udp_table(fn, AF_INET)))
+   {
+      if (m)
+         FreeLibrary(m);
+      return -1;
+   }
+   for (i = 0; i < t4->n && !held; i++)
+      held = ntohs((u_short)t4->row[i].port) == port &&
+             (t4->row[i].addr == ip_be || t4->row[i].addr == 0);
+   free(t4);
+   /* a dual-stack socket on [::] (or on ::ffff:ip) receives IPv4 too */
+   if (!held && (t6 = (glh_udp6_table *)udp_table(fn, AF_INET6)) != NULL)
+   {
+      for (i = 0; i < t6->n && !held; i++)
+         held = ntohs((u_short)t6->row[i].port) == port &&
+                (!memcmp(t6->row[i].addr, any6, 16) ||
+                 (!memcmp(t6->row[i].addr, v4m, 12) && !memcmp(t6->row[i].addr + 12, &ip_be, 4)));
+      free(t6);
+   }
+   FreeLibrary(m);
+   return held;
+}
+#else
+static int port_held(uint32_t ip_be, uint16_t port)
+{
+   int err;
+   if (bind_probe(ip_be, port, &err) == 0)
+      return 0;
+   return err == GLH_EADDRINUSE ? 1 : -1;
+}
+#endif
+
+int glh_local_check(uint32_t ip_be, uint16_t port)
+{
+   const uint8_t *b = (const uint8_t *)&ip_be;
+   int err, held;
+   if (b[0] != 127)                           /* loopback is always this PC */
+   {
+      if (ip_be == 0 || b[0] >= 224)
+         return GLW_LOCAL_NOT;                /* any, multicast, broadcast, reserved */
+      if (bind_probe(ip_be, 0, &err) != 0)    /* an ephemeral port: binds only on our own address */
+         return err == GLH_EADDRNOTAVAIL ? GLW_LOCAL_NOT : GLW_LOCAL_UNKNOWN;
+   }
+   if (!port)
+      return GLW_LOCAL_UNKNOWN;
+   held = port_held(ip_be, port);
+   return held < 0 ? GLW_LOCAL_UNKNOWN : held ? GLW_LOCAL_BUSY : GLW_LOCAL_FREE;
+}
+
 void glh_init(glh *g, int (*usb_write)(void *, const uint8_t *, uint32_t),
               void (*log)(void *, const char *), void *u, const char *version)
 {
@@ -73,6 +183,7 @@ void glh_init(glh *g, int (*usb_write)(void *, const uint8_t *, uint32_t),
    g->u = u;
    g->version = version;
    g->nonce = (uint32_t)glh_now_us() * 2654435761u | 1u;
+   g->caps = GLW_CAP_LOCALQ;
    for (i = 0; i < GLW_SOCKS; i++)
       g->s[i] = GLH_BADSOCK;
    g->out_len = GLW_BATCH_HDR;
@@ -206,7 +317,20 @@ static void do_hello(glh *g, const glw_rec *r)
    memcpy(ip, &g->lan_ip, 4);
    glw_put32(p, g->nonce);
    memcpy(p + 4, g->version, vn);
-   add_locked(g, GLW_HELLO_ACK, 0, ip, 0, GLW_PROTO, p, (uint16_t)(4 + vn));
+   add_locked(g, GLW_HELLO_ACK, 0, ip, g->caps, GLW_PROTO, p, (uint16_t)(4 + vn));
+}
+
+static void do_localq(glh *g, const glw_rec *r)
+{
+   uint32_t ip;
+   int a;
+   memcpy(&ip, r->ip, 4);
+   a = glh_local_check(ip, r->port);
+   add_locked(g, GLW_LOCALA, 0, r->ip, (uint16_t)a, r->aux, NULL, 0);
+   if (a == GLW_LOCAL_FREE)
+      say(g, "Your PSP's server setting points at this PC (%u.%u.%u.%u:%u), but nothing is "
+          "hosting there: it uses the public server.", r->ip[0], r->ip[1], r->ip[2], r->ip[3],
+          r->port);
 }
 
 static void do_dgram(glh *g, const glw_rec *r)
@@ -255,6 +379,10 @@ void glh_on_usb(glh *g, const uint8_t *buf, uint32_t n)
          break;
       case GLW_RESOLVE: do_resolve(g, &r); break;
       case GLW_HELLO: do_hello(g, &r); break;
+      case GLW_LOCALQ:
+         if (g->caps & GLW_CAP_LOCALQ)       /* else skipped, as any type not known */
+            do_localq(g, &r);
+         break;
       case GLW_PING:
          if (r.plen >= 12)
          {

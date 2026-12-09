@@ -40,6 +40,34 @@ Open rooms (`docs/OPEN-ROOMS.md` 2a) works over USB with no code of its own: its
 online module's room-list socket (`online_gw`, `mm.c`), and the USB build routes `mm.c`'s
 sockets over the cable like the session's.
 
+## A server setting that points at the PC
+
+A config.ini `online_relay` naming the PC the PSP is plugged into, with nothing hosting there
+(a manual test's setting left behind), sent Find a match to a port nobody reads ("No room list on
+this server") and would have failed the session the same way.  So in USB mode the configured
+server is checked before use (`psp/online/main.c` `resolve`, OL_USB only): the PSP sends its
+address and port to the helper (`GLW_LOCALQ`), which answers (`GLW_LOCALA`):
+
+| answer | the PC's test | the PSP |
+|---|---|---|
+| not this PC | the address is not loopback and a UDP bind to it (port 0) fails | keeps the setting |
+| this PC, busy | Windows: a row of the UDP table (`GetExtendedUdpTable`, read only) on that port, on that address or on any (`0.0.0.0`, or `[::]`); elsewhere a bind to address:port without `SO_REUSEADDR` fails with "in use" | keeps the setting |
+| this PC, free | neither | uses the default server, `ONLINE_RELAY_DEFAULT`, resolved by the PC, and the helper logs one line saying so |
+| unknown | anything else, or no answer in 500 ms | keeps the setting |
+
+The default server replaces the setting for the room list and the session together: both
+come through `resolve` (the room list is the relay's port + 2, and `online_mm_port`, which
+belongs to the configured server, is not used then), and the answer is kept for the link's life
+(`un_server_pick`), so a room picked from the list is joined on the server that listed it.  Home
+relay discovery then looks for the default server's name, as with a default setting.  Nothing is
+asked when the setting is the default server already.  config.ini is never written.
+
+Versions: the wire version (`GLW_PROTO`) is unchanged.  A helper announces the check in
+HELLO_ACK's port (`GLW_CAP_LOCALQ`); one without it (GBAdhoc XMB 1.0.3 and older, and every
+`gbadhoc-link` before it) sends 0 there and is never asked, so it costs no time.  Each end skips
+record types it does not know (`glh_on_usb`, `on_record`), so an older PSP ignores the new
+helper's flag and never sends the query.
+
 ## One transport per process, and a bounded teardown
 
 A USB attempt marks the process as having used the network (`gbadhoc_net_touched = 2`, set where
@@ -98,7 +126,10 @@ pick "GBAdhoc Link", WinUSB, Install Driver).  Linux and macOS need nothing
 the ring against a model, the module's batching, two sockets through the fake
 cable and the real helper core to local echo sockets, a helper restart, and a
 netdrv session through a private 127.0.0.1 relay with one side's sockets on
-the fake cable (direct, relay-only, and with 1 transfer in 9 lost).
+the fake cable (direct, relay-only, and with 1 transfer in 9 lost), and the
+server check: each answer, the room list and the relay moving together to a
+local stand-in for the default server, a helper without the check never
+asked, unknown record types skipped both ways.
 PPSSPP cannot do USB; choosing USB there fails cleanly ("USB: load ...").
 
 ## Embedding GBAdhoc Link (the desktop app)

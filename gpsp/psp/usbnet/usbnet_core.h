@@ -64,11 +64,20 @@ typedef struct un_core
    uint32_t helper_nonce;
    uint8_t pc_ip[4];
    char helper_ver[24];
+   uint16_t helper_caps;           /* HELLO_ACK's GLW_CAP_* */
    uint64_t next_hello_us, next_ping_us, last_rx_us;
    uint32_t ping_id, rtt_us, rtt_min_us, pongs;
    uint16_t res_id;
    int8_t res_state;               /* 0 waiting, 1 found, -1 not found */
    uint32_t res_ip;
+   uint16_t lq_id;
+   int8_t lq_ans;                  /* GLW_LOCAL_*, -1 waiting */
+   /* the server check (un_server_pick), kept for the link's life */
+   int8_t pk_done;                 /* 0 none, 1 keep the server, 2 the fallback */
+   uint8_t pk_ans;                 /* its GLW_LOCAL_* */
+   uint16_t pk_port, pk_to_port;
+   uint32_t pk_ip, pk_to_ip;
+   uint32_t lq_sent;
    int err;                        /* errno of the last failed call */
    un_sock s[GLW_SOCKS];
    /* counters */
@@ -100,5 +109,18 @@ int  un_is_fd(int fd);
 /* the PC resolves: 0 = *ip_be set, -1 = not found / no answer */
 int  un_resolve(un_core *c, const char *name, uint32_t *ip_be, unsigned timeout_ms);
 void un_bye(un_core *c);           /* tell the helper the session ends */
+
+/* Is ip:port this PC, and does anything receive there?  GLW_LOCAL_*, or
+ * GLW_LOCAL_UNKNOWN with no answer in timeout_ms.  Asked only of a helper
+ * with GLW_CAP_LOCALQ: any other answers UNKNOWN at once, nothing sent. */
+int  un_localq(un_core *c, uint32_t ip_be, uint16_t port, unsigned timeout_ms);
+/* The configured server ip:port, checked (docs/USB-LINK.md "A server
+ * setting that points at the PC"): when the helper answers GLW_LOCAL_FREE
+ * and the PC resolves fb_name, *ip_be:*port become fb_name's address and
+ * fb_port and 1 is returned.  Otherwise 0, both unchanged.  A definite
+ * answer is kept for the link's life, so the room list and the session it
+ * joins ask the same server. */
+int  un_server_pick(un_core *c, uint32_t *ip_be, uint16_t *port, const char *fb_name,
+                    uint16_t fb_port, unsigned q_ms, unsigned dns_ms);
 
 #endif /* USBNET_CORE_H */

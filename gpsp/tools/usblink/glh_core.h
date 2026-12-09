@@ -27,6 +27,7 @@ typedef struct glh
    void *u;
    const char *version;
    uint32_t nonce;                 /* this helper instance */
+   uint16_t caps;                  /* GLW_CAP_* it answers (HELLO_ACK's port) */
    uint32_t psp_nonce;
    int have_psp;
    char psp_build[24];
@@ -53,5 +54,8 @@ void glh_tick(glh *g);             /* once a second: sockets of a PSP gone too l
 int  glh_sockets(glh *g);          /* how many are open */
 void glh_close_all(glh *g);
 uint32_t glh_lan_ip(void);         /* the PC's address on its default route */
+/* GLW_LOCAL_*: is ip (network order) this PC, and can a socket receive on
+ * ip:port?  Read-only on Windows (the UDP table); a bind probe elsewhere. */
+int  glh_local_check(uint32_t ip_be, uint16_t port);
 
 #endif /* GLH_CORE_H */

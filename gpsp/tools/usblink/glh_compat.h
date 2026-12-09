@@ -18,6 +18,7 @@ typedef SOCKET glh_sock;
 #  define glh_closesock closesocket
 #  define glh_sockerr() WSAGetLastError()
 #  define GLH_EADDRINUSE WSAEADDRINUSE
+#  define GLH_EADDRNOTAVAIL WSAEADDRNOTAVAIL
 #  define GLH_EWOULDBLOCK WSAEWOULDBLOCK
 typedef CRITICAL_SECTION glh_mutex;
 #  define glh_mutex_init(m) InitializeCriticalSection(m)
@@ -60,6 +61,7 @@ typedef int glh_sock;
 #  define glh_closesock close
 #  define glh_sockerr() errno
 #  define GLH_EADDRINUSE EADDRINUSE
+#  define GLH_EADDRNOTAVAIL EADDRNOTAVAIL
 #  define GLH_EWOULDBLOCK EWOULDBLOCK
 typedef pthread_mutex_t glh_mutex;
 #  define glh_mutex_init(m) pthread_mutex_init(m, NULL)

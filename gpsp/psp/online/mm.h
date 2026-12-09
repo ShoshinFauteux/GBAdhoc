@@ -15,6 +15,12 @@ void mm_frame(const online_mm_in *in, online_mm_out *out);
 const char *mm_panel(const online_mm_in *in);
 void mm_failed(const char *why);
 void mm_close(void);
+#ifdef OL_USB
+/* main.c: the session's server is the default one in place of the configured
+ * (USB mode, un_server_pick): online_mm_port, which belongs to the configured
+ * server, is not used; the gateway is the relay's port + MM_PORT_OFFSET */
+extern int mm_usb_fallback;
+#endif
 
 /* The host's room (main.c): announced once it is up, again every 10 s from
  * the session's display tick while no partner is in it, withdrawn when one

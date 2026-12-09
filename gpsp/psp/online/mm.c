@@ -370,6 +370,9 @@ static void poll(void)
 
 /* ---- who this console is ---------------------------------------------------- */
 static online_mm_cfg C;            /* api.config's copy */
+#ifdef OL_USB
+int mm_usb_fallback;
+#endif
 
 /* The ident block from C; the PSP's own nickname (the system setting) when
  * the firmware gives one, else the EBOOT's. */
@@ -390,7 +393,11 @@ static void me_take(uint32_t ip, uint16_t relay_port)
       mm_nick_fit(M.me.nick, nick);
    memcpy(M.who.nick, M.me.nick, 20);
    M.ip = ip;
+#ifdef OL_USB
+   M.port = (uint16_t)(C.port && !mm_usb_fallback ? C.port : relay_port + MM_PORT_OFFSET);
+#else
    M.port = (uint16_t)(C.port ? C.port : relay_port + MM_PORT_OFFSET);
+#endif
 }
 
 void mm_config(const online_mm_cfg *mm)

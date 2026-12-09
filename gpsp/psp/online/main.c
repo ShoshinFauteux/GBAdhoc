@@ -28,6 +28,9 @@
 #include "../../netdrv/transport_relay.h"
 #include "../../netdrv/invite_code.h"
 #include "mm.h"
+#ifdef OL_USB
+#include "../online_psp.h"               /* ONLINE_RELAY_DEFAULT */
+#endif
 
 PSP_MODULE_INFO("gbadhoc_online", 0, 1, 0);
 
@@ -213,7 +216,11 @@ static void rl_log(void *u, const char *line)
    g_ol_host->evt(line);
 }
 
+#ifdef OL_USB
+static int resolve_cfg(uint32_t *ip, uint16_t *port)     /* the setting; resolve() below */
+#else
 static int resolve(uint32_t *ip, uint16_t *port)
+#endif
 {
    char host[64];
    char *colon;
@@ -277,6 +284,35 @@ static int resolve(uint32_t *ip, uint16_t *port)
    }
    return 0;
 }
+
+#ifdef OL_USB
+/* USB MODE: A SERVER SETTING THAT POINTS AT THE PC (docs/USB-LINK.md).  An
+ * online_relay naming the PC itself, with nothing hosting there (a manual
+ * test's setting left behind), would send the room list and the session to
+ * a port nobody reads.  The PC checks the address; on "this PC, nothing
+ * listening" the default server is used instead, for the room list and the
+ * session alike (both come here, and the PC's answer is kept for the link's
+ * life).  Every other answer, or none, keeps the setting.  config.ini is
+ * not changed. */
+static int resolve(uint32_t *ip, uint16_t *port)
+{
+   static const char def[] = ONLINE_RELAY_DEFAULT;
+   int rc = resolve_cfg(ip, port);
+   mm_usb_fallback = 0;
+   if (rc != 0 || !g_oln || !g_oln->server_pick)
+      return rc;
+   if (!strncmp(O.cfg.relay, def, sizeof(def) - 1) &&
+       (!O.cfg.relay[sizeof(def) - 1] || O.cfg.relay[sizeof(def) - 1] == ':'))
+      return 0;                            /* the default already */
+   if (g_oln->server_pick(ip, port, def, RL_DEFAULT_PORT))
+   {
+      snprintf(O.name, sizeof(O.name), "%s", def);   /* home relay discovery: as the default's */
+      mm_usb_fallback = 1;
+      evt("online_server_fallback relay=%s use=%s", O.cfg.relay, def);
+   }
+   return 0;
+}
+#endif
 
 static void ol_down(void)
 {

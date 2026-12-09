@@ -5,9 +5,17 @@
  *   sockets two PSP sockets through the fake cable and the real helper core
  *           to two local UDP echo sockets: demux, ports, broadcast flag,
  *           a lookup of "localhost", a helper restart (sockets re-opened)
+ *   server  the server check (GLW_LOCALQ, un_server_pick): the PC's answers;
+ *           "this PC, nothing listening" moves the relay and the room list
+ *           (relay port + MM_PORT_OFFSET) together to the fallback, a local
+ *           stub here, and the join reuses that answer; a held port or
+ *           another host keeps the setting; a helper without the check is
+ *           never asked (no delay); records a peer does not know are skipped
+ *           both ways
  * Exit 0 = all PASS.  The relay session over the cable is run_e2e.sh. */
 #define _DEFAULT_SOURCE
 #include "usbfake.h"
+#include "../../psp/online/mm_wire.h"           /* MM_PORT_OFFSET */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -335,12 +343,224 @@ static void test_sockets(void)
    glh_closesock(eb);
 }
 
+/* ---- the server check ---------------------------------------------------------- */
+static glh_sock udp_on(uint32_t ip_be, uint16_t port)
+{
+   struct sockaddr_in a;
+   glh_sock s = socket(AF_INET, SOCK_DGRAM, 0);
+   memset(&a, 0, sizeof(a));
+   a.sin_family = AF_INET;
+   a.sin_addr.s_addr = ip_be;
+   a.sin_port = htons(port);
+   if (s != GLH_BADSOCK && bind(s, (struct sockaddr *)&a, sizeof(a)) != 0)
+   {
+      glh_closesock(s);
+      return GLH_BADSOCK;
+   }
+   if (s != GLH_BADSOCK)
+      glh_set_nonblock(s);
+   return s;
+}
+
+static uint16_t port_of(glh_sock s)
+{
+   struct sockaddr_in a;
+   socklen_t al = sizeof(a);
+   getsockname(s, (struct sockaddr *)&a, &al);
+   return ntohs(a.sin_port);
+}
+
+/* a loopback port nothing holds right now */
+static uint16_t free_port(void)
+{
+   glh_sock s = udp_on(htonl(INADDR_LOOPBACK), 0);
+   uint16_t p = port_of(s);
+   glh_closesock(s);
+   return p;
+}
+
+/* one datagram waiting on s? */
+static int got_one(glh_sock s)
+{
+   uint8_t b[64];
+   uint64_t t0 = glh_now_us();
+   while (glh_now_us() - t0 < 1000000u)
+   {
+      usbfake_pump();
+      if (recvfrom(s, (char *)b, sizeof(b), 0, NULL, NULL) > 0)
+         return 1;
+   }
+   return 0;
+}
+
+/* a new helper instance with these caps: the PSP's next HELLO reads them */
+static void helper_restart(uint16_t caps)
+{
+   un_core *c = usbfake_core();
+   glh *g = usbfake_helper();
+   uint64_t t0 = glh_now_us();
+   g->caps = caps;
+   g->nonce ^= 0x5A5A5A5Au;
+   g->have_psp = 0;
+   while ((c->helper_caps != caps || un_state(c) != UN_UP) && glh_now_us() - t0 < 4000000u)
+   {
+      usbfake_pump();
+      un_service(c);
+   }
+   CHECK(c->helper_caps == caps && un_state(c) == UN_UP, "helper restart: caps %u state %d",
+         c->helper_caps, un_state(c));
+}
+
+/* records of types the receiver does not know, then one it does */
+static uint32_t odd_batch(uint8_t *b, uint8_t known, uint8_t sock, const uint8_t ip[4],
+                          uint16_t port, const char *pay)
+{
+   static const uint8_t odd[] = { GLW_TYPES, GLW_TYPES + 7, 200, 255 };
+   uint32_t len = GLW_BATCH_HDR, i;
+   for (i = 0; i < sizeof(odd); i++)
+      len += glw_rec_write(b + len, odd[i], (uint8_t)i, ip, port, 7, "junk", 4);
+   len += glw_rec_write(b + len, known, sock, ip, port, 0, pay, (uint16_t)strlen(pay));
+   glw_batch_begin(b, 0x7777);
+   return glw_batch_end(b, len);
+}
+
+static void test_server(void)
+{
+   un_core *c = usbfake_core();
+   const uint32_t lo = htonl(INADDR_LOOPBACK);
+   uint32_t ip, test_net;                 /* 192.0.2.1: RFC 5737, never this PC */
+   uint16_t port, def_port = 0, stale_port, held_port;
+   glh_sock def_relay = GLH_BADSOCK, def_gw = GLH_BADSOCK, held, wild;
+   uint32_t sent0;
+   uint64_t t0, dt;
+   int f0 = g_fail, i, fd;
+   uint8_t b[GLW_XFER_MAX];
+   CHECK(usbfake_up(3000) == 0, "link up");
+   CHECK(c->helper_caps & GLW_CAP_LOCALQ, "the helper offers the check: caps %u", c->helper_caps);
+   test_net = inet_addr("192.0.2.1");
+   /* "the default server": a local relay stub and its gateway at port + MM_PORT_OFFSET */
+   for (i = 0; i < 50 && def_gw == GLH_BADSOCK; i++)
+   {
+      if (def_relay != GLH_BADSOCK)
+         glh_closesock(def_relay);
+      def_relay = udp_on(lo, 0);
+      def_port = port_of(def_relay);
+      def_gw = udp_on(lo, (uint16_t)(def_port + MM_PORT_OFFSET));
+   }
+   CHECK(def_gw != GLH_BADSOCK, "stub gateway port");
+   held = udp_on(lo, 0);
+   held_port = port_of(held);
+   wild = udp_on(htonl(INADDR_ANY), 0);
+   stale_port = free_port();
+
+   /* the PC's answers, direct and over the cable */
+   CHECK(glh_local_check(test_net, 40000) == GLW_LOCAL_NOT, "192.0.2.1: not this PC");
+   CHECK(glh_local_check(0xFFFFFFFFu, 40000) == GLW_LOCAL_NOT, "broadcast: not this PC");
+   CHECK(glh_local_check(lo, stale_port) == GLW_LOCAL_FREE, "free port: %d",
+         glh_local_check(lo, stale_port));
+   CHECK(glh_local_check(lo, held_port) == GLW_LOCAL_BUSY, "held port");
+   CHECK(glh_local_check(lo, port_of(wild)) == GLW_LOCAL_BUSY, "port held on 0.0.0.0");
+   CHECK(un_localq(c, test_net, 40000, 2000) == GLW_LOCAL_NOT, "cable: not this PC");
+   CHECK(un_localq(c, lo, held_port, 2000) == GLW_LOCAL_BUSY, "cable: busy");
+   CHECK(un_localq(c, lo, stale_port, 2000) == GLW_LOCAL_FREE, "cable: free");
+
+   /* "this PC, nothing listening": the room list and the relay both go to the
+    * fallback, and the join (a second pick of the same setting) asks nothing */
+   ip = lo;
+   port = stale_port;
+   sent0 = c->lq_sent;
+   CHECK(un_server_pick(c, &ip, &port, "localhost", def_port, 2000, 3000) == 1 &&
+         ip == lo && port == def_port && c->pk_ans == GLW_LOCAL_FREE, "free: fallback %u", port);
+   fd = un_socket(c);
+   CHECK(un_bind(c, fd, 0) == 0, "bind");
+   un_sendto(c, fd, ip, (uint16_t)(port + MM_PORT_OFFSET), "list", 4);
+   CHECK(got_one(def_gw), "the room list request reached the fallback's gateway");
+   un_sendto(c, fd, ip, port, "join", 4);
+   CHECK(got_one(def_relay), "the session reached the fallback's relay");
+   ip = lo;
+   port = stale_port;
+   CHECK(un_server_pick(c, &ip, &port, "localhost", def_port, 2000, 3000) == 1 &&
+         port == def_port && c->lq_sent == sent0 + 1, "join: the same server, asked once");
+   un_close(c, fd);
+
+   /* a held port, another host: the setting stays */
+   ip = lo;
+   port = held_port;
+   CHECK(un_server_pick(c, &ip, &port, "localhost", def_port, 2000, 3000) == 0 && ip == lo &&
+         port == held_port && c->pk_ans == GLW_LOCAL_BUSY, "busy: kept");
+   ip = test_net;
+   port = 40000;
+   CHECK(un_server_pick(c, &ip, &port, "localhost", def_port, 2000, 3000) == 0 &&
+         ip == test_net && port == 40000 && c->pk_ans == GLW_LOCAL_NOT, "not this PC: kept");
+
+   /* a helper without the check (XMB 1.0.3's): caps 0, never asked, no wait */
+   helper_restart(0);
+   ip = lo;
+   port = stale_port;
+   c->pk_done = 0;
+   sent0 = c->lq_sent;
+   t0 = glh_now_us();
+   CHECK(un_server_pick(c, &ip, &port, "localhost", def_port, 2000, 3000) == 0 && ip == lo &&
+         port == stale_port, "old helper: kept");
+   dt = glh_now_us() - t0;
+   CHECK(c->lq_sent == sent0 && dt < 20000u, "old helper: asked %u, %llu us",
+         c->lq_sent - sent0, (unsigned long long)dt);
+   /* ... and a LOCALQ sent to it anyway is skipped as any unknown type: no
+    * answer, and the records after it are served */
+   {
+      glh *g = usbfake_helper();
+      uint64_t out0 = g->st.out_batches;
+      uint32_t n = odd_batch(b, GLW_LOCALQ, 0, (const uint8_t *)"\x7f\0\0\1", stale_port, "");
+      glh_on_usb(g, b, n);
+      CHECK(g->st.out_batches == out0, "a helper without the check answered");
+      CHECK(un_resolve(c, "localhost", &ip, 3000) == 0 && ip == lo, "old helper: still serves");
+   }
+   helper_restart(GLW_CAP_LOCALQ);
+
+   /* the PSP side skips PC->PSP records it does not know (an older PSP has
+    * no GLW_LOCALA case either; a new type reaches it as one of these) */
+   {
+      uint8_t pip[4];
+      uint32_t n, r0 = c->rx_bad, got = 0;
+      uint16_t pport;
+      char rb[16];
+      fd = un_socket(c);
+      CHECK(un_bind(c, fd, 0) == 0, "bind");
+      memcpy(pip, &lo, 4);
+      n = odd_batch(b, GLW_DGRAM, (uint8_t)(fd - UN_FD_BASE), pip, 4242, "after");
+      CHECK(gl_rx_store(c->L, c->L, b, n, 1) == 0, "rx store");
+      {
+         /* an answer nobody asked for is not taken either */
+         uint32_t m = GLW_BATCH_HDR;
+         m += glw_rec_write(b + m, GLW_LOCALA, 0, pip, GLW_LOCAL_FREE, (uint16_t)(c->lq_id + 9),
+                            NULL, 0);
+         glw_batch_begin(b, 0x7778);
+         m = glw_batch_end(b, m);
+         gl_rx_store(c->L, c->L, b, m, 1);
+      }
+      un_service(c);
+      while (un_recvfrom(c, fd, &ip, &pport, rb, sizeof(rb)) == 5)
+         got += !memcmp(rb, "after", 5) && pport == 4242;
+      CHECK(got == 1 && c->rx_bad == r0 && un_state(c) == UN_UP,
+            "PSP: unknown records: got %u bad %u state %d", got, c->rx_bad - r0, un_state(c));
+      un_close(c, fd);
+   }
+   for (i = 0; i < 5; i++)
+      usbfake_pump();
+   glh_closesock(def_relay);
+   glh_closesock(def_gw);
+   glh_closesock(held);
+   glh_closesock(wild);
+   printf("%s server check\n", g_fail > f0 ? "FAIL" : "PASS");
+}
+
 int main(void)
 {
    test_wire();
    test_ring();
    test_batch();
    test_sockets();
+   test_server();
    printf("%s usblink (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
    return g_fail ? 1 : 0;
 }

@@ -244,6 +244,23 @@ static int u_resolve(const char *name, uint32_t *ip_be)
    return 0;
 }
 
+/* 500 ms for the PC's answer: a helper without the check costs nothing (not asked) */
+static int u_server_pick(uint32_t *ip_be, uint16_t *port, const char *fb_name, uint16_t fb_port)
+{
+   static const char *const ans[] = { "unknown", "not_pc", "pc_busy", "pc_free" };
+   uint8_t p[4];
+   uint16_t was = *port;
+   int r;
+   memcpy(p, ip_be, 4);
+   if (!U.on)
+      return 0;
+   r = un_server_pick(&U.c, ip_be, port, fb_name, fb_port, 500, 8000);
+   evt("online_server_check ip=%u.%u.%u.%u port=%u answer=%s caps=%u%s", p[0], p[1], p[2], p[3],
+       (unsigned)was, ans[U.c.pk_ans & 3], (unsigned)U.c.helper_caps,
+       r ? " use=default" : "");
+   return r;
+}
+
 static int u_chip(char *out, unsigned cap, const char *code)
 {
    size_t n = strlen(out);
@@ -331,7 +348,8 @@ static int u_err(void) { return U.c.err; }
 
 const usbnet_api g_usbnet_api = {
    u_up, u_down, u_ok, u_ip, u_resolve, u_chip, u_stats_evt,
-   u_socket, u_bind, u_setsockopt, u_sendto, u_recvfrom, u_close, u_getsockname, u_err
+   u_socket, u_bind, u_setsockopt, u_sendto, u_recvfrom, u_close, u_getsockname, u_err,
+   u_server_pick
 };
 const usbnet_api *g_oln;                  /* ol_net.h: the table while USB is up */
 

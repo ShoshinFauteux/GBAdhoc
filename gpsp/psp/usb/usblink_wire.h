@@ -23,7 +23,11 @@
 #include <string.h>
 
 #define GLW_MAGIC      0x31424C47u   /* "GLB1" */
-#define GLW_PROTO      1u            /* HELLO's aux: bump on any change here */
+/* HELLO's aux.  Each end refuses another value, so it changes only for a
+ * change an old peer cannot ignore.  A new record type needs no change: both
+ * ends skip types they do not know, and HELLO_ACK's port says which of the
+ * optional ones the helper answers (GLW_CAP_*). */
+#define GLW_PROTO      1u
 #define GLW_XFER_MAX   2048u         /* one transfer; both ends read this much */
 #define GLW_BATCH_HDR  8u
 #define GLW_REC_HDR    12u
@@ -43,17 +47,30 @@ enum
    GLW_RESOLVE = 5,    /* PSP->PC: aux = request id, payload = host name */
    GLW_RESOLVED = 6,   /* PC->PSP: aux = request id, ip = the address (0 = not found), port = GLW_E_* */
    GLW_HELLO = 7,      /* PSP->PC: aux = GLW_PROTO, payload = u32 session nonce + build text */
-   GLW_HELLO_ACK = 8,  /* PC->PSP: aux = GLW_PROTO, ip = LAN address, payload = u32 helper nonce + version text */
+   GLW_HELLO_ACK = 8,  /* PC->PSP: aux = GLW_PROTO, ip = LAN address, port = GLW_CAP_* (0 from a
+                          helper without them), payload = u32 helper nonce + version text */
    GLW_PING = 9,       /* PSP->PC: payload = u32 id, u32 PSP time (us), u32 last rtt (us) */
    GLW_PONG = 10,      /* PC->PSP: PING's payload echoed, + u32 helper nonce */
    GLW_BYE = 11,       /* either way: the session ends; close everything */
    GLW_CTRL = 12,      /* RESERVED: control traffic beside the datagrams (a later PC could
                           ask the PSP to "join room X"); aux = a command id, payload its
                           data.  Not sent today; both ends ignore it */
+   GLW_LOCALQ = 13,    /* PSP->PC, only to a helper with GLW_CAP_LOCALQ: is ip this PC, and
+                          does something receive on ip:port?  aux = query id */
+   GLW_LOCALA = 14,    /* PC->PSP: aux = query id, ip = the address asked, port = GLW_LOCAL_* */
    GLW_TYPES
 };
 
 #define GLW_OPEN_BROADCAST 1u
+#define GLW_CAP_LOCALQ     1u    /* HELLO_ACK's port: the helper answers GLW_LOCALQ */
+
+enum                   /* LOCALA's answer */
+{
+   GLW_LOCAL_UNKNOWN = 0,   /* the PC cannot tell */
+   GLW_LOCAL_NOT = 1,       /* ip is not this PC */
+   GLW_LOCAL_BUSY = 2,      /* this PC, and a socket can receive on ip:port */
+   GLW_LOCAL_FREE = 3       /* this PC, and nothing receives on ip:port */
+};
 
 enum                   /* OPENED / RESOLVED error codes */
 {

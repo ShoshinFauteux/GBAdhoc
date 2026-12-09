@@ -112,6 +112,11 @@ static void on_record(un_core *c, const glw_rec *r, uint32_t t_arrive)
       memcpy(&c->res_ip, r->ip, 4);
       c->res_state = c->res_ip && r->port == GLW_E_OK ? 1 : -1;
       return;
+   case GLW_LOCALA:
+      if (r->aux != c->lq_id || c->lq_ans >= 0)
+         return;
+      c->lq_ans = (int8_t)(r->port <= GLW_LOCAL_FREE ? r->port : GLW_LOCAL_UNKNOWN);
+      return;
    case GLW_HELLO_ACK:
    {
       uint32_t hn = r->plen >= 4 ? glw_get32(r->payload) : 0;
@@ -130,6 +135,7 @@ static void on_record(un_core *c, const glw_rec *r, uint32_t t_arrive)
          memcpy(c->helper_ver, r->payload + 4, n);
          c->helper_ver[n] = 0;
       }
+      c->helper_caps = r->port;
       if (c->helper_nonce && hn != c->helper_nonce)
          reopen_all(c);
       c->helper_nonce = hn;
@@ -447,6 +453,68 @@ int un_resolve(un_core *c, const char *name, uint32_t *ip_be, unsigned timeout_m
       return -1;
    *ip_be = c->res_ip;
    return 0;
+}
+
+int un_localq(un_core *c, uint32_t ip_be, uint16_t port, unsigned timeout_ms)
+{
+   uint8_t ip[4];
+   uint64_t t0;
+   if (!(c->helper_caps & GLW_CAP_LOCALQ) || un_state(c) != UN_UP)
+      return GLW_LOCAL_UNKNOWN;
+   c->lq_id++;
+   c->lq_ans = -1;
+   memcpy(ip, &ip_be, 4);
+   if (send_rec(c, GLW_LOCALQ, 0, ip, port, c->lq_id, NULL, 0) != 0)
+      return GLW_LOCAL_UNKNOWN;
+   c->lq_sent++;
+   t0 = c->h.now_us();
+   while (c->lq_ans < 0)
+   {
+      if (c->h.now_us() - t0 > (uint64_t)timeout_ms * 1000u ||
+          (c->h.cancel && c->h.cancel(c->h.u)))
+      {
+         c->lq_ans = GLW_LOCAL_UNKNOWN;          /* a late answer is not taken */
+         return GLW_LOCAL_UNKNOWN;
+      }
+      c->h.idle(c->h.u);
+      un_service(c);
+   }
+   return c->lq_ans;
+}
+
+int un_server_pick(un_core *c, uint32_t *ip_be, uint16_t *port, const char *fb_name,
+                   uint16_t fb_port, unsigned q_ms, unsigned dns_ms)
+{
+   uint32_t fb;
+   int a;
+   if (c->pk_done && c->pk_ip == *ip_be && c->pk_port == *port)
+   {
+      if (c->pk_done != 2)
+         return 0;
+      *ip_be = c->pk_to_ip;
+      *port = c->pk_to_port;
+      return 1;
+   }
+   a = un_localq(c, *ip_be, *port, q_ms);
+   c->pk_ans = (uint8_t)a;
+   if (a == GLW_LOCAL_UNKNOWN)
+      return 0;                              /* asked again next time */
+   c->pk_ip = *ip_be;
+   c->pk_port = *port;
+   c->pk_done = 1;
+   if (a != GLW_LOCAL_FREE)
+      return 0;
+   if (un_resolve(c, fb_name, &fb, dns_ms) != 0)
+   {
+      c->pk_done = 0;                        /* the configured one, as before */
+      return 0;
+   }
+   c->pk_done = 2;
+   c->pk_to_ip = fb;
+   c->pk_to_port = fb_port;
+   *ip_be = fb;
+   *port = fb_port;
+   return 1;
 }
 
 void un_bye(un_core *c)

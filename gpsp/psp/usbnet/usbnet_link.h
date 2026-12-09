@@ -42,6 +42,9 @@ typedef struct usbnet_api
    int    (*close)(int s);
    int    (*getsockname)(int s, struct sockaddr *a, socklen_t *l);
    int    (*geterrno)(void);
+   /* the configured server, checked by the PC (usbnet_core.h un_server_pick):
+    * 1 = *ip_be:*port replaced by fb_name:fb_port, 0 = unchanged */
+   int    (*server_pick)(uint32_t *ip_be, uint16_t *port, const char *fb_name, uint16_t fb_port);
 } usbnet_api;
 
 extern const usbnet_api g_usbnet_api;  /* usbnet.c */
