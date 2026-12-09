@@ -13,7 +13,7 @@ baked pieces.  Everything is an existing GBAdhoc asset or a real capture, placed
                   of the other
 """
 import os, sys
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages')
+import site; sys.path.append(site.getusersitepackages())
 import numpy as np
 from PIL import Image, ImageFilter
 

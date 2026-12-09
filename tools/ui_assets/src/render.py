@@ -11,7 +11,7 @@ Run-time pictures (the paused game, plates, covers, hero art) are examples from 
 through RGB565, as the PSP's frame buffer is.
 """
 import os, sys, json, glob
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import site; sys.path.append(site.getusersitepackages()); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image
 import kit as U

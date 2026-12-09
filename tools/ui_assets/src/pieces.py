@@ -12,7 +12,7 @@ picture and one 256-entry palette per theme (GU_PSM_T8 + CLUT 8888).  Its letter
 grid-snapping renderer at 3 px stems (today's wordmark is the same letters at 4 px).
 """
 import os, sys, json, math
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import site; sys.path.append(site.getusersitepackages()); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import logo as LG

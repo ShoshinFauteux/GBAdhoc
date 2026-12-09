@@ -7,7 +7,7 @@ the two shells for the logo the owner chose (size C, 114 x 33); specs.py reads i
 size is a change to this file and a re-run.
 """
 import os, sys, json
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import site; sys.path.append(site.getusersitepackages()); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as U
 
 HERE = os.path.dirname(os.path.abspath(__file__))

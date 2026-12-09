@@ -13,7 +13,7 @@ whole rows.  t8() then stores the result the way the PSP would: ONE 8-bit textur
 The worktree is only read (no bytecode is written into it).
 """
 import os, re, sys, io, base64, math
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages')
+import site; sys.path.append(site.getusersitepackages())
 import numpy as np
 from PIL import Image, ImageDraw
 

@@ -15,7 +15,7 @@ Every tint is a token name from tokens.json.  render.py draws a screen from its 
 mockup pictures are made of.  "bind" marks what the PSP fills in at run time; the strings here are examples.
 """
 import os, sys, json
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import site; sys.path.append(site.getusersitepackages()); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as U
 from kit import text_w, clip_title, band_y, TRI, O, X, SQ, STAR, LEFT, RIGHT, UP, DOWN
 import tokens as TK

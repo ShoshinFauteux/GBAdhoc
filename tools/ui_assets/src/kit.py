@@ -10,7 +10,7 @@ EXTRA glyphs (middle dot, e-acute, single guillemet) are rasterised by FreeType 
 Nothing in the worktree is written.
 """
 import os, re, sys
-sys.path.append(r'C:\Users\DrSto\AppData\Roaming\Python\Python314\site-packages')
+import site; sys.path.append(site.getusersitepackages())
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
