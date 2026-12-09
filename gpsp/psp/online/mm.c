@@ -945,6 +945,13 @@ static void draw_none(const online_mm_in *in, online_mm_out *out)
    net_chip(in);
    sky_text("No room list on this server", "Join with code still works: ask a "
             "friend for the four letters their PSP shows.");
+   if (M.ip)                  /* the address asked: a stale online_relay shows here */
+   {
+      const uint8_t *p = (const uint8_t *)&M.ip;
+      char a[48];
+      snprintf(a, sizeof(a), "Asked %u.%u.%u.%u:%u", p[0], p[1], p[2], p[3], (unsigned)M.port);
+      text_center(240, 154, a, K->ink3);
+   }
    out->footer = s_foot_none;
 }
 
