@@ -129,7 +129,9 @@ netdrv session through a private 127.0.0.1 relay with one side's sockets on
 the fake cable (direct, relay-only, and with 1 transfer in 9 lost), and the
 server check: each answer, the room list and the relay moving together to a
 local stand-in for the default server, a helper without the check never
-asked, unknown record types skipped both ways.
+asked, unknown record types skipped both ways.  And a link nobody called for longer than
+the lost limit (3 s: Open rooms's list, then the game's boot) still binds, resolves and
+checks: those calls ping first (`un_state_now`, usbnet_core.c) instead of failing on a stale "lost".
 PPSSPP cannot do USB; choosing USB there fails cleanly ("USB: load ...").
 
 ## Embedding GBAdhoc Link (the desktop app)

@@ -554,6 +554,34 @@ static void test_server(void)
    printf("%s server check\n", g_fail > f0 ? "FAIL" : "PASS");
 }
 
+/* A link nobody pumped for longer than UN_LOST_US: Open rooms' list, then the
+ * game's boot (nothing calls the online module while a game loads), then the
+ * session's first socket (main.c ol_up: the server answer cached, so bind is
+ * the first call that reaches this core).  The helper never went away. */
+static void test_idle(void)
+{
+   un_core *c = usbfake_core();
+   glh *g = usbfake_helper();
+   uint32_t ip = 0;
+   uint64_t in0;
+   int f0 = g_fail, fd, rc;
+   struct timespec ts = { 3, 600000000 };     /* UN_LOST_US + 0.6 s, unpumped */
+   CHECK(usbfake_up(3000) == 0, "link up");
+   fd = un_socket(c);
+   nanosleep(&ts, NULL);
+   in0 = g->st.in_batches;
+   rc = un_bind(c, fd, 0);
+   CHECK(rc == 0, "bind after an idle link: rc %d err %d state %d", rc, c->err, un_state(c));
+   CHECK(g->st.in_batches > in0, "the OPEN never left the PSP");
+   un_close(c, fd);
+   nanosleep(&ts, NULL);
+   CHECK(un_resolve(c, "localhost", &ip, 3000) == 0, "resolve after an idle link");
+   nanosleep(&ts, NULL);
+   CHECK(un_localq(c, htonl(INADDR_LOOPBACK), free_port(), 2000) != GLW_LOCAL_UNKNOWN,
+         "server check after an idle link");
+   printf("%s idle link\n", g_fail > f0 ? "FAIL" : "PASS");
+}
+
 int main(void)
 {
    test_wire();
@@ -561,6 +589,7 @@ int main(void)
    test_batch();
    test_sockets();
    test_server();
+   test_idle();
    printf("%s usblink (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
    return g_fail ? 1 : 0;
 }

@@ -235,6 +235,29 @@ int un_state(un_core *c)
    return UN_UP;
 }
 
+/* The state for a call that is about to use the link.  UN_LOST is measured
+ * from the last batch DRAINED, and only un_service drains and pings: a link
+ * nobody called for UN_LOST_US (Open rooms' list, then the game's boot, then
+ * the session's first socket) reads UN_LOST with the helper still there.  So
+ * ask (a PING now) and wait for the answer up to two pings (2 x UN_PING_US);
+ * a helper that is really gone stays UN_LOST. */
+static int un_state_now(un_core *c)
+{
+   uint64_t t0;
+   un_service(c);
+   if (un_state(c) != UN_LOST)
+      return un_state(c);
+   c->next_ping_us = 0;
+   un_service(c);
+   t0 = c->h.now_us();
+   while (un_state(c) == UN_LOST && c->h.now_us() - t0 < 2u * UN_PING_US)
+   {
+      c->h.idle(c->h.u);
+      un_service(c);
+   }
+   return un_state(c);
+}
+
 uint32_t un_rtt_us(const un_core *c) { return c->rtt_us; }
 uint32_t un_pc_ip(const un_core *c)
 {
@@ -337,7 +360,7 @@ int un_bind(un_core *c, int fd, uint16_t port)
    uint64_t t0;
    if (!s)
       return -1;
-   if (un_state(c) != UN_UP)
+   if (un_state_now(c) != UN_UP)
    {
       c->err = UN_ENETDOWN;
       return -1;
@@ -434,7 +457,7 @@ int un_resolve(un_core *c, const char *name, uint32_t *ip_be, unsigned timeout_m
 {
    size_t n = strlen(name);
    uint64_t t0;
-   if (n > GLW_NAME_MAX || un_state(c) != UN_UP)
+   if (n > GLW_NAME_MAX || un_state_now(c) != UN_UP)
       return -1;
    c->res_id++;
    c->res_state = 0;
@@ -459,7 +482,7 @@ int un_localq(un_core *c, uint32_t ip_be, uint16_t port, unsigned timeout_ms)
 {
    uint8_t ip[4];
    uint64_t t0;
-   if (!(c->helper_caps & GLW_CAP_LOCALQ) || un_state(c) != UN_UP)
+   if (!(c->helper_caps & GLW_CAP_LOCALQ) || un_state_now(c) != UN_UP)
       return GLW_LOCAL_UNKNOWN;
    c->lq_id++;
    c->lq_ans = -1;
