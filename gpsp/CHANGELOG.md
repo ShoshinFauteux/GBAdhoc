@@ -10,7 +10,101 @@ separately and are intended for upstream.
 
 ---
 
-## [5.0.1-beta.1] - unreleased
+## [5.0.2-beta.1] - unreleased
+
+Pre-release: 5.0.1 beta 1 plus a multiplayer game list, matchmaking, online play over a USB
+cable through a PC, a woodblock-print look and a clock in the menus. Online play, Open rooms,
+matchmaking and USB are **experimental**.
+[[LINK COMPAT: pending hardware results]]
+Copy every file together (`EBOOT.PBP` and the six `.prx` modules, plus the `ui/` and
+`woodblock/` folders), or extract the zip to the root of the Memory Stick.
+
+### Open rooms: the multiplayer game list (experimental)
+
+- **R on the game list opens Open rooms**, a second game list just for playing with someone:
+  every online room open right now. The rooms you can join come first, under *On this PSP*:
+  a game you have, and for a Link Cable game the same dump. Pick one, and the game boots and
+  joins the room by itself. The chip says *Joining* and then *Linked*, and a toast says what to
+  do next in the game (*Next: go upstairs in any Pokemon Center*).
+- **Host from it too:** △ lists your games that link. Pick one, and its link type for a game that
+  has both (Link Cable or Wireless Adapter); the game boots, and its room is created and listed
+  for other PSPs.
+- **Going online is your choice.** Wi-Fi comes up once, when the list opens (*Going online*, ○
+  cancels); the game list itself stays offline. If Wi-Fi stops answering while it comes up,
+  GBAdhoc restarts into Open rooms and says *Wi-Fi did not answer*.
+- **If a join fails** (the room closed while the game booted, someone joined first), a card over
+  the game says so and offers *Find a match* or *Host it yourself*; ○ keeps playing.
+- After an online session, *Quit Game* restarts GBAdhoc (the PSP's network starts only once per
+  run) and you land back in Open rooms.
+- The list is its own module, `gbadhoc_rooms.prx`, loaded only while it is on screen.
+
+### Find a match and Quick match (experimental)
+
+- **In game, *Wireless → Online → Find a match*** lists the rooms open now: the game, the host,
+  the link type, how long it has waited and its code. ✕ joins. A room on another GBAdhoc version
+  says *Other version*; one whose game doesn't link with yours says *Different game*.
+- **Quick match** (△) pairs you with the next player whose game links with yours: one PSP
+  creates the room, the other joins it, by themselves.
+- Every room created from the Online screen is listed, so other players can find it.
+- *Create room* and *Join with code* work as before.
+
+### Online over USB, through a PC (experimental)
+
+- ***Settings → Wireless → Network*** (the Online screen's *Network* row too) has a new choice,
+  **USB (via PC)**: the PSP's online traffic goes over its USB cable to
+  [GBAdhoc XMB](https://github.com/ShoshinFauteux/GBAdhoc-XMB) 1.0.4 for Windows, which sends it
+  on through the PC's connection. Online play, Find a match and Open rooms work the same way,
+  without the PSP's Wi-Fi.
+- Windows needs its WinUSB driver for the PSP once: GBAdhoc XMB's installer sets it up (or its
+  *Install driver…* button, or Zadig).
+- One connection per run: after USB, Wi-Fi needs GBAdhoc restarted, and the other way round.
+  Open rooms does it for you (*Use Wi-Fi instead* / *Use USB instead*); in game the Online
+  screen says *Quit Game first*.
+- A `config.ini` server setting that names your PC, with nothing running there, no longer leaves
+  the room list empty over USB: the default server is used instead (needs GBAdhoc XMB 1.0.4).
+- The USB code is in two modules, `gbadhoc_usb.prx` and `gbadhoc_usbnet.prx`, loaded only for
+  a USB session.
+
+### A woodblock look, and a clock
+
+- **Woodblock-print backgrounds** on the loading screen and the Shelf, in night and day versions.
+- **Menus drawn from baked pieces:** the logo, serif titles, paper slips for messages, progress
+  bars and the button icons. They live in video memory, so they take no memory from your games.
+  Settings opened from the Shelf sits on its paper.
+- **The time in the menus' header**, under the battery: the PSP's local time, 12- or 24-hour as
+  set in the PSP's System Settings.
+- **The session chip in plain words:** *Joining*, *Waiting*, *Linked* with the room and P1 / P2,
+  *Hosting* or *Joined* for a room, *Wireless Adapter* with the room; its dot is amber while
+  connecting, green when linked, red with the radio off. A long host name is cut with "...", so
+  the status, the code and the ping always fit. On the game list a toast stands in the header.
+
+### Fixes
+
+- **SELECT+START no longer reaches the game.** Holding a shortcut's whole chord (START+SELECT for
+  the menu, or any shortcut of two or more buttons) used to pass those buttons to the game as
+  well: FireRed opened its own START menu behind GBAdhoc's. Now, from the frame the whole chord is
+  held, its buttons stop reaching the game until released. No added delay: a single button, or
+  the first button of a chord, reaches the game on the same frame as before.
+- If the PSP's network firmware stops answering after an online session, HOME still exits to the
+  XMB, after up to 15 seconds (the save is not written in that case, as with a power-off).
+- With no Wi-Fi connection saved, Open rooms says so (*No Wi-Fi*) and offers USB instead.
+- *Settings → Wireless* fits all its rows, *Network* included.
+
+### Package
+
+- New in the zip: `gbadhoc_rooms.prx`, `gbadhoc_usb.prx`, `gbadhoc_usbnet.prx`, and two folders:
+  `woodblock/` (the background pictures) and `ui/` (the menus' pictures and fonts, with the fonts'
+  SIL Open Font License). Still no ROMs, BIOS, saves or settings.
+
+### Known issues
+
+- USB (via PC) has been tested on a PSP Go only, and with GBAdhoc XMB on Windows only. Its
+  installer's driver install has not yet run on a PC that never had the driver.
+- Quick match has not yet been tested between two real PSPs.
+- Other players' games show no box art in the room lists: a tile with the game's initial.
+- PPSSPP has no USB: choosing USB (via PC) there fails with a message.
+
+## [5.0.1-beta.1] - 2026-12-04
 
 Pre-release: 5.0.0 plus one fix. **It links with 5.0.0** over ad hoc and online (Link Cable,
 Wireless Adapter and Game Boy link), and shares save states with it.

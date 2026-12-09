@@ -9,7 +9,7 @@
 <h3 align="center">Game Boy Advance, Game Boy and Game Boy Color on your PSP,<br>and two PSPs that play together like two consoles and a link cable, now across the internet too.</h3>
 
 <p align="center">
-  <sub><b>Version 5.0.1 beta 1</b> (stable: 5.0.0) &nbsp;·&nbsp; PSP-1000, 2000/3000 and Go &nbsp;·&nbsp; no BIOS needed &nbsp;·&nbsp; GPL-2.0</sub>
+  <sub><b>Version 5.0.2 beta 1</b> (stable: 5.0.0) &nbsp;·&nbsp; PSP-1000, 2000/3000 and Go &nbsp;·&nbsp; no BIOS needed &nbsp;·&nbsp; GPL-2.0</sub>
 </p>
 
 <p align="center">
@@ -30,11 +30,15 @@
 </p>
 
 > [!NOTE]
-> **5.0.1 beta 1** is 5.0.0 with one fix: games whose code fills the PSP-1000's code cache no
-> longer slow to a crawl. MonoMyth's Route 12 double battle opened in about 50 seconds on a
-> PSP-1000 and ran at 29 fps; with this beta it opens in about 5 seconds and runs at 57 fps
-> (GitHub #42). Nothing else changed. **It links with 5.0.0**, ad hoc and online, so you and a
-> friend on 5.0.0 can still trade and battle.
+> **5.0.2 beta 1** brings a multiplayer game list: **R** on the game list opens
+> [**Open rooms**](#open-rooms-find-a-match-and-usb-502-beta-1), every online room open right
+> now; pick one and the game boots and joins it. In game, *Wireless → Online → Find a match*
+> lists the rooms for your game, and *Quick match* pairs you with the next player. The PSP can
+> also go online **over USB through a PC** (*Settings → Wireless → Network: USB (via PC)*, with
+> GBAdhoc XMB for Windows). Plus woodblock-print backgrounds, a clock in the menus, and
+> SELECT+START no longer reaching the game. All of the online part is experimental.
+> It includes 5.0.1 beta 1's fix for games that fill the PSP-1000's code cache (GitHub #42).
+> [[LINK COMPAT: pending hardware results]]
 
 > [!IMPORTANT]
 > **Online play is experimental.** Two PSPs can link over the internet, and Pokémon trades
@@ -189,7 +193,7 @@ Before you open an issue about online play, please read the [Online play FAQ](#o
 Settings opens on one page of six groups, **Display, System, Features, Captures, Controls and
 Wireless**, each with a summary of what's set. ✕ opens a group, ○ goes back, and **L / R slide**
 to the next group. Nothing scrolls. A greyed-out option can still be highlighted, and the line
-above the button hints says why it can't be changed. On the game list, **R** opens *Wireless*:
+above the button hints says why it can't be changed. *Wireless* holds
 your Room, *Share game data*, *Join: scan for rooms*, the ad hoc channel and Fast link. Your
 settings carry over; a few rows have new names (see [Settings](#everything-it-does)).
 
@@ -358,7 +362,7 @@ Per-game cheat lists you switch on and off from the menu.
 
 Send a save file or a save state to a friend's PSP, or pull theirs onto yours.
 
-- On the game list, **R** opens *Wireless*: ***Share game data*** on one PSP opens a room;
+- In ***Settings → Wireless***, ***Share game data*** on one PSP opens a room;
   the other joins it from *Join: scan for rooms* on the same screen. You see the games you both have, and for each one the other PSP's save
   states, with their pictures and times, and its save file.
 - **Careful with your saves.** Every transfer is checked end to end. Replacing a save
@@ -583,6 +587,25 @@ same Link Cable, Wireless Adapter and Game Boy link sessions as ad hoc, with a f
 
 The chip in the corner shows the connection: ***Direct*** with the ping when the two PSPs talk
 to each other, or ***Via relay*** when the GBAdhoc server passes the link traffic between them.
+
+### Open rooms, Find a match and USB (5.0.2 beta 1)
+
+<kbd>NEW</kbd> **Experimental, in the 5.0.2 beta 1 pre-release.**
+
+- **Open rooms:** **R** on the game list shows every online room open right now, the ones you
+  can join first (*On this PSP*). Pick one: the game boots and joins the room by itself, and a
+  toast says what to do next in the game. △ hosts instead: pick one of your games (and its link
+  type, for a game that has both), and it boots with its room listed for everyone. Wi-Fi comes
+  up only when you open the list; ○ goes back offline.
+- **Find a match:** in game, ***Wireless → Online → Find a match*** lists the rooms open for your
+  game; ✕ joins one. ***Quick match*** (△) pairs you with the next player whose game links with
+  yours. *Create room* and *Join with code* work as before.
+- **USB (via PC):** ***Settings → Wireless → Network → USB (via PC)*** sends the PSP's online
+  traffic over its USB cable to [GBAdhoc XMB](https://github.com/ShoshinFauteux/GBAdhoc-XMB)
+  1.0.4 for Windows, which passes it on through the PC's connection. Its installer sets up the
+  USB driver Windows needs. Tested on a PSP Go so far.
+- After an online session, *Quit Game* restarts GBAdhoc: the PSP's network starts once per run,
+  and Wi-Fi and USB never share a run.
 
 ### Online play: FAQ
 
