@@ -19,7 +19,7 @@
 #include "video_psp.h"
 #include "ui_clock.h"
 
-static struct { unsigned t_us; int have; char txt[12]; } g_clock;
+static struct { unsigned t_us; int have, chip; char txt[12]; } g_clock;
 
 static char *put2(char *p, int v)
 {
@@ -67,9 +67,21 @@ static void clock_poll(void)
    *p = '\0';
 }
 
+/* The online module's network slip (online/mm.c net_chip): 7 + 7 + 5 +
+ * the label + 8 px wide, right-aligned at 460 on line 2. */
+void ui_clock_beside_chip(const char *label)
+{
+   g_clock.chip = 27 + vid_text_w(label);
+}
+
 int ui_clock_draw(int used, int y, uint16_t col)
 {
    int w, xr;
+   if (g_clock.chip)
+   {
+      used = used ? used + 14 + g_clock.chip : g_clock.chip;
+      g_clock.chip = 0;
+   }
    clock_poll();
    if (!g_clock.have)
       return used;
