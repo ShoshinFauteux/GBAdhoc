@@ -15,7 +15,8 @@ separately and are intended for upstream.
 Pre-release: 5.0.1 beta 1 plus a multiplayer game list, matchmaking, online play over a USB
 cable through a PC, a woodblock-print look and a clock in the menus. Online play, Open rooms,
 matchmaking and USB are **experimental**.
-[[LINK COMPAT: pending hardware results]]
+**It links with 5.0.0** (and 5.0.1 beta 1): Pokémon Emerald trades were tested on real PSPs
+with each version hosting, over the Link Cable ad hoc and online, and the Wireless Adapter ad hoc.
 Copy every file together (`EBOOT.PBP` and the six `.prx` modules, plus the `ui/` and
 `woodblock/` folders), or extract the zip to the root of the Memory Stick.
 

@@ -38,7 +38,8 @@
 > GBAdhoc XMB for Windows). Plus woodblock-print backgrounds, a clock in the menus, and
 > SELECT+START no longer reaching the game. All of the online part is experimental.
 > It includes 5.0.1 beta 1's fix for games that fill the PSP-1000's code cache (GitHub #42).
-> [[LINK COMPAT: pending hardware results]]
+> > **It links with 5.0.0:** Link Cable trades ad hoc and online, and Wireless Adapter trades ad hoc,
+> were tested on real PSPs with each version hosting.
 
 > [!IMPORTANT]
 > **Online play is experimental.** Two PSPs can link over the internet, and Pokémon trades
