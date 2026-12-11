@@ -74,9 +74,19 @@ void ui_clock_beside_chip(const char *label)
    g_clock.chip = 27 + vid_text_w(label);
 }
 
+void ui_clock_hide(void)
+{
+   g_clock.chip = -1;
+}
+
 int ui_clock_draw(int used, int y, uint16_t col)
 {
    int w, xr;
+   if (g_clock.chip < 0)
+   {
+      g_clock.chip = 0;
+      return used;
+   }
    if (g_clock.chip)
    {
       used = used ? used + 14 + g_clock.chip : g_clock.chip;

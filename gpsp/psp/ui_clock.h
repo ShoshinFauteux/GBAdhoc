@@ -15,4 +15,8 @@ int ui_clock_draw(int used, int y, uint16_t col);
  * Online page and Find a match). */
 void ui_clock_beside_chip(const char *label);
 
+/* For the next ui_clock_draw only: no time (Find a match and Quick match,
+ * whose partner cards reach up to line 2). */
+void ui_clock_hide(void);
+
 #endif

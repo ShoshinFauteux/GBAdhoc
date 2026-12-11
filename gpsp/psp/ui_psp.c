@@ -5050,9 +5050,7 @@ static ui_action mm_act(const online_mm_out *out)
 {
    if (!out->crumb || out->crumb[0])     /* "": a card over the game, no header */
    {
-      char net[48];
-      mgnet_config_label(g_pcfg.online_wifi, net, sizeof(net));
-      ui_clock_beside_chip(net);         /* the module drew its slip there */
+      ui_clock_hide();                   /* the module's cards reach line 2 */
       ov_head(NULL, out->crumb ? out->crumb : s_ol_title);
    }
    footer(out->footer ? out->footer : VID_GLYPH_O " Back");
