@@ -4966,6 +4966,8 @@ static ui_action screen_online(unsigned edges)
     * woodblock inks of the theme (night in Dark, day in Light). */
    g_thm = wb_theme();
    vid_rect(0, 0, VID_SCR_W, VID_SCR_H, C_BG_TOP, 255);
+   if (online_psp_mm_is_open())
+      ui_clock_beside_chip(net);         /* the module's slip, drawn below */
    ov_head(NULL, s_ol_title);
    {
       const char *t = g_pcfg.console == FE_CONSOLE_GBA ? link_game_title(g_game_code) : NULL;
@@ -5047,7 +5049,10 @@ __attribute__((section(".fe_tail_cold"), noinline))
 static ui_action mm_act(const online_mm_out *out)
 {
    if (!out->crumb || out->crumb[0])     /* "": a card over the game, no header */
+   {
+      ui_clock_hide();                   /* the module's cards reach line 2 */
       ov_head(NULL, out->crumb ? out->crumb : s_ol_title);
+   }
    footer(out->footer ? out->footer : VID_GLYPH_O " Back");
    if (out->act == OL_MM_BACK)
    {
