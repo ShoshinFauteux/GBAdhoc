@@ -10,17 +10,18 @@ separately and are intended for upstream.
 
 ---
 
-## [5.0.2-beta.1] - unreleased
+## [5.1.0] - 2026-12-13
 
-Pre-release: 5.0.1 beta 1 plus a multiplayer game list, matchmaking, online play over a USB
+Stable release: 5.0.1 beta 1 plus a multiplayer game list, matchmaking, online play over a USB
 cable through a PC, a woodblock-print look and a clock in the menus. Online play, Open rooms,
-matchmaking and USB are **experimental**.
+matchmaking and USB are an **Online Beta**.
 **It links with 5.0.0** (and 5.0.1 beta 1): Pokémon Emerald trades were tested on real PSPs
-with each version hosting, over the Link Cable ad hoc and online, and the Wireless Adapter ad hoc.
+with each version hosting, over the Link Cable ad hoc and online, and the Wireless Adapter ad hoc;
+Game Boy link ad hoc and the Wireless Adapter online also passed in both directions.
 Copy every file together (`EBOOT.PBP` and the six `.prx` modules, plus the `ui/` and
 `woodblock/` folders), or extract the zip to the root of the Memory Stick.
 
-### Open rooms: the multiplayer game list (experimental)
+### Open rooms: the multiplayer game list (Online Beta)
 
 - **R on the game list opens Open rooms**, a second game list just for playing with someone:
   every online room open right now. The rooms you can join come first, under *On this PSP*:
@@ -39,7 +40,7 @@ Copy every file together (`EBOOT.PBP` and the six `.prx` modules, plus the `ui/`
   run) and you land back in Open rooms.
 - The list is its own module, `gbadhoc_rooms.prx`, loaded only while it is on screen.
 
-### Find a match and Quick match (experimental)
+### Find a match and Quick match (Online Beta)
 
 - **In game, *Wireless → Online → Find a match*** lists the rooms open now: the game, the host,
   the link type, how long it has waited and its code. ✕ joins. A room on another GBAdhoc version
@@ -49,7 +50,7 @@ Copy every file together (`EBOOT.PBP` and the six `.prx` modules, plus the `ui/`
 - Every room created from the Online screen is listed, so other players can find it.
 - *Create room* and *Join with code* work as before.
 
-### Online over USB, through a PC (experimental)
+### Online over USB, through a PC (Online Beta)
 
 - ***Settings → Wireless → Network*** (the Online screen's *Network* row too) has a new choice,
   **USB (via PC)**: the PSP's online traffic goes over its USB cable to
@@ -99,8 +100,8 @@ Copy every file together (`EBOOT.PBP` and the six `.prx` modules, plus the `ui/`
 
 ### Known issues
 
-- USB (via PC) has been tested on a PSP Go only, and with GBAdhoc XMB on Windows only. Its
-  installer's driver install has not yet run on a PC that never had the driver.
+- USB (via PC) has been tested on a PSP-1000, a PSP-3000 and a PSP Go, with GBAdhoc XMB on
+  Windows only. Its installer's driver install has not yet run on a PC that never had the driver.
 - Quick match has not yet been tested between two real PSPs.
 - Other players' games show no box art in the room lists: a tile with the game's initial.
 - PPSSPP has no USB: choosing USB (via PC) there fails with a message.
