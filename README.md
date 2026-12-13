@@ -404,7 +404,7 @@ gpsp/tools/build.sh diagnostic   # release plus instruments
 - **ShoshinFauteux** — project lead, hardware testing across all three PSP models, sleep/wake direction.
 - **Contributors & testers:** **Chandler Hardy** (Morrow's Golden Country, confirm quick load, sleep fixes), **KarnFu** (save states, PSP-1000 retesting, six game fixes, dual-button mapping), **MXPHunter**, **lipowskm**, **dragofintio**, **nunobfreire**, **Ledoeye**, **ingo3643**, **u/Far_Froyo_6317** (grid filters).
 - **Upstream & community:** **libretro/gpsp** (Exophase, notaz), **libretro** (`retro_netpacket_callback`), **Rodrigo Alfonso (afska)** & **Corwin (kuiper.dev)** (Wireless Adapter protocol docs), **pret** (`pokeemerald`/`pokefirered`), **PSPSDK / pspdev**, **Inter** by Rasmus Andersson (SIL OFL).
-- **Trailer & media:** [*Sony PSP*](https://sketchfab.com/3d-models/sony-psp-dca89d10ec304d0cab76837750df7761) by [Ilya Ostrovsky](https://sketchfab.com/strov) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), re-lit with GBAdhoc footage); 5.0.0 music *"San Francisco Knights"* by People Under The Stairs; 4.0.0 music *Voxel Revolution* by Kevin MacLeod (CC BY 4.0).
+- **Trailer & media:** [*Sony PSP*](https://sketchfab.com/3d-models/sony-psp-dca89d10ec304d0cab76837750df7761) by [Ilya Ostrovsky](https://sketchfab.com/strov) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), re-lit with GBAdhoc footage); 5.1.0 music *"Feather"* by Nujabes (feat. Cise Starr & Akin from CYNE); 5.0.0 music *"San Francisco Knights"* by People Under The Stairs; 4.0.0 music *Voxel Revolution* by Kevin MacLeod (CC BY 4.0).
 
 ## License
 
